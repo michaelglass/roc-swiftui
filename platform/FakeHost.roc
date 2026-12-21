@@ -60,118 +60,110 @@ FakeHost := [].{
 	## give, for a check or a prompt.
 	status_in : List(FakeHost.Answer) -> AddressBook.Status
 	status_in = |answers|
-		match answers.keep_oks(
-			|answer| match answer {
-				Status(status) => Ok(status)
-				_ => Err(OtherKind)
-			},
-		) {
-			[status] => status
-			[] => crash "the app asks about access, and the test gives the fake host no Status answer"
-			_ => crash "the test gives the fake host more than one Status answer: give one"
-		}
+		only(
+			answers.keep_oks(
+				|answer| match answer {
+					Status(status) => Ok(status)
+					_ => Err(OtherKind)
+				},
+			),
+			{ kind: "Status", question: "the app asks about access" },
+		)
 
 	## Tests and the platform only (`platform/scripts/leave-unforged.sh`): the read `answers` give.
 	fetched_in : List(FakeHost.Answer) -> AddressBook.Fetched
 	fetched_in = |answers|
-		match answers.keep_oks(
-			|answer| match answer {
-				Fetched(fetched) => Ok(fetched)
-				_ => Err(OtherKind)
-			},
-		) {
-			[fetched] => fetched
-			[] => crash "the app reads the contacts, and the test gives the fake host no Fetched answer"
-			_ => crash "the test gives the fake host more than one Fetched answer: give one"
-		}
+		only(
+			answers.keep_oks(
+				|answer| match answer {
+					Fetched(fetched) => Ok(fetched)
+					_ => Err(OtherKind)
+				},
+			),
+			{ kind: "Fetched", question: "the app reads the contacts" },
+		)
 
 	## Tests and the platform only (`platform/scripts/leave-unforged.sh`): the picked file's
 	## outcome `answers` give.
 	imported_in : List(FakeHost.Answer) -> FileImport.Outcome
 	imported_in = |answers|
-		match answers.keep_oks(
-			|answer| match answer {
-				Imported(outcome) => Ok(outcome)
-				_ => Err(OtherKind)
-			},
-		) {
-			[outcome] => outcome
-			[] => crash "the app imports a file, and the test gives the fake host no Imported answer"
-			_ => crash "the test gives the fake host more than one Imported answer: give one"
-		}
+		only(
+			answers.keep_oks(
+				|answer| match answer {
+					Imported(outcome) => Ok(outcome)
+					_ => Err(OtherKind)
+				},
+			),
+			{ kind: "Imported", question: "the app imports a file" },
+		)
 
 	## Tests and the platform only (`platform/scripts/leave-unforged.sh`): the load `answers` give.
 	loaded_in : List(FakeHost.Answer) -> Storage.Loaded
 	loaded_in = |answers|
-		match answers.keep_oks(
-			|answer| match answer {
-				Loaded(loaded) => Ok(loaded)
-				_ => Err(OtherKind)
-			},
-		) {
-			[loaded] => loaded
-			[] => crash "the app loads what it saved, and the test gives the fake host no Loaded answer"
-			_ => crash "the test gives the fake host more than one Loaded answer: give one"
-		}
+		only(
+			answers.keep_oks(
+				|answer| match answer {
+					Loaded(loaded) => Ok(loaded)
+					_ => Err(OtherKind)
+				},
+			),
+			{ kind: "Loaded", question: "the app loads what it saved" },
+		)
 
 	## Tests and the platform only (`platform/scripts/leave-unforged.sh`): the save's outcome
 	## `answers` give.
 	saved_in : List(FakeHost.Answer) -> Storage.Saved
 	saved_in = |answers|
-		match answers.keep_oks(
-			|answer| match answer {
-				Saved(saved) => Ok(saved)
-				_ => Err(OtherKind)
-			},
-		) {
-			[saved] => saved
-			[] => crash "the app saves, and the test gives the fake host no Saved answer"
-			_ => crash "the test gives the fake host more than one Saved answer: give one"
-		}
+		only(
+			answers.keep_oks(
+				|answer| match answer {
+					Saved(saved) => Ok(saved)
+					_ => Err(OtherKind)
+				},
+			),
+			{ kind: "Saved", question: "the app saves" },
+		)
 
 	## Tests and the platform only (`platform/scripts/leave-unforged.sh`): today, as `answers` give it.
 	date_in : List(FakeHost.Answer) -> Dates.Date
 	date_in = |answers|
-		match answers.keep_oks(
-			|answer| match answer {
-				Date(date) => Ok(date)
-				_ => Err(OtherKind)
-			},
-		) {
-			[date] => date
-			[] => crash "the app asks today's date, and the test gives the fake host no Date answer"
-			_ => crash "the test gives the fake host more than one Date answer: give one"
-		}
+		only(
+			answers.keep_oks(
+				|answer| match answer {
+					Date(date) => Ok(date)
+					_ => Err(OtherKind)
+				},
+			),
+			{ kind: "Date", question: "the app asks today's date" },
+		)
 
 	## Tests and the platform only (`platform/scripts/leave-unforged.sh`): access to
 	## notifications, as `answers` give it, for a check or a prompt.
 	notification_status_in : List(FakeHost.Answer) -> Notifications.Status
 	notification_status_in = |answers|
-		match answers.keep_oks(
-			|answer| match answer {
-				NotificationStatus(status) => Ok(status)
-				_ => Err(OtherKind)
-			},
-		) {
-			[status] => status
-			[] => crash "the app asks about notifications, and the test gives the fake host no NotificationStatus answer"
-			_ => crash "the test gives the fake host more than one NotificationStatus answer: give one"
-		}
+		only(
+			answers.keep_oks(
+				|answer| match answer {
+					NotificationStatus(status) => Ok(status)
+					_ => Err(OtherKind)
+				},
+			),
+			{ kind: "NotificationStatus", question: "the app asks about notifications" },
+		)
 
 	## Tests and the platform only (`platform/scripts/leave-unforged.sh`): what came of
 	## scheduling, as `answers` give it.
 	notification_outcome_in : List(FakeHost.Answer) -> Notifications.Outcome
 	notification_outcome_in = |answers|
-		match answers.keep_oks(
-			|answer| match answer {
-				NotificationOutcome(outcome) => Ok(outcome)
-				_ => Err(OtherKind)
-			},
-		) {
-			[outcome] => outcome
-			[] => crash "the app schedules notifications, and the test gives the fake host no NotificationOutcome answer"
-			_ => crash "the test gives the fake host more than one NotificationOutcome answer: give one"
-		}
+		only(
+			answers.keep_oks(
+				|answer| match answer {
+					NotificationOutcome(outcome) => Ok(outcome)
+					_ => Err(OtherKind)
+				},
+			),
+			{ kind: "NotificationOutcome", question: "the app schedules notifications" },
+		)
 
 	## Tests and the platform only (`platform/scripts/leave-unforged.sh`): the messages a host
 	## would send when the person comes back to the app: one if `program.foreground` hears it.
@@ -192,3 +184,13 @@ FakeHost := [].{
 			Takes({ opened: heard_as, .. }) => [heard_as(file)]
 		}
 }
+
+## The one answer of its kind a test gave; stops, naming the kind, when there is none for the
+## app's question, or more than one.
+only : List(answer), { kind : Str, question : Str } -> answer
+only = |found, { kind, question }|
+	match found {
+		[answer] => answer
+		[] => crash "${question}, and the test gives the fake host no ${kind} answer"
+		_ => crash "the test gives the fake host more than one ${kind} answer: give one"
+	}

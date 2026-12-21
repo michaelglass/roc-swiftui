@@ -46,11 +46,9 @@ final class TreeApp {
     private var tasks: [ObjectIdentifier: Task<Void, Never>] = [:]
     /// Whether the app has been in the background since it was last active.
     private var away = false
-    /// The last load or save asked for: the next waits for it, so they are done one at a time, in
-    /// the order Roc asked, and an older save never lands over a newer one.
-    private var lastStored: Task<Void, Never>?
-    /// The last set of notifications asked for: the next waits for it, so the newest is what is left.
-    private var lastScheduled: Task<Void, Never>?
+    /// The last effect asked for in each line: the next in it waits for it, so they are done one at a
+    /// time, in the order Roc asked.
+    private var last: [Line: Task<Void, Never>] = [:]
     private var idlers: [CheckedContinuation<Void, Never>] = []
 
     /// Starts the app on `roc`, a thread with the stack the app's deepest turn needs: its first
@@ -197,18 +195,14 @@ final class TreeApp {
                     return { app, work in app.answered(work, outcome) }
                 }
             case .load(let name, let work):
-                let before = lastStored
-                lastStored = answering(InFlight(work), dropped: { Roc.storageLoadedDrop($0) }) { [services] in
-                    await before?.value
+                answering(InFlight(work), inLine: .storage, dropped: { Roc.storageLoadedDrop($0) }) { [services] in
                     let loaded = await services.storage.load(name)
                     return { app, work in app.answered(work, loaded) }
                 }
             case .save(let bytes, let name, let work):
                 // Done though the app goes first (`StorageService.save` outlives its cancelled
                 // task): what the person did is kept.
-                let before = lastStored
-                lastStored = answering(InFlight(work), dropped: { Roc.storageSavedDrop($0) }) { [services] in
-                    await before?.value
+                answering(InFlight(work), inLine: .storage, dropped: { Roc.storageSavedDrop($0) }) { [services] in
                     let saved = await services.storage.save(bytes, as: name)
                     return { app, work in app.answered(work, saved) }
                 }
@@ -228,10 +222,8 @@ final class TreeApp {
                     return { app, work in app.answered(work, status) }
                 }
             case .scheduleNotifications(let set, let work):
-                let before = lastScheduled
-                lastScheduled = answering(InFlight(work), dropped: { Roc.notificationsScheduledDrop($0) }) {
+                answering(InFlight(work), inLine: .notifications, dropped: { Roc.notificationsScheduledDrop($0) }) {
                     [services] in
-                    await before?.value
                     let outcome = await services.notifications.schedule(set)
                     return { app, work in app.answered(work, outcome) }
                 }
@@ -241,16 +233,17 @@ final class TreeApp {
 
     /// Asks a service on a task of its own, `work` riding with it. Once the service answers, the
     /// answer's turn is taken on the model as it then stands: answers arriving in any order each
-    /// turn the latest model. If the app goes first, it drops `work` with `drop`. Returns the task,
-    /// done once the answer's turn is taken.
-    @discardableResult
+    /// turn the latest model. An effect in a `line` waits first for the one before it there to be
+    /// answered. If the app goes first, it drops `work` with `drop`.
     private func answering<Work: ~Copyable>(
-        _ work: InFlight<Work>, dropped drop: @escaping (consuming Work) -> Void,
+        _ work: InFlight<Work>, inLine line: Line? = nil, dropped drop: @escaping (consuming Work) -> Void,
         _ ask: @escaping @MainActor () async -> @MainActor (TreeApp, consuming Work) -> Void
-    ) -> Task<Void, Never> {
+    ) {
         let carrier = ObjectIdentifier(work)
         inFlight[carrier] = { [roc] in roc.run(work.take(), drop) }
+        let before = line.flatMap { last[$0] }
         let task = Task { @MainActor [weak self] in
+            await before?.value
             let answer = await ask()
             // The app went while the service worked: it dropped the box as it went.
             guard let self else { return }
@@ -260,7 +253,7 @@ final class TreeApp {
             settled()
         }
         tasks[carrier] = task
-        return task
+        if let line { last[line] = task }
     }
 
     /// Resumes whoever waits in `idle`, once nothing is in flight.
@@ -350,4 +343,13 @@ private final class OpenedRead {}
 private enum Opening {
     case closed
     case takes
+}
+
+/// Effects done one at a time, in the order Roc asked. The others are not: a prompt or a picker left
+/// up holds nothing else back.
+private enum Line {
+    /// Loads and saves: a load after a save reads it, and an older save never lands over a newer one.
+    case storage
+    /// Sets of notifications: the newest is what is left.
+    case notifications
 }

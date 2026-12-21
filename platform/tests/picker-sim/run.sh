@@ -12,47 +12,18 @@
 # other simulator runs out. It never touches a simulator it did not make.
 set -euo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"
-platform="$(cd "$here/../.." && pwd)"
-root="$(cd "$platform/.." && pwd)"
-tree="$root/packages/tree"
-roc="${ROC:-$root/scripts/roc.sh}"
-work=$(mktemp -d)
-device=""
-cleanup() {
-    if [ -n "$device" ]; then
-        xcrun simctl shutdown "$device" > /dev/null 2>&1 || true
-        xcrun simctl delete "$device" > /dev/null 2>&1 || true
-    fi
-    rm -rf "$work"
-}
-trap cleanup EXIT
+source "$here/../sim.sh"
+
 bundle=example.tree-platform.contacts-window
-
-"$roc" build --opt=dev --target=arm64mac --output="$work/mac.a" "$platform/examples/contacts/main.roc" > /dev/null
-"$tree/scripts/ios-archive.sh" "$work/mac.a" "$work/app.a" > /dev/null
-"$roc" glue "$root/glue/SwiftGlue.roc" "$work" "$platform/main.roc" > /dev/null
-cp "$tree/runtime/Runtime.c" "$work/Runtime.c"
-mkdir "$work/project"
-cp "$here/App.swift" "$here/Info.plist" "$here/PickerUITests.swift" "$work/project/"
-sed -e "s|WORK|$work|g" -e "s|ROOT|$root|g" "$here/project.yml" > "$work/project/project.yml"
-xcodegen generate --spec "$work/project/project.yml" --quiet
-
-device=$(xcrun simctl create "Tree platform picker" "iPhone Air")
-xcrun simctl boot "$device"
-xcrun simctl bootstatus "$device" -b > /dev/null
-build=(-project "$work/project/ContactsWindow.xcodeproj" -scheme ContactsWindow
-    -destination "id=$device" -derivedDataPath "$work/derived")
-xcodebuild build-for-testing "${build[@]}" > "$work/build.log" 2>&1 || {
-    grep -E "error|warning: .*\.swift" "$work/build.log" >&2 || tail -40 "$work/build.log" >&2
-    exit 1
-}
+sim_project contacts App.swift Info.plist PickerUITests.swift
+sim_build ContactsWindow
 xcrun simctl install "$device" "$work/derived/Build/Products/Debug-iphonesimulator/ContactsWindow.app"
 documents="$(xcrun simctl get_app_container "$device" "$bundle" data)/Documents"
 mkdir -p "$documents"
 printf 'Picked on a simulator.\n' > "$documents/notes.txt"
 
 failures=0
-ui_test() { xcodebuild test-without-building "${build[@]}" -only-testing:"ContactsWindowUITests/PickerUITests/$1"; }
+ui_test() { sim_test -only-testing:"ContactsWindowUITests/PickerUITests/$1"; }
 if ui_test testCancel > "$work/cancel.log" 2>&1; then
     echo "ok the live picker, driven by a UI test, is cancelled"
 else

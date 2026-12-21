@@ -1,0 +1,46 @@
+# Sourced by the tests that run an example on an iOS simulator made for the run (picker-sim,
+# reminders-sim, swipe-sim), after `set -euo pipefail` and with $here, the test's folder. It never
+# touches a simulator it did not make, and deletes that one at the end.
+platform="$(cd "$here/../.." && pwd)"
+root="$(cd "$platform/.." && pwd)"
+work=$(mktemp -d)
+device=""
+cleanup() {
+    if [ -n "$device" ]; then
+        xcrun simctl shutdown "$device" > /dev/null 2>&1 || true
+        xcrun simctl delete "$device" > /dev/null 2>&1 || true
+    fi
+    rm -rf "$work"
+}
+trap cleanup EXIT
+
+# `sim_project example file…`: the example's archive and glue, and an Xcode project of them from
+# the test's project.yml and its own `file`s.
+sim_project() {
+    local example=$1 tree="$root/packages/tree" roc="${ROC:-$root/scripts/roc.sh}" file
+    shift
+    "$roc" build --opt=dev --target=arm64mac --output="$work/mac.a" "$platform/examples/$example/main.roc" > /dev/null
+    "$tree/scripts/ios-archive.sh" "$work/mac.a" "$work/app.a" > /dev/null
+    "$roc" glue "$root/glue/SwiftGlue.roc" "$work" "$platform/main.roc" > /dev/null
+    cp "$tree/runtime/Runtime.c" "$work/Runtime.c"
+    mkdir "$work/project"
+    for file in "$@"; do cp "$here/$file" "$work/project/"; done
+    sed -e "s|WORK|$work|g" -e "s|ROOT|$root|g" "$here/project.yml" > "$work/project/project.yml"
+    xcodegen generate --spec "$work/project/project.yml" --quiet
+}
+
+# `sim_build scheme`: the project's scheme built for a new simulator, `device`, which starts
+# meanwhile and is up when this returns.
+sim_build() {
+    device=$(xcrun simctl create "Tree platform $1" "iPhone Air")
+    xcrun simctl boot "$device"
+    build=(-project "$work/project/$1.xcodeproj" -scheme "$1" -destination "id=$device" -derivedDataPath "$work/derived")
+    xcodebuild build-for-testing "${build[@]}" > "$work/build.log" 2>&1 || {
+        grep -E "error|warning: .*\.swift" "$work/build.log" >&2 || tail -40 "$work/build.log" >&2
+        exit 1
+    }
+    xcrun simctl bootstatus "$device" -b > /dev/null
+}
+
+# `sim_test [xcodebuild's own arguments]`: the UI tests, on the app as built.
+sim_test() { xcodebuild test-without-building "${build[@]}" "$@"; }

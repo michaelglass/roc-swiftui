@@ -7,35 +7,11 @@
 # simulator it did not make.
 set -euo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"
-platform="$(cd "$here/../.." && pwd)"
-root="$(cd "$platform/.." && pwd)"
-tree="$root/packages/tree"
-roc="${ROC:-$root/scripts/roc.sh}"
-work=$(mktemp -d)
-device=""
-cleanup() {
-    if [ -n "$device" ]; then
-        xcrun simctl shutdown "$device" > /dev/null 2>&1 || true
-        xcrun simctl delete "$device" > /dev/null 2>&1 || true
-    fi
-    rm -rf "$work"
-}
-trap cleanup EXIT
+source "$here/../sim.sh"
 
-"$roc" build --opt=dev --target=arm64mac --output="$work/mac.a" "$platform/examples/gallery/main.roc" > /dev/null
-"$tree/scripts/ios-archive.sh" "$work/mac.a" "$work/app.a" > /dev/null
-"$roc" glue "$root/glue/SwiftGlue.roc" "$work" "$platform/main.roc" > /dev/null
-cp "$tree/runtime/Runtime.c" "$work/Runtime.c"
-mkdir "$work/project"
-cp "$here/SwipeUITests.swift" "$work/project/"
-sed -e "s|WORK|$work|g" -e "s|ROOT|$root|g" "$here/project.yml" > "$work/project/project.yml"
-xcodegen generate --spec "$work/project/project.yml" --quiet
-
-device=$(xcrun simctl create "Tree platform swipe" "iPhone Air" 2> /dev/null)
-xcrun simctl boot "$device"
-xcrun simctl bootstatus "$device" -b > /dev/null
-if xcodebuild test -project "$work/project/GalleryWindow.xcodeproj" -scheme GalleryWindow \
-    -destination "id=$device" -derivedDataPath "$work/derived" "$@" > "$work/test.log" 2>&1; then
+sim_project gallery SwipeUITests.swift
+sim_build GalleryWindow
+if sim_test "$@" > "$work/test.log" 2>&1; then
     grep -aE "Test Case .* passed" "$work/test.log" | sed -E 's/.*SwipeUITests ([A-Za-z]+)\].*/ok a finger on the card: \1/'
 else
     echo "FAIL the swiped card:"

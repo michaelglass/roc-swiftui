@@ -17,16 +17,15 @@ struct RocSwipe<Content: View>: View {
     private enum Motion: Equatable {
         /// In its place, or springing back to it.
         case resting
-        /// Under a finger moving sideways.
-        case following
+        /// Under a finger moving sideways, which has taken it this far.
+        case following(CGFloat)
         /// Under a finger that set off up or down: not ours.
         case scrolling
-        /// Swiped, on its way off; it hears no other drag.
-        case leaving
+        /// Swiped, on its way off to a side; it hears no other drag.
+        case leaving(SwipeSide)
     }
 
     @State private var motion = Motion.resting
-    @State private var offset: CGFloat = 0
     @State private var width: CGFloat = 0
     /// Whether a finger is down. SwiftUI puts it back when it takes a drag away without ending it
     /// (a call comes in), which `onEnded` never says.
@@ -51,14 +50,26 @@ struct RocSwipe<Content: View>: View {
             .accessibilityAction(named: props.right) { send(.right) }
     }
 
+    /// How far from its place the card is, or is on its way to.
+    private var offset: CGFloat {
+        switch motion {
+        case .resting, .scrolling: 0
+        case .following(let moved): moved
+        case .leaving(.left): -width * 1.5
+        case .leaving(.right): width * 1.5
+        }
+    }
+
     private var drag: some Gesture {
         DragGesture(minimumDistance: 12)
             .updating($held) { _, held, _ in held = true }
             .onChanged { now in
-                if motion == .resting {
-                    motion = abs(now.translation.width) > abs(now.translation.height) ? .following : .scrolling
+                let moved = now.translation
+                switch motion {
+                case .resting: motion = abs(moved.width) > abs(moved.height) ? .following(moved.width) : .scrolling
+                case .following: motion = .following(moved.width)
+                case .scrolling, .leaving: break
                 }
-                if motion == .following { offset = now.translation.width }
             }
             .onEnded { end in
                 letGo(
@@ -74,17 +85,14 @@ struct RocSwipe<Content: View>: View {
         case .scrolling: motion = .resting
         case .following:
             guard let side else {
-                motion = .resting
-                withAnimation(still ? nil : .spring(duration: 0.3)) { offset = 0 }
+                withAnimation(still ? nil : .spring(duration: 0.3)) { motion = .resting }
                 return
             }
-            motion = .leaving
             withAnimation(.easeOut(duration: still ? 0 : 0.2)) {
-                offset = side == .right ? width * 1.5 : -width * 1.5
+                motion = .leaving(side)
             } completion: {
                 // Roc's turn draws what stands here next, back in the card's place.
                 send(side)
-                offset = 0
                 motion = .resting
             }
         }

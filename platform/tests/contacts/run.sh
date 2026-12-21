@@ -63,10 +63,10 @@ clang -c -Wall -Wextra -Werror "$here/Harness/Runtime.c" -o "$work/Runtime.o"
 # RocThread's debug path paints its stack with the tree package's C (TreeDiff.c), which includes the
 # glue's header by name, so clang compiles it.
 clang -c -Wall -Wextra -Werror -I "$work" "$package/host/TreeDiff.c" -o "$work/TreeDiff.o"
-host=("$work/RocGlue.swift" "$package/host/TreePatch.swift" "$package/host/RocThread.swift" "$platform/host/TreeApp.swift" "$platform/host/AddressBookService.swift" "$platform/host/SettingsService.swift" "$platform/host/FileImportService.swift" "$platform/host/StorageService.swift" "$platform/host/DatesService.swift" "$platform/host/NotificationsService.swift" "$platform/host/NotificationPlan.swift" "$platform/host/ServiceUsage.swift")
+source "$here/../host-files.sh"
 # A debug build (-D DEBUG), as an app's tests are: the typed boxes count what their deinit frees.
 swiftc -swift-version 6 -warnings-as-errors -D DEBUG -import-objc-header "$here/Harness/Bridging.h" \
-    -I "$work" -I "$package/host" "${host[@]}" "$platform/examples/contacts/ios/Shown.swift" "$here/Harness/FakeAddressBook.swift" "$here/Harness/FakeSettings.swift" "$here/Harness/FakeFileImport.swift" "$here/Harness/FakeStorage.swift" "$here/Harness/FakeDates.swift" "$here/Harness/FakeNotifications.swift" "$platform/host/LiveAddressBook.swift" "$platform/host/FileReading.swift" "$platform/host/PickerWatch.swift" "$here/Harness/main.swift" \
+    -I "$work" -I "$package/host" "${host[@]}" "$platform/examples/contacts/ios/Shown.swift" "$here/Harness"/Fake*.swift "$platform/host/LiveAddressBook.swift" "$here/Harness/main.swift" \
     "$work/Runtime.o" "$work/TreeDiff.o" "$work/app.a" -o "$work/contacts-test" 2> "$work/swiftc.log" || {
     cat "$work/swiftc.log" >&2
     exit 1

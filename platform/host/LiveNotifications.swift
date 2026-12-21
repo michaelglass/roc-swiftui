@@ -30,18 +30,18 @@ final class LiveNotifications: NSObject, NotificationsService, UNUserNotificatio
         return await status()
     }
 
-    /// Hands iOS the soonest of `set`, each in the place of one before it, then takes away the ones
-    /// before that are left. If iOS refuses one, none is left waiting, rather than half of each set.
-    func schedule(_ set: [Notifications.Planned]) async -> Notifications.Outcome {
-        switch await status() {
-        case .notDetermined: return .refused(.notDetermined)
-        case .denied: return .refused(.denied)
-        case .allowed: break
-        }
-        let plan = NotificationPlan(set, now: Date(), zone: .autoupdatingCurrent)
+    /// The phone's clock.
+    var now: Date { Date() }
+
+    /// The phone's time zone.
+    var zone: TimeZone { .autoupdatingCurrent }
+
+    /// Hands iOS each of `waiting` in the place of one before it, then takes away the ones before
+    /// that are left. If iOS refuses one, it takes them all away, rather than leave half of each set.
+    func replace(with waiting: [Notifications.Planned]) async throws {
         let center = UNUserNotificationCenter.current()
         do {
-            for (place, planned) in plan.waiting.enumerated() {
+            for (place, planned) in waiting.enumerated() {
                 let content = UNMutableNotificationContent()
                 content.title = planned.title
                 content.body = planned.body
@@ -53,13 +53,10 @@ final class LiveNotifications: NSObject, NotificationsService, UNUserNotificatio
             }
         } catch {
             center.removePendingNotificationRequests(withIdentifiers: (0..<NotificationPlan.room).map(Self.place))
-            return .failed(error.localizedDescription)
+            throw error
         }
         center.removePendingNotificationRequests(
-            withIdentifiers: (plan.waiting.count..<NotificationPlan.room).map(Self.place))
-        return .scheduled(
-            Notifications.Scheduled(
-                beyond: UInt64(plan.beyond), past: UInt64(plan.past), waiting: UInt64(plan.waiting.count)))
+            withIdentifiers: (waiting.count..<NotificationPlan.room).map(Self.place))
     }
 
     /// The identifier of the set's notification at `place`: only these are the set's, so a

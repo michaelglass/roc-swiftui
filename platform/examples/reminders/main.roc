@@ -83,7 +83,7 @@ typed : Model, Str -> (Model, List(Effect(Msg)))
 typed = |model, words|
 	match model.reminders {
 		On({ scheduler, .. }) => {
-			times = words.split_on("\n").map(time_of).keep_oks(|time| time)
+			times = words.split_on("\n").keep_oks(time_of)
 			if (times.is_empty()) (model, []) else scheduling({ ..model, cards: times.map(|{ date, time }| { title: "Post a card", body: "Due at ${two(time.hour())}:${two(time.minute())}", date, time }) }, scheduler)
 		}
 		_ => (model, [])
