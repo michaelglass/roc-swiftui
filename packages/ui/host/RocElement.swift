@@ -47,6 +47,8 @@ indirect enum RocElement: Equatable, Sendable {
     case navigation(root: RocChild, pushed: [RocChild], back: Route)
     /// The end of a list mounted a page at a time: `shown` when it is scrolled into view.
     case more(shown: Route)
+    /// A card swiped away to one side, each going to its route.
+    case swipe(SwipeProps, RocChild, left: Route, right: Route)
     /// A page slid up over the others, holding `content`.
     case sheet(SheetProps, RocChild, dismiss: Route)
     /// A question asked before something that cannot be undone, as the phone's alert.
@@ -618,6 +620,16 @@ struct AlertProps: Equatable, Sendable {
     let testID: TestID
 }
 
+/// A swiped card's sides, as VoiceOver names them (`ui-swipe`).
+struct SwipeProps: Equatable, Sendable {
+    /// What a swipe to the left does.
+    let left: String
+    /// What a swipe to the right does.
+    let right: String
+    /// The name UI tests find it by.
+    let testID: TestID
+}
+
 /// A segmented control's looks (`ui-segmented`).
 struct SegmentedProps: Equatable, Sendable {
     /// Capsules (each choice with what VoiceOver says for it, in the colours Roc sent), or the
@@ -926,6 +938,10 @@ extension RocTree {
                     placeholder: read.placeholder(), font: read.font(), weight: read.optionalWord("weight"),
                     design: read.word("design"), testID: read.testID(), frame: read.frame()),
                 range: range, number: read.fieldNumber(in: range), change: read.event("change"))
+        case "ui-swipe":
+            shown = .swipe(
+                SwipeProps(left: read.string("left"), right: read.string("right"), testID: read.testID()),
+                child(in: element), left: read.event("left"), right: read.event("right"))
         case "ui-sheet":
             shown = .sheet(
                 SheetProps(detent: read.word("detent"), fill: read.color("fill"), padding: read.insets("padding")),

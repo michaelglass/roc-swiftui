@@ -187,6 +187,13 @@ private struct RocElementView: View {
                     if visible { event(shown, []) }
                 }
                 .accessibilityHidden(true)
+        case .swipe(let props, let content, let left, let right):
+            RocSwipe(props: props) { side in
+                event(side == .left ? left : right, [])
+            } content: {
+                RocElementView(child: content, event: event)
+            }
+            .testID(props.testID)
         case .sheet:
             // Its level presents it (`presenting`); here it only keeps its place, zero-sized, as
             // the view that presented it did.

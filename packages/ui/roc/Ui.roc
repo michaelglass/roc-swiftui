@@ -467,6 +467,7 @@ Ui := [].{
 		Label,
 		Labels,
 		Lead,
+		Left,
 		Lines,
 		Message,
 		Name,
@@ -479,6 +480,7 @@ Ui := [].{
 		Points,
 		Radius,
 		Range,
+		Right,
 		Role,
 		Scale,
 		Seconds,
@@ -533,6 +535,7 @@ Ui := [].{
 				Label => "label"
 				Labels => "labels"
 				Lead => "lead"
+				Left => "left"
 				Lines => "lines"
 				Message => "message"
 				Name => "name"
@@ -545,6 +548,7 @@ Ui := [].{
 				Points => "points"
 				Radius => "radius"
 				Range => "range"
+				Right => "right"
 				Role => "role"
 				Scale => "scale"
 				Seconds => "seconds"
@@ -783,6 +787,18 @@ Ui := [].{
 	## Added: a `sheet`'s attributes.
 	sheet_attrs : SheetProps -> List(Ui.Attr)
 	sheet_attrs = |p| [(Detent, Values.detent_word(p.detent)), (Fill, Ui.color_word(p.fill)), (Padding, Ui.insets_word(p.padding))]
+
+	## Added: what VoiceOver calls each side a card is swiped to (say "Skip" and "Keep"), less its
+	## handlers (`Draw.swipe`'s argument).
+	SwipeProps := {
+		left : Str,
+		right : Str,
+		test_id : TestId ?? Untested,
+	}
+
+	## Added: a `swipe`'s attributes.
+	swipe_attrs : SwipeProps -> List(Ui.Attr)
+	swipe_attrs = |p| [(Left, p.left), (Right, p.right)].concat(Ui.test_attrs(p.test_id))
 
 	## Added: a question's words, less its handlers (`Draw.alert`'s argument).
 	AlertProps := {

@@ -43,7 +43,7 @@ func elements(_ child: RocChild) -> [RocElement] {
         case .vstack(_, let kids), .hstack(_, let kids), .box(_, let kids), .scroll(_, let kids): kids
         case .row(_, let kids, _): kids
         case .navigation(let root, let pushed, _): [root] + pushed
-        case .sheet(_, let content, _), .until(_, let content): [content]
+        case .sheet(_, let content, _), .until(_, let content), .swipe(_, let content, _, _): [content]
         case .tabBar(_, let above, let tabs): [above] + tabs.all.flatMap(\.content)
         case .text, .button, .textArea, .toggle, .segmented, .spacer, .more, .alert, .day, .symbol, .clock,
             .decimalField,
@@ -64,6 +64,8 @@ func route(_ root: RocChild, _ id: String, _ event: String) -> Route? {
         case .textArea(let props, _, let input) where props.testID == known: return input
         case .toggle(let props, _, _, let change) where props.testID == known: return change
         case .row(let props, _, let select) where props.testID == known: return select
+        case .swipe(let props, _, let left, let right) where props.testID == known:
+            return event == "left" ? left : right
         case .alert(let props, let confirm, let cancel) where props.testID == known:
             return event == "confirm" ? confirm : cancel
         default: continue
@@ -145,6 +147,24 @@ func run() async {
         let more = elements(screen.root()).compactMap { if case .more(let shown) = $0 { shown } else { nil } }
         if let shown = more.first, let path = screen.path(shown) { app.event(path, shown.event, []) }
         check("its end, shown, inserts the next page of days", rows() == 6, "\(rows()) rows")
+
+        let poured = { texts(screen.root()).filter { $0.hasSuffix("litres") } }
+        send("glass", "right", [])
+        let right = poured()
+        send("glass", "left", [])
+        check(
+            "the card swiped right pours a glass, and left empties it",
+            right.contains { $0.hasPrefix("0.5 of") } && poured().contains { $0.hasPrefix("Nothing yet") },
+            "\(right), then \(poured())")
+        // The card is 300 points wide: a third is 100, half 150.
+        let cases: [(CGFloat, CGFloat, SwipeSide?)] = [
+            (100, 100, .right), (-100, -100, .left), (99, 149, nil), (-99, -149, nil), (30, 150, .right),
+            (-30, -150, .left), (200, -10, nil), (-200, 10, nil), (0, 500, nil),
+        ]
+        let wrong = cases.filter { SwipeSide.released(moved: $0.0, predicted: $0.1, width: 300) != $0.2 }
+        check(
+            "a swipe is a third across or a flick past half, and not one flicked back",
+            wrong.isEmpty && SwipeSide.released(moved: 50, predicted: 50, width: 0) == nil, "\(wrong)")
 
         let days = elements(screen.root()).compactMap { if case .row(_, _, let select) = $0 { select } else { nil } }
         if let first = days.first, let path = screen.path(first) { app.event(path, first.event, tapPayload) }

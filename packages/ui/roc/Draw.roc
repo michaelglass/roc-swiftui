@@ -121,6 +121,13 @@ Draw := [].{
 	more : msg -> Tree.Node(msg)
 	more = |shown| hearing("ui-more", [], [Tree.tap("shown", shown)], [])
 
+	## A card the person swipes away to one side, `left` or `right`, which each send their message.
+	## The host moves it with the finger; Roc hears only a swipe, far or fast enough, once it is
+	## let go, and draws what stands there next. VoiceOver offers each side as an action, by its
+	## name in `props`. A drag up or down scrolls what the card is in.
+	swipe : Ui.SwipeProps, { left : msg, right : msg }, Tree.Node(msg) -> Tree.Node(msg)
+	swipe = |props, on, content| hearing("ui-swipe", Ui.swipe_attrs(props), [Tree.tap("left", on.left), Tree.tap("right", on.right)], [content])
+
 	## A page slid up over the others, holding `content`: `dismiss` when the person swipes it away.
 	sheet : Ui.SheetProps, msg, Tree.Node(msg) -> Tree.Node(msg)
 	sheet = |props, dismiss, content| hearing("ui-sheet", Ui.sheet_attrs(props), [Tree.tap("dismiss", dismiss)], [content])

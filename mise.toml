@@ -96,6 +96,10 @@ run = "platform/examples/contacts/ios/run-sim.sh"
 description = "The live document picker driven by an XCUITest (a file picked, a picker cancelled) and a vCard opened into the app, on a simulator made for the run (not in check; run it under a lock that keeps other simulator runs out)"
 run = "platform/tests/picker-sim/run.sh"
 
+[tasks.platform-swipe-sim]
+description = "The gallery's swiped card driven by an XCUITest: swipes, a short drag, a scroll, on a simulator made for the run (not in check; run it under a lock that keeps other simulator runs out)"
+run = "platform/tests/swipe-sim/run.sh"
+
 [tasks.swift-lint]
 description = "swift-format lint over every Swift file"
 run = "xcrun swift-format lint --strict --recursive packages platform glue/typed/Harness"

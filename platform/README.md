@@ -244,3 +244,5 @@ _app = State(
   simulator: an XCUITest drives the live document picker (a file in the app's folder On My
   iPhone picked and read, and a picker cancelled), and a vCard opened into the app with
   `simctl openurl` is read and shown. Not part of `mise run check`.
+- `mise run platform-swipe-sim`: the gallery on a new simulator, its card swiped, dragged short and
+  scrolled past by an XCUITest. Not part of `mise run check`.

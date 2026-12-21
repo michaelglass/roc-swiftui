@@ -76,6 +76,9 @@ expect Find.path_of(sample, "go") == [1]
 # A toggle is a control that hears `is-on`.
 expect Find.controls(Draw.vstack({}, [Draw.toggle("Rest timer", Bool.True, { test_id: TestId("rest") }, |on| on)])) == [{ path: [0], test_id: TestId("rest"), events: ["is-on"] }]
 
+# A card that is swiped hears each side.
+expect Find.controls(Draw.swipe({ left: "Skip", right: "Keep", test_id: TestId("card") }, { left: Stop, right: Go }, Draw.text("Ada", {}))) == [{ path: [], test_id: TestId("card"), events: ["left", "right"] }]
+
 expect Find.known_as(sample, "card") == Bool.False
 
 expect

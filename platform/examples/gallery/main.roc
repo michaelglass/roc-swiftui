@@ -314,11 +314,11 @@ log_page = |model| {
 			Opened(day) => [day_page(day)]
 			Nothing | Sheet | Asking => []
 		}
-	Draw.navigation({ back: Back, root: days_list(model.shown), pushed })
+	Draw.navigation({ back: Back, root: days_list(model), pushed })
 }
 
-days_list : U64 -> Tree.Node(Msg)
-days_list = |shown| {
+days_list : Model -> Tree.Node(Msg)
+days_list = |{ shown, litres: drunk, .. }| {
 	points = log.map(|day| { at: day.at, value: day.litres })
 	more = if (shown < log.len()) [Draw.more(More)] else []
 	Draw.scroll(
@@ -330,6 +330,14 @@ days_list = |shown| {
 					{ x_label: "Day", y_label: "Litres", scale: Fitted, height: 160, test_id: TestId("chart") },
 					[Line(points, { color: blue, shape: Smooth, series: Named("Litres") }), Dots(points, { color: blue, size: Area(dot) })],
 				),
+				# readme: swipe
+				# Swiped right, a glass is poured; swiped left, the day starts again.
+				Draw.swipe(
+					{ left: "Start again", right: "Pour", test_id: TestId("glass") },
+					{ left: Cleared, right: Poured },
+					Draw.box({ fill: pale, radius: Points(12), padding: All(24), width: Fill }, Draw.text(of_goal(drunk), {})),
+				),
+				# readme: end
 				Draw.vstack({ alignment: Fill }, Tree.keyed(log.take_first(shown), |day| day.at.to_str(), day_row)),
 			].concat(more),
 		),
@@ -399,6 +407,12 @@ expect {
 	once = update(on_log, More).0
 	twice = update(once, More).0
 	ends(on_log) == 1 and once.shown == 6 and twice.shown == log.len() and ends(twice) == 0
+}
+
+# The card swiped right pours a glass; swiped left, it empties the field.
+expect {
+	on_log = { ..start, tab: Log }
+	heard(on_log, "glass", "right", []).litres == Ui.decimal_from_dec(litres, 0.75) and heard(on_log, "glass", "left", []).litres == Empty
 }
 
 # A day's row opens its page; going back closes it.

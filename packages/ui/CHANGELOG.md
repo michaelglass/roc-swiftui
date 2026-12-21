@@ -32,6 +32,9 @@
 - feat: `Draw.toggle(title, is_on, props, made)`: a switch, sent as the attribute `is-on`, a flip
   as the event `is-on`. Roc must accept or change the value it is sent, or the control stays
   wrong.
+- feat: `Draw.swipe(props, { left, right }, content)`: a card swiped away to one side. It follows
+  the finger without a turn of Roc's, springs back from a short drag, lets the page scroll, and
+  offers VoiceOver each side as an action.
 - feat: draw a screen with `Draw`'s builders: stacks, boxes, scrolls, texts (tracked, days,
   clocks, `until`), symbols, spacers, buttons, rows, text areas, number fields, segmented
   choices, charts of lines and dots, a tab bar, navigation, `more`, sheets, alerts and slots.

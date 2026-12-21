@@ -10,7 +10,8 @@ attribute is a name and a value, a plain string the host parses once into its ow
   controls, and an element by its test id.
 - `host/`: the host half, in Swift. `RocTree.swift` mirrors the trees drawn, one per slot, from
   the patches. `RocElement.swift` parses each element's attributes into Swift values.
-  `RocScreen.swift` and `RocControls.swift` draw them with SwiftUI and Swift Charts.
+  `RocScreen.swift`, `RocControls.swift` and `RocSwipe.swift` draw them with SwiftUI and Swift
+  Charts; `Swipe.swift` says how far or fast a drag is a swipe.
 
 The package knows no app: no palette, no screen, no slot, no unit. The example is the gallery,
 `platform/examples/gallery` (paths below are from the repository's root): every element on three
@@ -144,6 +145,23 @@ RocScreen(children: [screen.root()]) { route, payload in
     guard let path = screen.path(route) else { return }
     app.event(path, route.event, payload)
 }
+```
+
+## A card swiped away
+
+`Draw.swipe` holds a card the person swipes to one side. SwiftUI moves it with the finger, so no
+frame waits for Roc; Roc hears one message, `left` or `right`, once a swipe has taken the card off
+the screen (a third of its width, or a flick), and what it draws next stands in the card's place.
+Less than that springs back, unheard. A drag up or down scrolls the page. The names are what
+VoiceOver offers in place of the swipe; give everyone else a way without one too, such as buttons:
+<!-- snippet: platform/examples/gallery/main.roc#swipe -->
+```roc
+# Swiped right, a glass is poured; swiped left, the day starts again.
+Draw.swipe(
+	{ left: "Start again", right: "Pour", test_id: TestId("glass") },
+	{ left: Cleared, right: Poured },
+	Draw.box({ fill: pale, radius: Points(12), padding: All(24), width: Fill }, Draw.text(of_goal(drunk), {})),
+),
 ```
 
 ## Generated from SwiftUI

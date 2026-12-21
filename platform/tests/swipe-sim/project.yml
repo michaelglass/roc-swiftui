@@ -1,0 +1,61 @@
+# The gallery, and the UI test that swipes its card. run.sh
+# writes WORK (the Roc archive and glue) and ROOT (the repository) into a copy of this.
+name: GalleryWindow
+options:
+  bundleIdPrefix: example.tree-platform
+  deploymentTarget:
+    iOS: "18.0"
+settings:
+  base:
+    SWIFT_VERSION: "6.0"
+    CODE_SIGNING_ALLOWED: "NO"
+    # The Roc archive is arm64 only.
+    ARCHS: arm64
+targets:
+  GalleryWindow:
+    type: application
+    platform: iOS
+    sources:
+      - path: ROOT/platform/examples/gallery/ios/main.swift
+      - path: ROOT/platform/examples/gallery/ios/GallerySlot.swift
+      - path: ROOT/packages/ui/host
+      - path: WORK/RocGlue.swift
+      - path: WORK/Runtime.c
+      - path: ROOT/packages/tree/host/TreePatch.swift
+      - path: ROOT/packages/tree/host/RocThread.swift
+      - path: ROOT/packages/tree/host/TreeDiff.c
+      - path: ROOT/platform/host
+        excludes: ["*.h"]
+    settings:
+      base:
+        SWIFT_OBJC_BRIDGING_HEADER: ROOT/platform/host/Bridging.h
+        HEADER_SEARCH_PATHS: ["WORK", "ROOT/packages/tree/host"]
+        OTHER_LDFLAGS: ["WORK/app.a"]
+        # The app's own Info.plist, as written (XcodeGen's `info` would write it anew).
+        INFOPLIST_FILE: ROOT/platform/examples/gallery/ios/Info.plist
+        PRODUCT_BUNDLE_IDENTIFIER: example.tree-platform.gallery
+        PRODUCT_NAME: GalleryExample
+        PRODUCT_MODULE_NAME: GalleryExample
+        # main.swift holds an `@main` type.
+        OTHER_SWIFT_FLAGS: -parse-as-library
+        GENERATE_INFOPLIST_FILE: "NO"
+  GalleryWindowUITests:
+    type: bundle.ui-testing
+    platform: iOS
+    sources:
+      - path: SwipeUITests.swift
+    dependencies:
+      - target: GalleryWindow
+    settings:
+      base:
+        GENERATE_INFOPLIST_FILE: "YES"
+        TEST_TARGET_NAME: GalleryWindow
+schemes:
+  GalleryWindow:
+    build:
+      targets:
+        GalleryWindow: all
+        GalleryWindowUITests: [test]
+    test:
+      targets:
+        - GalleryWindowUITests
