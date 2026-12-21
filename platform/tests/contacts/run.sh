@@ -18,8 +18,8 @@ trap 'rm -rf "$work"' EXIT
 # example, so its relative paths hold; removed on exit.)
 undeclared="$platform/examples/contacts/undeclared-check.roc"
 trap 'rm -rf "$work" "$undeclared"' EXIT
-sed 's/^services = \[AddressBook, Settings\]$/services = [AddressBook]/' "$platform/examples/contacts/main.roc" > "$undeclared"
-if grep -qx 'services = \[AddressBook, Settings\]' "$undeclared"; then
+sed 's/^services = \[AddressBook, Settings, FileImport\]$/services = [AddressBook, FileImport]/' "$platform/examples/contacts/main.roc" > "$undeclared"
+if grep -qx 'services = \[AddressBook, Settings, FileImport\]' "$undeclared"; then
     echo "FAIL the undeclared copy still declares Settings" >&2
     exit 1
 fi
@@ -33,16 +33,40 @@ if ! grep -q "the app asks the host for Settings, which program.services does no
     exit 1
 fi
 echo "ok the fake host stops on a service the app did not declare"
+# A test that gives the fake host no answer for a question its app asks stops, naming the kind.
+sed 's/program, \[Status(Full), Fetched(Read({ reach: All, cards: \[ada\] }))\]).book == Listed/program, [Status(Full)]).book == Listed/' "$platform/examples/contacts/main.roc" > "$undeclared"
+if "$roc" test "$undeclared" > "$work/unanswered.log" 2>&1; then
+    echo "FAIL a read with no Fetched answer passed the example's Roc tests" >&2
+    exit 1
+fi
+if ! grep -q "the app reads the contacts, and the test gives the fake host no Fetched answer" "$work/unanswered.log"; then
+    echo "FAIL the read with no answer failed the Roc tests, but not by name:" >&2
+    cat "$work/unanswered.log" >&2
+    exit 1
+fi
+echo "ok the fake host stops on a question the test gives no answer for"
+# A test that gives the fake host two answers of one kind stops, naming the kind.
+sed 's/program, \[Status(Full), Fetched(Read({ reach: All, cards: \[ada\] }))\]).book == Listed/program, [Status(Full), Status(Denied), Fetched(Read({ reach: All, cards: [ada] }))]).book == Listed/' "$platform/examples/contacts/main.roc" > "$undeclared"
+if "$roc" test "$undeclared" > "$work/twice-answered.log" 2>&1; then
+    echo "FAIL two Status answers passed the example's Roc tests" >&2
+    exit 1
+fi
+if ! grep -q "the test gives the fake host more than one Status answer: give one" "$work/twice-answered.log"; then
+    echo "FAIL two Status answers failed the Roc tests, but not by name:" >&2
+    cat "$work/twice-answered.log" >&2
+    exit 1
+fi
+echo "ok the fake host stops on two answers of one kind"
 "$roc" build --opt=dev --target=arm64mac --output="$work/app.a" "$platform/examples/contacts/main.roc" > /dev/null
 "$roc" glue "$root/glue/SwiftGlue.roc" "$work" "$platform/main.roc" > /dev/null
 clang -c -Wall -Wextra -Werror "$here/Harness/Runtime.c" -o "$work/Runtime.o"
 # RocThread's debug path paints its stack with the tree package's C (TreeDiff.c), which includes the
 # glue's header by name, so clang compiles it.
 clang -c -Wall -Wextra -Werror -I "$work" "$package/host/TreeDiff.c" -o "$work/TreeDiff.o"
-host=("$work/RocGlue.swift" "$package/host/TreePatch.swift" "$package/host/RocThread.swift" "$platform/host/TreeApp.swift" "$platform/host/AddressBookService.swift" "$platform/host/SettingsService.swift" "$platform/host/ServiceUsage.swift")
+host=("$work/RocGlue.swift" "$package/host/TreePatch.swift" "$package/host/RocThread.swift" "$platform/host/TreeApp.swift" "$platform/host/AddressBookService.swift" "$platform/host/SettingsService.swift" "$platform/host/FileImportService.swift" "$platform/host/ServiceUsage.swift")
 # A debug build (-D DEBUG), as an app's tests are: the typed boxes count what their deinit frees.
 swiftc -swift-version 6 -warnings-as-errors -D DEBUG -import-objc-header "$here/Harness/Bridging.h" \
-    -I "$work" -I "$package/host" "${host[@]}" "$platform/examples/contacts/ios/Shown.swift" "$here/Harness/FakeAddressBook.swift" "$here/Harness/FakeSettings.swift" "$here/Harness/main.swift" \
+    -I "$work" -I "$package/host" "${host[@]}" "$platform/examples/contacts/ios/Shown.swift" "$here/Harness/FakeAddressBook.swift" "$here/Harness/FakeSettings.swift" "$here/Harness/FakeFileImport.swift" "$platform/host/LiveAddressBook.swift" "$platform/host/FileReading.swift" "$platform/host/PickerWatch.swift" "$here/Harness/main.swift" \
     "$work/Runtime.o" "$work/TreeDiff.o" "$work/app.a" -o "$work/contacts-test" 2> "$work/swiftc.log" || {
     cat "$work/swiftc.log" >&2
     exit 1
@@ -60,6 +84,18 @@ if ! grep -q "Info.plist has no NSContactsUsageDescription" "$work/no-usage.log"
     exit 1
 fi
 echo "ok a launch with no NSContactsUsageDescription stops, naming it"
+# An app that takes vCards opened into it, launched with an Info.plist that declares none, stops
+# at launch naming the type.
+if ("$work/contacts-test" no-document-types; exit $?) > "$work/no-types.log" 2>&1; then
+    echo "FAIL launched with no CFBundleDocumentTypes" >&2
+    exit 1
+fi
+if ! grep -q "Info.plist's CFBundleDocumentTypes do not match program.opening: public.vcard is taken but not declared" "$work/no-types.log"; then
+    echo "FAIL the launch with no document types stopped, but not naming the type:" >&2
+    cat "$work/no-types.log" >&2
+    exit 1
+fi
+echo "ok a launch whose Info.plist declares no type the app takes stops, naming it"
 
 if swiftc -swift-version 6 -typecheck -import-objc-header "$here/Harness/Bridging.h" -I "$work" -I "$package/host" \
     "${host[@]}" "$here/refused/WrongAnswer.swift" 2> "$work/refused.log"; then

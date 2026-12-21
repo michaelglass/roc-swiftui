@@ -80,10 +80,14 @@ func run() async {
     let screen = Screen()
     let roc = RocThread(stackSize: 8 << 20)
     do {
+        let files = FakeFileImport()
         let app = TreeApp(
-            services: Services(addressBook: FakeAddressBook(.denied), settings: FakeSettings()), roc: roc,
-            info: [:], draw: screen.apply)
+            services: Services(addressBook: FakeAddressBook(.denied), settings: FakeSettings(), fileImport: files),
+            roc: roc, info: [:], draw: screen.apply)
         await app.idle()
+        app.open(URL(filePath: "/tmp/ada.vcf"))
+        await app.idle()
+        check("a file opened into the gallery, which takes none, is refused unread", files.opened.isEmpty)
         let first = screen.root()
         guard case .tabBar(_, _, let tabs) = first.element else {
             check("the gallery is a tab bar", false, "\(first.element)")

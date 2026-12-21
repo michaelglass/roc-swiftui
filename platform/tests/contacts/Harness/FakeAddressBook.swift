@@ -17,8 +17,8 @@ final class FakeAddressBook: AddressBookService {
     private var waiting: [CheckedContinuation<AddressBook.Status, Never>] = []
     /// What a read gives while access allows it (else it is refused with the access).
     enum Reading {
-        /// The contacts, at the reach access gives.
-        case contacts([AddressBook.Contact])
+        /// The contacts, in iOS's words, at the reach access gives.
+        case contacts([AddressBook.Card])
         /// Refused anyway: access was taken away after the check.
         case refused(AddressBook.Refusal)
         case failed(String)
@@ -57,8 +57,8 @@ final class FakeAddressBook: AddressBookService {
     func read() async -> AddressBook.Fetched {
         reads += 1
         switch (access, reading) {
-        case (.full, .contacts(let contacts)): return .read(contacts: contacts, reach: .all)
-        case (.limited, .contacts(let contacts)): return .read(contacts: contacts, reach: .chosen)
+        case (.full, .contacts(let cards)): return .read(cards: cards, reach: .all)
+        case (.limited, .contacts(let cards)): return .read(cards: cards, reach: .chosen)
         case (.full, .refused(let refusal)), (.limited, .refused(let refusal)): return .refused(refusal)
         case (.full, .failed(let why)), (.limited, .failed(let why)): return .failed(why)
         case (.notDetermined, _): return .refused(.notDetermined)

@@ -4,10 +4,22 @@ N:Lovelace;Ada;;;
 FN:Ada Lovelace
 TEL;TYPE=CELL:+44 20 7946 0000
 EMAIL:ada@example.com
+BDAY:1815-12-10
+item1.ADR;TYPE=HOME:;;12 St James's Square;London;;SW1Y 4JH;United Kingdom
+item1.X-ABADR:gb
 END:VCARD
 BEGIN:VCARD
 VERSION:3.0
 N:Hopper;Grace;;;
 FN:Grace Hopper
 TEL;TYPE=CELL:+1 555 0100
+item1.ADR;TYPE=WORK:;;1 Main St;Springfield;IL;62701;United States
+item1.X-ABADR:us
+BDAY;X-APPLE-OMIT-YEAR=1604:1604-02-29
+END:VCARD
+BEGIN:VCARD
+VERSION:3.0
+N:Day;Leap;;;
+FN:Leap Day
+BDAY:2024-02-29
 END:VCARD

@@ -3,6 +3,7 @@
 ## back as a turn of its own. The app never sees the host's words: the platform turns them into what the
 ## app reads (`AddressBook.access_of`, `AddressBook.read_of`).
 import AddressBook
+import FileImport
 import Service
 
 Effect(msg) := [
@@ -18,6 +19,10 @@ Effect(msg) := [
 	## This app's page in the Settings app, where the person can change what they allowed (say,
 	## after denying the contacts). No answer: the person comes back when they will.
 	OpenSettings,
+
+	## iOS's document picker, for one file the person picks. Needs no value from an earlier answer:
+	## picking is the permission.
+	ImportFile(FileImport.Outcome -> msg),
 ].{
 
 	## How the person has answered for the contacts so far; `done` makes the answer's message.
@@ -36,11 +41,16 @@ Effect(msg) := [
 	open_settings : Effect(msg)
 	open_settings = OpenSettings
 
+	## iOS's document picker, for one file; `done` makes the outcome's message.
+	import_file : (FileImport.Outcome -> msg) -> Effect(msg)
+	import_file = |done| ImportFile(done)
+
 	## The service an effect uses.
 	service : Effect(msg) -> Service
 	service = |effect|
 		match effect {
 			CheckContacts(_) | AskContacts(_) | ReadContacts(_) => AddressBook
 			OpenSettings => Settings
+			ImportFile(_) => FileImport
 		}
 }

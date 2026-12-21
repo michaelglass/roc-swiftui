@@ -2,11 +2,13 @@
 ## (`program.services`), so the host can check at launch that the app's Info.plist holds the
 ## words iOS shows when the service asks the person: iOS ends an app that asks without them,
 ## naming no line of its own. An effect of a service the app did not declare stops the app.
-## `AddressBook` is the person's contacts; `Settings`, this app's page in the Settings app.
-## Settings has no Info.plist words, so declaring it checks nothing at launch. It is declared all
-## the same, so `services` is the whole of what the app asks of the host, which a reader (or a
-## review of an app's reach) can take from one line; and the platform's one rule stays one rule.
-Service := [AddressBook, Settings].{
+## `AddressBook` is the person's contacts; `Settings`, this app's page in the Settings app;
+## `FileImport`, a file the person picks. Settings and FileImport have no Info.plist words (opening
+## Settings asks nothing; picking a file is the permission), so declaring them checks nothing at
+## launch. They are declared all the same, so `services` is the whole of what the app asks of the
+## host, which a reader (or a review of an app's reach) can take from one line; and the platform's
+## one rule stays one rule.
+Service := [AddressBook, Settings, FileImport].{
 	is_eq : _
 
 	## The service's name, as the app writes it.
@@ -15,6 +17,7 @@ Service := [AddressBook, Settings].{
 		match service {
 			AddressBook => "AddressBook"
 			Settings => "Settings"
+			FileImport => "FileImport"
 		}
 
 	## Stops the app when `service` is not among `declared` (`program.services`): the host checked

@@ -88,6 +88,10 @@ run = [
 description = "The contacts example on a simulator made for the run, with the live address book: access granted, revoked and never asked (not in check; run it under a lock that keeps other simulator runs out)"
 run = "platform/examples/contacts/ios/run-sim.sh"
 
+[tasks.platform-picker-sim]
+description = "The live document picker driven by an XCUITest (a file picked, a picker cancelled) and a vCard opened into the app, on a simulator made for the run (not in check; run it under a lock that keeps other simulator runs out)"
+run = "platform/tests/picker-sim/run.sh"
+
 [tasks.swift-lint]
 description = "swift-format lint over every Swift file"
 run = "xcrun swift-format lint --strict --recursive packages platform glue/typed/Harness"

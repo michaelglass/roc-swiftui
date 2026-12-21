@@ -3,17 +3,46 @@
 ## Unreleased
 
 - feat: run any app drawn as a tree on iOS by giving the platform `program`: `init`, `update`,
-  `view` and `services`.
+  `view`, `services` and `opening`.
 - feat: ask the host for effects from `init` and `update`, each naming the message its answer
   comes back as (`Effect`).
 - feat: check, ask for and read the address book (`Effect.check_contacts`, `ask_contacts`,
   `read_contacts`), with permission only an answer gives (`AddressBook.Asker`,
   `AddressBook.Reader`), and limited access said apart from full (`AddressBook.Reach`).
+- feat: read each contact's birthday (`AddressBook.Birthday`: a real date, its `Month` and `Day`
+  in range, its year `Known` or `Unknown`, Feb 29 with no year or in a leap year) and postal
+  addresses (`AddressBook.PostalAddress`, every field iOS keeps, state included, as iOS gives
+  them, with a typed `AddressBook.Label`: `Home`, `Work`, `School`, `Other`, `Custom` or
+  `Unlabelled`). The host hands each contact over in iOS's words (`AddressBook.Card`), and the
+  platform parses it once (`AddressBook.contact_of`); an impossible date reads as `Unreadable`,
+  with iOS's own parts in an opaque `AddressBook.Unparsed` that only the parse makes. A `Fetched`
+  read holds `cards`.
 - feat: open the app's page in the Settings app (`Effect.open_settings`).
+- feat: import a file the person picks (`Effect.import_file`, service `FileImport`): iOS's document
+  picker, the Files app's places among them (an AirDropped file only once saved to Files); the
+  answer is `FileImport.Outcome`, `Picked({ name, bytes })`, `Cancelled` or `Unreadable(why)`. The
+  host reads the file inside its security-scoped access and gives the access up once it is read.
+  No Info.plist key. A file over 50 MiB or a package reads as `Unreadable`, saying why, and a
+  picker that cannot be shown answers `Unreadable` at once, and one that has not appeared within
+  15 seconds answers `Unreadable("the picker did not appear")`; a picker up when the app goes is
+  closed. `Services` takes a `fileImport` (`LiveFileImport`, shown over the foreground scene's
+  frontmost view controller).
+- feat: take a file opened into the app (AirDrop, which on an iPhone asks which app opens what it
+  receives; the Share sheet; Files' "Open in"): `program.opening` is `Closed` or
+  `Takes({ type, more, opened })` (one type or more), and each file comes back as the message
+  `opened` makes, `FileImport.Opened`, `Received({ name, bytes })` or `Unreadable(why)`. The host
+  stops at launch, naming each type, when the app's `Info.plist` `CFBundleDocumentTypes` differ
+  from the types taken (ignoring case, and by conformance), or declare one by extension only; the
+  host's app hands `TreeApp.open(url)` each URL iOS opens it with. Test it with
+  `FakeHost.opened`.
 - feat: declare the native services an app uses (`Service`); the host stops at launch, naming
   the key, when the app's `Info.plist` lacks the words iOS shows for one, and an effect of an
   undeclared service stops the app.
-- feat: test an app's effects in Roc with `FakeHost.answered` and `FakeHost.settled`.
+- feat: test an app's effects in Roc with `FakeHost.answered` and `FakeHost.settled`, given only
+  the answers the app asks for (`FakeHost.Answer`: `Status`, `Fetched`, `Imported`); a question
+  with no answer given stops the test, naming the kind.
 - feat: host the app in Swift with `TreeApp`, given every service (`Services`); tests hand fakes.
 - feat: bridge the Swift host with `host/Bridging.h`.
+- test: drive the live document picker with an XCUITest, and open a vCard into the app, on a
+  simulator made for the run (`mise run platform-picker-sim`, not in check).
 - docs: three examples: a counter, a contacts list and a gallery of every `packages/ui` element.

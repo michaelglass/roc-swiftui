@@ -5,6 +5,7 @@ app [program] { pf: platform "../../main.roc", tree: "../../../packages/tree/roc
 # readme: end
 
 import pf.Effect
+import pf.FileImport
 import pf.Service
 import tree.Tree
 
@@ -13,11 +14,15 @@ Model : { count : I64, note : Str }
 
 Msg : [Added, Taken, Noted(Str)]
 
-program = { init, update, view, services }
+program = { init, update, view, services, opening }
 
 ## The counter uses no native service.
 services : List(Service)
 services = []
+
+## The counter takes no file opened into it.
+opening : FileImport.Opening(Msg)
+opening = Closed
 
 init : () -> (Model, List(Effect(Msg)))
 init = || ({ count: 0, note: "" }, [])

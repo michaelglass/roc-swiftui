@@ -3,18 +3,21 @@
 A Roc platform for any iOS app drawn as a tree ([`packages/tree`](../packages/tree/README.md)).
 The app gives a model, its messages, a view and the native services it uses. The host draws each
 tree, sends taps and keystrokes back, and does the effects the app asks for: for now the
-address book and the app's page in Settings.
+address book (with each contact's birthday and postal addresses), the app's page in Settings, and
+a file the person picks.
 
 - `main.roc`: the platform. `Effect.roc` holds the effects, `Service.roc` the services,
-  `AddressBook.roc` the address book's types, and `FakeHost.roc` a host for the app's own tests.
+  `AddressBook.roc` the address book's types, `FileImport.roc` a picked file's, and `FakeHost.roc`
+  a host for the app's own tests.
 - `host/`: the Swift host. `TreeApp` starts the app, applies its patches and does its effects;
-  each service is a protocol (`AddressBookService`, `SettingsService`) with a live one for iOS.
-  `Bridging.h` is the Swift host's bridging header.
-- `examples/`: `counter`, the smallest app; `contacts`, a list behind iOS's permission prompt;
-  `gallery`, every element of [`packages/ui`](../packages/ui/README.md). The contacts and gallery
-  examples' `ios/build.sh` builds each for the iOS simulator. The counter uses only
-  `packages/tree`, which has no vocabulary of its own, so it writes its tags (`ui-text`,
-  `ui-button`) by hand; an app with `packages/ui` builds them with `Draw`.
+  each service is a protocol (`AddressBookService`, `SettingsService`, `FileImportService`) with a
+  live one for iOS. `Bridging.h` is the Swift host's bridging header.
+- `examples/`: `counter`, the smallest app; `contacts`, a list behind iOS's permission prompt,
+  with birthdays and addresses, and a file imported; `gallery`, every element of
+  [`packages/ui`](../packages/ui/README.md). The contacts and gallery examples' `ios/build.sh`
+  builds each for the iOS simulator. The counter uses only `packages/tree`, which has no
+  vocabulary of its own, so it writes its tags (`ui-text`, `ui-button`) by hand; an app with
+  `packages/ui` builds them with `Draw`.
 - `tests/`: each example driven by a Swift harness on the Mac.
 
 Paths below are from the repository's root.
@@ -22,7 +25,8 @@ Paths below are from the repository's root.
 ## Using it
 
 1. **Give the platform `program`**: `init` and `update` return the next model and the effects to
-   do; `view` draws the model; `services` lists the native services the app uses.
+   do; `view` draws the model; `services` lists the native services the app uses; `opening` says
+   which files the app takes when one is opened into it (`Closed`: none).
 <!-- snippet: platform/examples/counter/main.roc#header -->
 ```roc
 app [program] { pf: platform "../../main.roc", tree: "../../../packages/tree/roc/main.roc" }
@@ -33,53 +37,115 @@ Model : { count : I64, note : Str }
 
 Msg : [Added, Taken, Noted(Str)]
 
-program = { init, update, view, services }
+program = { init, update, view, services, opening }
 
 ## The counter uses no native service.
 services : List(Service)
 services = []
+
+## The counter takes no file opened into it.
+opening : FileImport.Opening(Msg)
+opening = Closed
 
 init : () -> (Model, List(Effect(Msg)))
 init = || ({ count: 0, note: "" }, [])
 ```
 2. **Declare every service the app uses.** At launch the host checks that the app's
    `Info.plist` holds the words iOS shows for each (`NSContactsUsageDescription` for the address
-   book) and stops, naming the key, if not. An effect of an undeclared service stops the app.
+   book) and stops, naming the key, if not. `Settings` and `FileImport` need no key (opening
+   Settings asks nothing, and picking a file is the permission), and are declared all the same. An
+   effect of an undeclared service stops the app.
 <!-- snippet: platform/examples/contacts/main.roc#services -->
 ```roc
-## The native services the list uses: the address book, and Settings once access is denied.
+## The native services the list uses: the address book, Settings once access is denied, and a
+## file the person picks.
 services : List(Service)
-services = [AddressBook, Settings]
+services = [AddressBook, Settings, FileImport]
 ```
 3. **Name the message each answer comes back as.** The host sends each answer back as a turn of
    its own:
 <!-- snippet: platform/examples/contacts/main.roc#effects -->
 ```roc
 init : () -> (Model, List(Effect(Msg)))
-init = || (Checking, [Effect.check_contacts(|access| Checked(access))])
+init = || ({ book: Checking, file: NotImported }, [Effect.check_contacts(|access| Checked(access))])
 
 update : Model, Msg -> (Model, List(Effect(Msg)))
 update = |model, msg|
 	match msg {
-		Checked(access) => accessed(access)
-		Ask(asker) => (Asking, [Effect.ask_contacts(asker, |access| Answered(access))])
-		Answered(access) => accessed(access)
-		Read(Ok(read)) => (Listed(read), [])
-		Read(Err(NotAllowed(withheld))) => refused(withheld)
-		Read(Err(Failed(why))) => (Broken(why), [])
+		Checked(access) => accessed(model, access)
+		Ask(asker) => ({ ..model, book: Asking }, [Effect.ask_contacts(asker, |access| Answered(access))])
+		Answered(access) => accessed(model, access)
+		Read(Ok(read)) => ({ ..model, book: Listed(read) }, [])
+		Read(Err(NotAllowed(withheld))) => refused(model, withheld)
+		Read(Err(Failed(why))) => ({ ..model, book: Broken(why) }, [])
 		OpenSettings => (model, [Effect.open_settings])
+		ImportFile => ({ ..model, file: Picking }, [Effect.import_file(|outcome| Imported(outcome))])
+		Imported(outcome) => ({ ..model, file: Imported(outcome) }, [])
+		Opened(file) => ({ ..model, file: Opened(file) }, [])
 ```
 4. **Take permission only from an answer.** Only `NotAsked` holds the `Asker` that shows iOS's
    prompt, and only `Limited` and `Full` hold the `Reader` that reads. An app never makes one
-   itself: `mise run leave-unforged` checks the examples for it.
-5. **Test the app with `FakeHost`**, which answers each effect as the host would, until none is
-   left. Name it only inside `expect`s:
+   itself: `mise run leave-unforged` checks the examples for it. A file needs no permission:
+   `Effect.import_file` shows iOS's document picker (the Files app's places; an AirDropped file
+   only once saved to Files), and the answer is `Picked({ name, bytes })`, `Cancelled` or
+   `Unreadable(why)`. The host reads the file inside its security-scoped access and gives the
+   access up once it is read. A file over 50 MiB, or a package (a `.pages` document is a folder),
+   is `Unreadable`, saying why; so is a picker with no screen free to show over, or one that has not
+   appeared 15 seconds after it was asked for. A picker still up when the app goes is closed.
+5. **Take files opened into the app**, unasked: from AirDrop (on an iPhone, AirDrop asks which
+   app opens what it receives), the Share sheet, or Files' "Open in". `opening` names the types
+   (UTIs) the app takes, one or more (`type`, then `more`), and the message each file comes back
+   as, `Received({ name, bytes })` or `Unreadable(why)`, read as a picked file is. The app's
+   `Info.plist` must declare exactly these types in `CFBundleDocumentTypes`: the host checks at
+   launch (ignoring case, and by conformance: an app taking `public.text` takes a declared
+   `public.vcard`), and stops naming each type that differs, or an entry declared by extension
+   only. The host's app hands
+   `TreeApp.open(url)` each URL iOS opens it with (SwiftUI's `onOpenURL`, or a scene delegate's URL
+   contexts).
+<!-- snippet: platform/examples/contacts/main.roc#opening -->
+```roc
+## The files the list takes when one is opened into it: vCards. Its Info.plist declares the same
+## type, which the host checks at launch.
+opening : FileImport.Opening(Msg)
+opening = Takes({ type: "public.vcard", more: [], opened: |file| Opened(file) })
+```
+6. **Read what the host read, parsed.** The host hands each contact over in iOS's words (an
+   `AddressBook.Card`), and the platform makes the app's `Contact` from it once. A birthday is
+   `NoBirthday`, a `Birthday` that is a real date, or `Unreadable` with iOS's own parts (an
+   opaque `Unparsed`, read with `parts()`, so its parts never make a real date). A
+   `Birthday`'s `Month` and `Day` cannot be out of range, its year is `Known` or `Unknown` (iOS
+   keeps a birthday as a month and day alone), and Feb 29 is one only with no year or in a leap
+   year. A date iOS holds that does not exist (Feb 30, year 0, a part left out) is `Unreadable`, so
+   an app can tell a broken birthday from none. A postal address's fields are iOS's strings as given, whether the address is
+   complete or not: iOS keeps a field never filled in as the empty string, so an empty one is not
+   told apart from an absent one. They include the state, sub-locality and sub-administrative
+   area, which some countries' addresses need. Its label is typed for iOS's own (`Home`, `Work`,
+   `School`, `Other`, the same in every language), `Custom` for one the person wrote, or
+   `Unlabelled`.
+<!-- snippet: platform/examples/contacts/main.roc#birthday -->
+```roc
+## A birthday as the list shows it: "born 29 February", and its year when known.
+born_on : AddressBook.Birthday -> Str
+born_on = |birthday| {
+	day_month = "${birthday.day().to_u8().to_str()} ${month_name(birthday.month())}"
+	match birthday.year() {
+		Known(year) => "born ${day_month} ${year.to_str()}"
+		Unknown => "born ${day_month}"
+	}
+}
+```
+7. **Test the app with `FakeHost`**, which answers each effect as the host would, until none is
+   left. A test gives only the answers its app asks for (`FakeHost.Answer`: `Status` for access,
+   `Fetched` for a read, in the host's words, `Imported` for a picked file), and the fake stops,
+   naming the kind, on a question it has no answer for, or on two answers of one kind.
+   `FakeHost.opened` gives the messages a file opened into the app makes. Name it only inside
+   `expect`s:
 <!-- snippet: platform/examples/contacts/main.roc#fake-host -->
 ```roc
 # Granted: checked at launch, then read, listed whole.
-expect FakeHost.settled(init(), program, { status: Full, fetched: Read({ reach: All, contacts: [ada] }) }) == Listed({ reach: All, contacts: [ada] })
+expect FakeHost.settled(init(), program, [Status(Full), Fetched(Read({ reach: All, cards: [ada] }))]).book == Listed({ reach: All, contacts: [AddressBook.contact_of(ada)] })
 ```
-6. **Define Roc's runtime symbols** (`roc_alloc`, `roc_realloc`, `roc_dealloc`, `roc_dbg`,
+8. **Define Roc's runtime symbols** (`roc_alloc`, `roc_realloc`, `roc_dealloc`, `roc_dbg`,
    `roc_expect_failed`, `roc_crashed`): compile `packages/tree/runtime/Runtime.c` with clang and the
    glue on its include path, or a file of the app's own, and use `host/Bridging.h` as the
    bridging header. A failed `expect` is reported and the app goes on; a `crash` stops it.
@@ -87,14 +153,17 @@ expect FakeHost.settled(init(), program, { status: Full, fetched: Read({ reach: 
 ```sh
 clang -c -target "$target" -isysroot "$sdk" -Wall -Wextra -Werror -I "$work" "$tree/runtime/Runtime.c" -o "$work/Runtime.o"
 ```
-7. **Start the app on iOS with `TreeApp`**, handing it every service, the thread Roc runs on,
+9. **Start the app on iOS with `TreeApp`**, handing it every service, the thread Roc runs on,
    the app's `Info.plist` and what draws each turn's patches (here into `packages/ui`'s
-   `RocTree`):
+   `RocTree`). `LiveFileImport` shows its picker over a view controller it asks for when a file
+   is asked for: `overForegroundScene()` takes the frontmost one of the scene in the foreground.
 <!-- snippet: platform/examples/gallery/ios/main.swift#start -->
 ```swift
 _app = State(
     initialValue: TreeApp(
-        services: Services(addressBook: LiveAddressBook(), settings: LiveSettings()),
+        services: Services(
+            addressBook: LiveAddressBook(), settings: LiveSettings(),
+            fileImport: LiveFileImport.overForegroundScene()),
         roc: RocThread(stackSize: 8 << 20),
         // A boundary: Bundle's Info.plist is a property list, there for every app bundle.
         info: Bundle.main.infoDictionary ?? [:], draw: screen.apply))
@@ -103,8 +172,15 @@ _app = State(
 ## Tests
 
 - `mise run platform-test`: each example's Roc tests and its Swift harness (launch, each answer as
-  a turn, taps and typing, and no leaks), an answer of the wrong kind or given twice refused by
-  the compiler, and the contacts and gallery examples built for the iOS simulator.
+  a turn, taps and typing, birthdays and addresses read from iOS's own `CNContact` and parsed,
+  a file imported through a fake picker, and no leaks), an answer of the wrong kind or given
+  twice refused by the compiler, and the contacts and gallery examples built for the iOS
+  simulator.
 - `mise run leave-unforged`: no example makes its own permission.
 - `mise run platform-sim`: the contacts example on a new simulator with a live address book,
-  access granted, revoked and never asked. Not part of `mise run check`.
+  access granted (birthdays, Feb 29 with and without a year, and an address among the rows),
+  revoked and never asked. Not part of `mise run check`.
+- `mise run platform-picker-sim`: the contacts example in a window (`tests/picker-sim`), on a new
+  simulator: an XCUITest drives the live document picker (a file in the app's folder On My
+  iPhone picked and read, and a picker cancelled), and a vCard opened into the app with
+  `simctl openurl` is read and shown. Not part of `mise run check`.

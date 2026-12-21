@@ -27,7 +27,7 @@ expect_run() {
 }
 
 names=$("$lint" --names | tr '\n' ' ')
-if [ "$names" = "AddressBook.access_of AddressBook.read_of FakeHost.answered FakeHost.settled " ]; then
+if [ "$names" = "AddressBook.access_of AddressBook.read_of FakeHost.answered FakeHost.settled FakeHost.status_in FakeHost.fetched_in FakeHost.imported_in FakeHost.opened " ]; then
     echo "ok   the refused functions are read from the platform's modules"
 else
     echo "FAIL the refused functions: $names"
@@ -37,7 +37,7 @@ fi
 expect_run "access_of called fails" 1 'reader = AddressBook.access_of(Full)'
 expect_run "read_of called fails" 1 'forged = AddressBook.read_of(Refused(Full))'
 expect_run "the fake host called fails" 1 '		Ask(asker) => (Asking, [FakeHost.answered(effect, fake)])'
-expect_run "the fake host called as a method fails" 1 'forged = Effect.check_contacts(|access| Checked(access)).answered({ status: Full, fetched: Read([]) })'
+expect_run "the fake host called as a method fails" 1 'forged = Effect.check_contacts(|access| Checked(access)).answered([Status(Full)])'
 expect_run "access_of called as a method fails" 1 'forged = status.access_of()'
 expect_run "an indented definition after a one-line expect fails" 1 'expect 1 == 1
 	forged_b = AddressBook.access_of(Full)'
@@ -45,7 +45,7 @@ expect_run "a method of another name passes" 0 'x = contact.id.to_str()'
 expect_run "an alias of AddressBook fails" 1 'Book : AddressBook
 forged_j = Book.access_of(Full)'
 expect_run "an alias of FakeHost fails" 1 'Fake : FakeHost
-forged_m = Fake.answered(Effect.check_contacts(|access| Checked(access)), program, { status: Full, fetched: Failed("x") })'
+forged_m = Fake.answered(Effect.check_contacts(|access| Checked(access)), program, [Status(Full)])'
 expect_run "an expect block closed by an indented brace fails what follows" 1 'expect {
 	1 == 1
 	}

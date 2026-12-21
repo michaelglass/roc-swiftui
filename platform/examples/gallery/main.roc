@@ -7,6 +7,7 @@
 app [program] { pf: platform "../../main.roc", tree: "../../../packages/tree/roc/main.roc", ui: "../../../packages/ui/roc/main.roc" }
 
 import pf.Effect
+import pf.FileImport
 import pf.Service
 import tree.Tree
 import ui.Draw
@@ -53,11 +54,15 @@ Msg : [
 	Back,
 ]
 
-program = { init, update, view, services }
+program = { init, update, view, services, opening }
 
 ## The gallery uses no native service.
 services : List(Service)
 services = []
+
+## The gallery takes no file opened into it.
+opening : FileImport.Opening(Msg)
+opening = Closed
 
 init : () -> (Model, List(Effect(Msg)))
 init = || ({ tab: Words, litres: Ui.decimal_from_dec(litres, 0.5), size: Small, note: "", shown: page_length, over: Nothing }, [])

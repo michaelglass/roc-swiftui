@@ -14,9 +14,10 @@ platform ""
 			update : model, msg -> (model, List(Effect(msg))),
 			view : model -> Tree.Node(msg),
 			services : List(Service),
+			opening : FileImport.Opening(msg),
 		}
 	}
-	exposes [AddressBook, Effect, FakeHost, Service]
+	exposes [AddressBook, Effect, FakeHost, FileImport, Service]
 	# readme: packages
 	packages {
 		tree: "../packages/tree/roc/main.roc",
@@ -27,10 +28,14 @@ platform ""
 		"roc_contacts_access_drop": contacts_access_drop_for_host,
 		"roc_contacts_read": contacts_read_for_host,
 		"roc_contacts_read_drop": contacts_read_drop_for_host,
+		"roc_file_imported": file_imported_for_host,
+		"roc_file_imported_drop": file_imported_drop_for_host,
+		"roc_file_opened": file_opened_for_host,
 		# The program's entries carry its name, as roc-native-macos's carry its engine's (`roc_engine_init`).
 		"roc_program_drop": drop_for_host,
 		"roc_program_event": event_for_host,
 		"roc_program_init": init_for_host,
+		"roc_program_opening": opening_for_host,
 		"roc_program_services": services_for_host,
 		"roc_tree_fixture": tree_fixture_for_host,
 		"roc_tree_fixture_drop": tree_fixture_drop_for_host,
@@ -45,6 +50,7 @@ platform ""
 import AddressBook
 import Effect
 import FakeHost
+import FileImport
 import Service
 import tree.Tree
 
@@ -60,6 +66,7 @@ HostEffect := [
 	AskContacts({ work : Box(AccessWork) }),
 	ReadContacts({ work : Box(ReadWork) }),
 	OpenSettings,
+	ImportFile({ work : Box(ImportWork) }),
 ]
 
 ## A question about access asked, until its answer comes back (`roc_contacts_access`). A box
@@ -69,6 +76,9 @@ AccessWork := { done : AddressBook.Access -> Msg }
 
 ## A read asked, until its answer comes back (`roc_contacts_read`).
 ReadWork := { done : Try(AddressBook.Read, AddressBook.Unread) -> Msg }
+
+## A file asked for, until its outcome comes back (`roc_file_imported`).
+ImportWork := { done : FileImport.Outcome -> Msg }
 
 ## The app started: what to hold, the changes that draw its first tree, and its first effects.
 Started := { held : Held, mount : List(U8), effects : List(HostEffect) }
@@ -97,6 +107,7 @@ for_host = |effects|
 				AskContacts({ done, .. }) => AskContacts({ work: access_work(done) })
 				ReadContacts({ done, .. }) => ReadContacts({ work: Box.box({ done: done }) })
 				OpenSettings => OpenSettings
+				ImportFile(done) => ImportFile({ work: Box.box({ done: done }) })
 			}
 		},
 	)
@@ -145,6 +156,29 @@ contacts_access_for_host = |held, work, status| heard(held, (Box.unbox(work).don
 contacts_read_for_host : Held, Box(ReadWork), AddressBook.Fetched -> Turn
 contacts_read_for_host = |held, work, fetched| heard(held, (Box.unbox(work).done)(AddressBook.read_of(fetched)))
 
+## A file's outcome, as the message its effect named.
+file_imported_for_host : Held, Box(ImportWork), FileImport.Outcome -> Turn
+file_imported_for_host = |held, work, outcome| heard(held, (Box.unbox(work).done)(outcome))
+
+## A file opened into the app, heard as the message `program.opening` makes; ignored, as a tap no
+## node hears is, by an app that takes no files. `TreeApp` refuses such a file before reading it,
+## and its launch check keeps iOS from opening one into the app, but another host may hand one.
+file_opened_for_host : Held, FileImport.Opened -> EventStep
+file_opened_for_host = |held, opened|
+	match program.opening {
+		Closed => Ignored({ held: held })
+		Takes({ opened: heard_as, .. }) => Turned(heard(held, heard_as(opened)))
+	}
+
+## The types of file the app takes when one is opened into it, for the host to check the app's
+## Info.plist for at launch: none for an app that takes none.
+opening_for_host : () -> List(Str)
+opening_for_host = ||
+	match program.opening {
+		Closed => []
+		Takes({ type, more, .. }) => [type].concat(more)
+	}
+
 ## The services the app declared, for the host to check the app's Info.plist for at launch.
 services_for_host : () -> List(Service)
 services_for_host = || program.services
@@ -157,6 +191,10 @@ contacts_access_drop_for_host = |_work| {}
 ## A read still in flight when the app goes.
 contacts_read_drop_for_host : Box(ReadWork) -> {}
 contacts_read_drop_for_host = |_work| {}
+
+## A file asked for still in flight when the app goes (the picker still up).
+file_imported_drop_for_host : Box(ImportWork) -> {}
+file_imported_drop_for_host = |_work| {}
 
 # readme: drop
 ## The model, when the app goes: the box moves in and Roc frees it on return; the body has

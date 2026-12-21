@@ -3,7 +3,8 @@
 
 @MainActor
 final class Shown {
-    private var root: TreeSubtree?
+    /// The tree on the screen, none before the first mount.
+    private(set) var root: TreeSubtree?
 
     /// Applies one turn's patches, in order.
     func apply(_ bytes: [UInt8]) {

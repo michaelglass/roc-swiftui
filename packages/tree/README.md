@@ -57,8 +57,10 @@ drop_for_host = |_held| {}
 <!-- snippet: platform/host/TreeApp.swift#drop -->
 ```swift
 /// The app goes: the boxes of effects still in flight (a prompt still up, a read still going)
-/// are dropped, and the model. Their tasks hold the app weakly, so their answers go nowhere.
+/// are dropped, and the model. Their tasks are cancelled, and hold the app weakly, so their
+/// answers go nowhere.
 isolated deinit {
+    for task in tasks.values { task.cancel() }
     for drop in inFlight.values { drop() }
     let pointer = held.pointer
     roc.run { Roc.programDrop(pointer) }

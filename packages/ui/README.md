@@ -30,6 +30,7 @@ added for a phone is marked "Added:" in `Ui.roc`.
 app [program] { pf: platform "../../main.roc", tree: "../../../packages/tree/roc/main.roc", ui: "../../../packages/ui/roc/main.roc" }
 
 import pf.Effect
+import pf.FileImport
 import pf.Service
 import tree.Tree
 import ui.Draw
