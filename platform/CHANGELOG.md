@@ -3,7 +3,7 @@
 ## Unreleased
 
 - feat: run any app drawn as a tree on iOS by giving the platform `program`: `init`, `update`,
-  `view`, `services` and `opening`.
+  `view`, `services`, `opening` and `foreground`.
 - feat: ask the host for effects from `init` and `update`, each naming the message its answer
   comes back as (`Effect`).
 - feat: check, ask for and read the address book (`Effect.check_contacts`, `ask_contacts`,
@@ -40,6 +40,12 @@
   `Storage.Saved` (`Saved` or `Unsaved(why)`). A save is whole or not at all, and saves and loads are
   done in the order asked. `Services` takes a `storage` (`LiveStorage`, files in Application
   Support). Test it with `FakeHost`'s `Loaded` and `Saved` answers.
+- feat: ask for today's date (`Effect.today`, service `Dates`): `Dates.Date`, a real Gregorian date
+  in the phone's time zone. `Services` takes a `dates` (`LiveDates`). Test it with `FakeHost`'s
+  `Date` answer.
+- feat!: hear the person come back to the app: `program.foreground` is `Ignored` or `Heard(msg)`.
+  The app's host hands `TreeApp.scene(phase)` each change of `scenePhase`. Test it with
+  `FakeHost.returned`.
 - feat: declare the native services an app uses (`Service`); the host stops at launch, naming
   the key, when the app's `Info.plist` lacks the words iOS shows for one, and an effect of an
   undeclared service stops the app.

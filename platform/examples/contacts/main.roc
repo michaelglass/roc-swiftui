@@ -8,6 +8,7 @@ import pf.AddressBook
 import pf.Effect
 import pf.FakeHost
 import pf.FileImport
+import pf.Foreground
 import pf.Service
 import tree.Tree
 
@@ -39,7 +40,7 @@ File : [NotImported, Picking, Imported(FileImport.Outcome), Opened(FileImport.Op
 ## A vCard opened into the app (AirDrop, the Share sheet, Files' "Open in") comes as `Opened`.
 Msg : [Checked(AddressBook.Access), Ask(AddressBook.Asker), Answered(AddressBook.Access), Read(Try(AddressBook.Read, AddressBook.Unread)), OpenSettings, ImportFile, Imported(FileImport.Outcome), Opened(FileImport.Opened)]
 
-program = { init, update, view, services, opening }
+program = { init, update, view, services, opening, foreground }
 
 # readme: services
 ## The native services the list uses: the address book, Settings once access is denied, and a
@@ -56,6 +57,10 @@ opening : FileImport.Opening(Msg)
 opening = Takes({ type: "public.vcard", more: [], opened: |file| Opened(file) })
 
 # readme: end
+
+## Coming back to the app changes nothing.
+foreground : Foreground(Msg)
+foreground = Ignored
 
 # readme: effects
 init : () -> (Model, List(Effect(Msg)))

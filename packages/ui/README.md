@@ -31,6 +31,7 @@ app [program] { pf: platform "../../main.roc", tree: "../../../packages/tree/roc
 
 import pf.Effect
 import pf.FileImport
+import pf.Foreground
 import pf.Service
 import tree.Tree
 import ui.Draw

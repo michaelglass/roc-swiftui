@@ -50,6 +50,8 @@ struct GalleryApp: App {
     @State private var screen: Screen
     /// The app, started: it owns Roc's model.
     @State private var app: TreeApp
+    /// Where the scene is: active, inactive or in the background.
+    @Environment(\.scenePhase) private var phase
 
     /// Starts the app, drawing its first tree into `screen`.
     init() {
@@ -60,7 +62,8 @@ struct GalleryApp: App {
             initialValue: TreeApp(
                 services: Services(
                     addressBook: LiveAddressBook(), settings: LiveSettings(),
-                    fileImport: LiveFileImport.overForegroundScene(), storage: LiveStorage()),
+                    fileImport: LiveFileImport.overForegroundScene(), storage: LiveStorage(),
+                    dates: LiveDates()),
                 roc: RocThread(stackSize: 8 << 20),
                 // A boundary: Bundle's Info.plist is a property list, there for every app bundle.
                 info: Bundle.main.infoDictionary ?? [:], draw: screen.apply))
@@ -77,5 +80,8 @@ struct GalleryApp: App {
             }
             // readme: end
         }
+        // readme: phase
+        .onChange(of: phase) { app.scene(phase) }
+        // readme: end
     }
 }

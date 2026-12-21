@@ -3,6 +3,7 @@
 ## back as a turn of its own. The app never sees the host's words: the platform turns them into what the
 ## app reads (`AddressBook.access_of`, `AddressBook.read_of`).
 import AddressBook
+import Dates
 import FileImport
 import Service
 import Storage
@@ -30,6 +31,9 @@ Effect(msg) := [
 
 	## Bytes kept under a name, over what was there.
 	Save({ name : Str, bytes : List(U8), done : Storage.Saved -> msg }),
+
+	## Today's date where the person is.
+	Today(Dates.Date -> msg),
 ].{
 
 	## How the person has answered for the contacts so far; `done` makes the answer's message.
@@ -60,6 +64,10 @@ Effect(msg) := [
 	save : { name : Str, bytes : List(U8) }, (Storage.Saved -> msg) -> Effect(msg)
 	save = |{ name, bytes }, done| Save({ name, bytes, done })
 
+	## Today's date where the person is; `done` makes the answer's message.
+	today : (Dates.Date -> msg) -> Effect(msg)
+	today = |done| Today(done)
+
 	## The service an effect uses.
 	service : Effect(msg) -> Service
 	service = |effect|
@@ -68,5 +76,6 @@ Effect(msg) := [
 			OpenSettings => Settings
 			ImportFile(_) => FileImport
 			Load(_) | Save(_) => Storage
+			Today(_) => Dates
 		}
 }

@@ -23,7 +23,7 @@ func start(_ storage: any StorageService) -> (TreeApp, Shown) {
     let app = TreeApp(
         services: Services(
             addressBook: FakeAddressBook(.denied), settings: FakeSettings(), fileImport: FakeFileImport(),
-            storage: storage),
+            storage: storage, dates: FakeDates()),
         roc: roc, info: [:], draw: shown.apply)
     return (app, shown)
 }

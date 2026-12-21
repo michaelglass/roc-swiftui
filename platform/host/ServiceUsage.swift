@@ -14,6 +14,8 @@ extension Service {
         case .fileImport: []
         // The app's own files ask nothing of the person.
         case .storage: []
+        // The clock asks nothing.
+        case .dates: []
         }
     }
 

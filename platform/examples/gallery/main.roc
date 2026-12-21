@@ -8,6 +8,7 @@ app [program] { pf: platform "../../main.roc", tree: "../../../packages/tree/roc
 
 import pf.Effect
 import pf.FileImport
+import pf.Foreground
 import pf.Service
 import tree.Tree
 import ui.Draw
@@ -56,7 +57,7 @@ Msg : [
 	Back,
 ]
 
-program = { init, update, view, services, opening }
+program = { init, update, view, services, opening, foreground }
 
 ## The gallery uses no native service.
 services : List(Service)
@@ -65,6 +66,10 @@ services = []
 ## The gallery takes no file opened into it.
 opening : FileImport.Opening(Msg)
 opening = Closed
+
+## Coming back to the app changes nothing.
+foreground : Foreground(Msg)
+foreground = Ignored
 
 init : () -> (Model, List(Effect(Msg)))
 init = || ({ tab: Words, litres: Ui.decimal_from_dec(litres, 0.5), size: Small, note: "", reminded: Bool.True, shown: page_length, over: Nothing }, [])

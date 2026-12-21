@@ -15,9 +15,10 @@ platform ""
 			view : model -> Tree.Node(msg),
 			services : List(Service),
 			opening : FileImport.Opening(msg),
+			foreground : Foreground(msg),
 		}
 	}
-	exposes [AddressBook, Effect, FakeHost, FileImport, Service, Storage]
+	exposes [AddressBook, Dates, Effect, FakeHost, FileImport, Foreground, Service, Storage]
 	# readme: packages
 	packages {
 		tree: "../packages/tree/roc/main.roc",
@@ -28,6 +29,8 @@ platform ""
 		"roc_contacts_access_drop": contacts_access_drop_for_host,
 		"roc_contacts_read": contacts_read_for_host,
 		"roc_contacts_read_drop": contacts_read_drop_for_host,
+		"roc_dates_today": dates_today_for_host,
+		"roc_dates_today_drop": dates_today_drop_for_host,
 		"roc_file_imported": file_imported_for_host,
 		"roc_file_imported_drop": file_imported_drop_for_host,
 		"roc_file_opened": file_opened_for_host,
@@ -36,6 +39,7 @@ platform ""
 		"roc_program_event": event_for_host,
 		"roc_program_init": init_for_host,
 		"roc_program_opening": opening_for_host,
+		"roc_program_returned": returned_for_host,
 		"roc_program_services": services_for_host,
 		"roc_storage_loaded": storage_loaded_for_host,
 		"roc_storage_loaded_drop": storage_loaded_drop_for_host,
@@ -52,9 +56,11 @@ platform ""
 	}
 
 import AddressBook
+import Dates
 import Effect
 import FakeHost
 import FileImport
+import Foreground
 import Service
 import Storage
 import tree.Tree
@@ -74,6 +80,7 @@ HostEffect := [
 	ImportFile({ work : Box(ImportWork) }),
 	Load({ work : Box(LoadWork), name : Str }),
 	Save({ work : Box(SaveWork), name : Str, bytes : List(U8) }),
+	Today({ work : Box(TodayWork) }),
 ]
 
 ## A question about access asked, until its answer comes back (`roc_contacts_access`). A box
@@ -92,6 +99,9 @@ LoadWork := { done : Storage.Loaded -> Msg }
 
 ## A save asked, until its answer comes back (`roc_storage_saved`).
 SaveWork := { done : Storage.Saved -> Msg }
+
+## Today asked for, until its answer comes back (`roc_dates_today`).
+TodayWork := { done : Dates.Date -> Msg }
 
 ## The app started: what to hold, the changes that draw its first tree, and its first effects.
 Started := { held : Held, mount : List(U8), effects : List(HostEffect) }
@@ -123,6 +133,7 @@ for_host = |effects|
 				ImportFile(done) => ImportFile({ work: Box.box({ done: done }) })
 				Load({ name, done }) => Load({ work: Box.box({ done: done }), name })
 				Save({ name, bytes, done }) => Save({ work: Box.box({ done: done }), name, bytes })
+				Today(done) => Today({ work: Box.box({ done: done }) })
 			}
 		},
 	)
@@ -183,6 +194,19 @@ storage_loaded_for_host = |held, work, loaded| heard(held, (Box.unbox(work).done
 storage_saved_for_host : Held, Box(SaveWork), Storage.Saved -> Turn
 storage_saved_for_host = |held, work, saved| heard(held, (Box.unbox(work).done)(saved))
 
+## Today's date, as the message its effect named.
+dates_today_for_host : Held, Box(TodayWork), Dates.Parts -> Turn
+dates_today_for_host = |held, work, parts| heard(held, (Box.unbox(work).done)(Dates.date_of(parts)))
+
+## The person came back to the app, heard as the message `program.foreground` names; ignored by an
+## app that names none.
+returned_for_host : Held -> EventStep
+returned_for_host = |held|
+	match program.foreground {
+		Ignored => Ignored({ held: held })
+		Heard(msg) => Turned(heard(held, msg))
+	}
+
 ## A file opened into the app, heard as the message `program.opening` makes; ignored, as a tap no
 ## node hears is, by an app that takes no files. `TreeApp` refuses such a file before reading it,
 ## and its launch check keeps iOS from opening one into the app, but another host may hand one.
@@ -226,6 +250,10 @@ storage_loaded_drop_for_host = |_work| {}
 ## A save still in flight when the app goes: the host finishes it, and no one hears.
 storage_saved_drop_for_host : Box(SaveWork) -> {}
 storage_saved_drop_for_host = |_work| {}
+
+## Today asked for, still in flight when the app goes.
+dates_today_drop_for_host : Box(TodayWork) -> {}
+dates_today_drop_for_host = |_work| {}
 
 # readme: drop
 ## The model, when the app goes: the box moves in and Roc frees it on return; the body has

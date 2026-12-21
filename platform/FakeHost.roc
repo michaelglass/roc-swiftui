@@ -1,20 +1,22 @@
 ## A host in Roc for an app's tests: it answers each effect as the test says (`Answer`: access, a
-## read in the host's words, a file's outcome, a load, a save; a test gives only the answers its app asks for), so an app's update can be driven through its effects with no
+## read in the host's words, a file's outcome, a load, a save, today; a test gives only the answers its app asks for), so an app's update can be driven through its effects with no
 ## Swift. It makes the permission only a host's answer gives (an `Asker`, a `Reader`), so it is the
 ## platform's and the tests' only: a type with no values, so nothing can call it as a method, and
 ## `platform/scripts/leave-unforged.sh` keeps app code outside an `expect` from naming it.
 import AddressBook
+import Dates
 import Effect
 import FileImport
+import Foreground
 import Service
 import Storage
 
 FakeHost := [].{
 
 	## An answer a test gives the fake host, for every effect of its kind: access (to a check or
-	## a prompt), a read, a picked file's outcome, a load, a save. A test gives only the kinds its app asks for;
+	## a prompt), a read, a picked file's outcome, a load, a save, today. A test gives only the kinds its app asks for;
 	## a second of a kind stops the test, naming the kind.
-	Answer := [Status(AddressBook.Status), Fetched(AddressBook.Fetched), Imported(FileImport.Outcome), Loaded(Storage.Loaded), Saved(Storage.Saved)]
+	Answer := [Status(AddressBook.Status), Fetched(AddressBook.Fetched), Imported(FileImport.Outcome), Loaded(Storage.Loaded), Saved(Storage.Saved), Date(Dates.Date)]
 
 	## Tests and the platform only (`platform/scripts/leave-unforged.sh`): the messages a host
 	## would send back for `effect`, answering every question as `answers` say: one for a
@@ -33,6 +35,7 @@ FakeHost := [].{
 			ImportFile(done) => [done(FakeHost.imported_in(answers))]
 			Load({ done, .. }) => [done(FakeHost.loaded_in(answers))]
 			Save({ done, .. }) => [done(FakeHost.saved_in(answers))]
+			Today(done) => [done(FakeHost.date_in(answers))]
 		}
 	}
 
@@ -119,6 +122,29 @@ FakeHost := [].{
 			[saved] => saved
 			[] => crash "the app saves, and the test gives the fake host no Saved answer"
 			_ => crash "the test gives the fake host more than one Saved answer: give one"
+		}
+
+	## Tests and the platform only (`platform/scripts/leave-unforged.sh`): today, as `answers` give it.
+	date_in : List(FakeHost.Answer) -> Dates.Date
+	date_in = |answers|
+		match answers.keep_oks(
+			|answer| match answer {
+				Date(date) => Ok(date)
+				_ => Err(OtherKind)
+			},
+		) {
+			[date] => date
+			[] => crash "the app asks today's date, and the test gives the fake host no Date answer"
+			_ => crash "the test gives the fake host more than one Date answer: give one"
+		}
+
+	## Tests and the platform only (`platform/scripts/leave-unforged.sh`): the messages a host
+	## would send when the person comes back to the app: one if `program.foreground` hears it.
+	returned : { foreground : Foreground(msg), ..others } -> List(msg)
+	returned = |program|
+		match program.foreground {
+			Ignored => []
+			Heard(msg) => [msg]
 		}
 
 	## Tests and the platform only (`platform/scripts/leave-unforged.sh`): the messages a host

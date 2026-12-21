@@ -6,6 +6,7 @@
 // work runs wherever the service puts it, and its answer comes back to the main actor to be a
 // turn, in the order the answers arrive.
 import Foundation
+import SwiftUI
 
 /// The native services the platform offers, one of each: a start is handed all of them, so a
 /// service the platform names cannot be missing (the compiler asks for it). Tests hand fakes.
@@ -19,6 +20,8 @@ struct Services {
     let fileImport: any FileImportService
     /// What the app keeps between launches.
     let storage: any StorageService
+    /// Today's date.
+    let dates: any DatesService
 }
 
 /// The app, started. Only a started app exists; it owns Roc's model and drops it when it goes.
@@ -39,6 +42,8 @@ final class TreeApp {
     /// The task doing each effect in flight, by the same carrier: cancelled if the app goes first,
     /// so a picker left up closes rather than read a file no one will hear.
     private var tasks: [ObjectIdentifier: Task<Void, Never>] = [:]
+    /// Whether the app has been in the background since it was last active.
+    private var away = false
     /// The last load or save asked for: the next waits for it, so they are done one at a time, in
     /// the order Roc asked, and an older save never lands over a newer one.
     private var lastStored: Task<Void, Never>?
@@ -92,6 +97,25 @@ final class TreeApp {
         switch roc.run({ Roc.programEvent(pointer, path, name, payload) }) {
         case .ignored(let back): held = back
         case .turned(let turn): took(turn)
+        }
+    }
+
+    /// Where the app's scene is, as SwiftUI says each time that changes (`scenePhase`). Active again
+    /// after the background, the person has come back, which the app hears as `program.foreground`
+    /// says. Active at launch is no return, nor is active after only inactive (Control Centre or a
+    /// call over the app).
+    func scene(_ phase: ScenePhase) {
+        switch phase {
+        case .background: away = true
+        case .active where away:
+            away = false
+            let pointer = held.pointer
+            switch roc.run({ Roc.programReturned(pointer) }) {
+            case .ignored(let back): held = back
+            case .turned(let turn): took(turn)
+            }
+        case .active, .inactive: break
+        @unknown default: break
         }
     }
 
@@ -184,6 +208,11 @@ final class TreeApp {
                     let saved = await services.storage.save(bytes, as: name)
                     return { app, work in app.answered(work, saved) }
                 }
+            case .today(let work):
+                answering(InFlight(work), dropped: { Roc.datesTodayDrop($0) }) { [services] in
+                    let parts = services.dates.today()
+                    return { app, work in app.answered(work, parts) }
+                }
             }
         }
     }
@@ -250,6 +279,12 @@ final class TreeApp {
     private func answered(_ work: consuming SaveWork, _ saved: Storage.Saved) {
         let pointer = held.pointer
         took(roc.run(work) { Roc.storageSaved(pointer, $0, saved) })
+    }
+
+    /// Today's date.
+    private func answered(_ work: consuming TodayWork, _ parts: Dates.Parts) {
+        let pointer = held.pointer
+        took(roc.run(work) { Roc.datesToday(pointer, $0, parts) })
     }
 }
 
