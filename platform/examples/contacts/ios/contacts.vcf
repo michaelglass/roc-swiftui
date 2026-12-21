@@ -1,0 +1,13 @@
+BEGIN:VCARD
+VERSION:3.0
+N:Lovelace;Ada;;;
+FN:Ada Lovelace
+TEL;TYPE=CELL:+44 20 7946 0000
+EMAIL:ada@example.com
+END:VCARD
+BEGIN:VCARD
+VERSION:3.0
+N:Hopper;Grace;;;
+FN:Grace Hopper
+TEL;TYPE=CELL:+1 555 0100
+END:VCARD

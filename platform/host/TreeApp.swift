@@ -1,0 +1,173 @@
+// The generic platform's host (platform/): starts the app, hands each turn's
+// patches to `draw`, does each turn's effects through the services it was given, and sends each
+// answer back to Roc as a turn of its own, through the entry for that kind of answer. It never
+// opens the app's model or messages: they stay in Roc's boxes. Roc is called from the main actor
+// on the app's `RocThread` (packages/tree/host: a deep stack, one call at a time); a service's
+// work runs wherever the service puts it, and its answer comes back to the main actor to be a
+// turn, in the order the answers arrive.
+
+/// The native services the platform offers, one of each: a start is handed all of them, so a
+/// service the platform names cannot be missing (the compiler asks for it). Tests hand fakes.
+@MainActor
+struct Services {
+    /// The address book: the contacts, and access to them.
+    let addressBook: any AddressBookService
+    /// The Settings app, at this app's page.
+    let settings: any SettingsService
+}
+
+/// The app, started. Only a started app exists; it owns Roc's model and drops it when it goes.
+@MainActor
+final class TreeApp {
+    /// Roc's model and its last tree, passed back to each turn, which hands back the next.
+    private var held: RocOpaqueBox
+    private let services: Services
+    /// The thread every Roc call runs on.
+    private let roc: RocThread
+    /// Applies a turn's patches to the screen.
+    private let draw: @MainActor ([UInt8]) -> Void
+    /// The effects asked for and not yet answered, by the carrier of each one's work box: how to
+    /// drop the box through Roc if the app goes first. Its answer takes the box and the entry out.
+    private var inFlight: [ObjectIdentifier: @MainActor () -> Void] = [:]
+    private var idlers: [CheckedContinuation<Void, Never>] = []
+
+    /// Starts the app on `roc`, a thread with the stack the app's deepest turn needs: its first
+    /// tree drawn, its first effects begun. First it checks that `info`, the app's Info.plist
+    /// (`Bundle.main.infoDictionary`), holds the words iOS shows for every service the app
+    /// declares, and stops naming the keys it lacks: iOS would end the app at the service's first
+    /// question, naming nothing.
+    init(
+        services: Services, roc: RocThread, info: [String: Any], draw: @escaping @MainActor ([UInt8]) -> Void
+    ) {
+        let missing = Service.missingUsage(roc.run { Roc.programServices() }, in: info)
+        if !missing.isEmpty {
+            fatalError(
+                "Info.plist has no \(missing.joined(separator: ", ")): add the words iOS shows when the app asks")
+        }
+        let started = roc.run { Roc.programInit() }
+        held = started.held
+        self.services = services
+        self.roc = roc
+        self.draw = draw
+        draw(started.mount)
+        perform(started.effects)
+    }
+
+    // readme: drop
+    /// The app goes: the boxes of effects still in flight (a prompt still up, a read still going)
+    /// are dropped, and the model. Their tasks hold the app weakly, so their answers go nowhere.
+    isolated deinit {
+        for drop in inFlight.values { drop() }
+        let pointer = held.pointer
+        roc.run { Roc.programDrop(pointer) }
+    }
+    // readme: end
+
+    /// A tap or keystroke on the node at `path`.
+    func event(_ path: [UInt16], _ name: String, _ payload: [UInt8] = []) {
+        let pointer = held.pointer
+        switch roc.run({ Roc.programEvent(pointer, path, name, payload) }) {
+        case .ignored(let back): held = back
+        case .turned(let turn): took(turn)
+        }
+    }
+
+    /// Returns once no answer is in flight: every effect asked for so far has been answered, and
+    /// every answer's own effects too. For tests and for a host that must wait. A caller waiting
+    /// here holds the app for as long as it waits, so the app cannot go while anyone waits, and
+    /// its deinit has no waiter to resume.
+    func idle() async {
+        while !inFlight.isEmpty {
+            await withCheckedContinuation { idlers.append($0) }
+        }
+    }
+
+    private func took(_ turn: consuming Turn) {
+        held = turn.held
+        draw(turn.patches)
+        perform(turn.effects)
+    }
+
+    /// Begins each effect, in the order Roc asked. A new kind of effect fails to compile here
+    /// until the host does it: the switch is over the glue's `HostEffect`, and each answer entry
+    /// takes its own kind of work box, so no answer can go back through another kind's entry.
+    private func perform(_ effects: consuming RocMoving<HostEffect>) {
+        effects.moveEach { effect in
+            switch consume effect {
+            case .checkContacts(let work):
+                answering(InFlight(work), dropped: { Roc.contactsAccessDrop($0) }) { [services] in
+                    let status = services.addressBook.status()
+                    return { app, work in app.answered(work, status) }
+                }
+            case .askContacts(let work):
+                answering(InFlight(work), dropped: { Roc.contactsAccessDrop($0) }) { [services] in
+                    let status = await services.addressBook.ask()
+                    return { app, work in app.answered(work, status) }
+                }
+            case .readContacts(let work):
+                answering(InFlight(work), dropped: { Roc.contactsReadDrop($0) }) { [services] in
+                    let fetched = await services.addressBook.read()
+                    return { app, work in app.answered(work, fetched) }
+                }
+            case .openSettings:
+                // No answer: nothing is in flight.
+                services.settings.open()
+            }
+        }
+    }
+
+    /// Asks a service on a task of its own, `work` riding with it. Once the service answers, the
+    /// answer's turn is taken on the model as it then stands: answers arriving in any order each
+    /// turn the latest model. If the app goes first, it drops `work` with `drop`.
+    private func answering<Work: ~Copyable>(
+        _ work: InFlight<Work>, dropped drop: @escaping (consuming Work) -> Void,
+        _ ask: @escaping @MainActor () async -> @MainActor (TreeApp, consuming Work) -> Void
+    ) {
+        let carrier = ObjectIdentifier(work)
+        inFlight[carrier] = { [roc] in roc.run(work.take(), drop) }
+        Task { @MainActor [weak self] in
+            let answer = await ask()
+            // The app went while the service worked: it dropped the box as it went.
+            guard let self else { return }
+            inFlight[carrier] = nil
+            answer(self, work.take())
+            if inFlight.isEmpty {
+                let waiting = idlers
+                idlers = []
+                for idler in waiting { idler.resume() }
+            }
+        }
+    }
+
+    /// An answer about access: the box goes back to Roc, consumed by the entry, so the question
+    /// cannot be answered again.
+    private func answered(_ work: consuming AccessWork, _ status: AddressBook.Status) {
+        let pointer = held.pointer
+        took(roc.run(work) { Roc.contactsAccess(pointer, $0, status) })
+    }
+
+    /// A read's answer.
+    private func answered(_ work: consuming ReadWork, _ fetched: AddressBook.Fetched) {
+        let pointer = held.pointer
+        took(roc.run(work) { Roc.contactsRead(pointer, $0, fetched) })
+    }
+}
+
+/// A work box on its way to its answer. A box is noncopyable and an escaping closure (the task
+/// doing the effect) cannot take one, so it rides in this, and the one answer takes it out; or,
+/// if the app goes first, the app drops it.
+@MainActor
+private final class InFlight<Work: ~Copyable> {
+    private var work: Work?
+
+    /// A carrier holding `work` until it is taken.
+    init(_ work: consuming Work) {
+        self.work = .some(work)
+    }
+
+    /// The box. Taken once: by its answer, or by the app as it goes, whichever is first (the
+    /// answer finds the app gone and takes nothing).
+    func take() -> Work {
+        work.take()!
+    }
+}

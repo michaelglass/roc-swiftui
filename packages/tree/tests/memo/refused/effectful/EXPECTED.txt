@@ -1,0 +1,14 @@
+The second argument being passed to this function has the wrong type.
+
+chart = Memo.of(|source| source, made!)
+                                 ^^^^^
+
+This argument has the type:
+
+    Str => U64
+
+But the function needs the second argument to be:
+
+    Str -> U64
+
+Hint: This function is effectful, but a pure function is expected.

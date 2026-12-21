@@ -1,0 +1,149 @@
+// The gallery driven as its iOS host drives it, on the Mac: each turn's patches go into
+// packages/ui's `RocTree`, which reads every element's words (a word the host does not draw
+// stops the test), and each tap or keystroke goes back by the route the element carries.
+import Foundation
+
+var failures = 0
+
+@MainActor
+func check(_ what: String, _ ok: Bool, _ otherwise: @autoclosure () -> String = "") {
+    if ok {
+        print("ok \(what)")
+    } else {
+        print("FAIL \(what) \(otherwise())")
+        failures += 1
+    }
+}
+
+/// The screen as the patches leave it, read as the host reads it before it draws.
+@MainActor
+final class Screen {
+    private(set) var tree = RocTree()
+
+    /// Applies one turn's patches to the tree at the top.
+    func apply(_ bytes: [UInt8]) {
+        tree.apply(TreePatch.parse(bytes), in: .top)
+    }
+
+    /// The tree at the top, read: every element, every tab's page among them.
+    func root() -> RocChild {
+        tree.root()
+    }
+
+    /// Where `route` reaches now, as the path Roc dispatches on.
+    func path(_ route: Route) -> [UInt16]? {
+        tree.reach(route).map { $0.map(UInt16.init) }
+    }
+}
+
+/// Every element in `child`, `child` first.
+func elements(_ child: RocChild) -> [RocElement] {
+    let kids: [RocChild] =
+        switch child.element {
+        case .vstack(_, let kids), .hstack(_, let kids), .box(_, let kids), .scroll(_, let kids): kids
+        case .row(_, let kids, _): kids
+        case .navigation(let root, let pushed, _): [root] + pushed
+        case .sheet(_, let content, _), .until(_, let content): [content]
+        case .tabBar(_, let above, let tabs): [above] + tabs.all.flatMap(\.content)
+        case .text, .button, .textArea, .segmented, .spacer, .more, .alert, .day, .symbol, .clock, .decimalField,
+            .chart:
+            []
+        }
+    return [child.element] + kids.flatMap(elements)
+}
+
+/// The route of the control UI tests know as `id`, for the event its kind hears.
+func route(_ root: RocChild, _ id: String, _ event: String) -> Route? {
+    let known = TestID.tested(id)
+    for element in elements(root) {
+        switch element {
+        case .button(let props, _, let tap) where props.testID == known: return tap
+        case .decimalField(let props, _, _, let change) where props.testID == known: return change
+        case .segmented(let props, let change) where props.testID == known: return change
+        case .textArea(let props, _, let input) where props.testID == known: return input
+        case .row(let props, _, let select) where props.testID == known: return select
+        case .alert(let props, let confirm, let cancel) where props.testID == known:
+            return event == "confirm" ? confirm : cancel
+        default: continue
+        }
+    }
+    return nil
+}
+
+/// Every text shown, in order.
+func texts(_ root: RocChild) -> [String] {
+    elements(root).compactMap { if case .text(_, let words) = $0 { words } else { nil } }
+}
+
+@MainActor
+func run() async {
+    let screen = Screen()
+    let roc = RocThread(stackSize: 8 << 20)
+    do {
+        let app = TreeApp(
+            services: Services(addressBook: FakeAddressBook(.denied), settings: FakeSettings()), roc: roc,
+            info: [:], draw: screen.apply)
+        await app.idle()
+        let first = screen.root()
+        guard case .tabBar(_, _, let tabs) = first.element else {
+            check("the gallery is a tab bar", false, "\(first.element)")
+            exit(1)
+        }
+        check(
+            "the host reads every element of every tab; Words is chosen",
+            tabs.all.map(\.title) == ["Words", "Controls", "Log"] && tabs.chosen.title == "Words")
+
+        /// `id` hears `event` with `payload`, as the host sends it.
+        func send(_ id: String, _ event: String, _ payload: [UInt8]) {
+            guard let route = route(screen.root(), id, event), let path = screen.path(route) else {
+                check("\(id) is on the screen", false)
+                return
+            }
+            app.event(path, route.event, payload)
+        }
+
+        send("litres", "change", Array("1.5".utf8))
+        check(
+            "a number typed in the field turns Roc's model",
+            texts(screen.root()).contains { $0.hasPrefix("1.5 of 2.0 litres") }, "\(texts(screen.root()))")
+        send("size", "change", Array("Large".utf8))
+        send("pour", "click", tapPayload)
+        check(
+            "a large glass pours half a litre", texts(screen.root()).contains { $0.hasPrefix("2.0 of 2.0 litres") },
+            "\(texts(screen.root()))")
+        send("clear", "click", tapPayload)
+        let asked = elements(screen.root()).contains { if case .alert = $0 { true } else { false } }
+        send("clear-asked", "confirm", tapPayload)
+        check(
+            "clearing asks, then empties the field",
+            asked && texts(screen.root()).contains { $0.hasPrefix("Nothing yet") }, "\(texts(screen.root()))")
+        send("show-sheet", "click", tapPayload)
+        let sheets = { elements(screen.root()).filter { if case .sheet = $0 { true } else { false } }.count }
+        let up = sheets()
+        send("done", "click", tapPayload)
+        check("the sheet comes up, and goes with its button", up == 1 && sheets() == 0, "\(up), then \(sheets())")
+
+        let rows = { elements(screen.root()).filter { if case .row = $0 { true } else { false } }.count }
+        check("the log shows a page of days", rows() == 3, "\(rows()) rows")
+        let more = elements(screen.root()).compactMap { if case .more(let shown) = $0 { shown } else { nil } }
+        if let shown = more.first, let path = screen.path(shown) { app.event(path, shown.event, []) }
+        check("its end, shown, inserts the next page of days", rows() == 6, "\(rows()) rows")
+
+        let days = elements(screen.root()).compactMap { if case .row(_, _, let select) = $0 { select } else { nil } }
+        if let first = days.first, let path = screen.path(first) { app.event(path, first.event, tapPayload) }
+        let pages = {
+            elements(screen.root()).compactMap {
+                if case .navigation(_, let pushed, let back) = $0 { (pushed, back) } else { nil }
+            }
+        }
+        let opened = pages().first?.0.count
+        if let back = pages().first?.1, let path = screen.path(back) { app.event(path, back.event, []) }
+        check(
+            "a day's row pushes its page, and going back pops it", opened == 1 && pages().first?.0.count == 0,
+            "\(String(describing: opened)) pushed")
+    }
+    check("nothing leaks", contacts_live_blocks() == 0, "\(contacts_live_blocks()) blocks live")
+}
+
+await run()
+exit(failures == 0 ? 0 : 1)

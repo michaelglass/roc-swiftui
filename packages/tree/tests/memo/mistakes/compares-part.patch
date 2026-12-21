@@ -1,0 +1,19 @@
+# Part of the input compared: the generated sameMemory skips a record's
+# List field. WideInput's items moved alone then compare the same. testComparesTheWholeInput
+# must fail.
+--- a/glue/SwiftGlue.roc
++++ b/glue/SwiftGlue.roc
+@@ -2454,7 +2454,12 @@
+ 					if !field.is_padding and !field.is_zero_sized() {
+ 						m = memo_of(table, names, field.type_id).map_err(|e| "${e} (in field `${field.name}` of `${named.name}`)")?
+ 						member = c_member(field.name)
+-						$sames = $sames.append((m.same)("a.${member}", "b.${member}"))
++						$sames = $sames.append(
++							match table.get(field.type_id) {
++								RocList(_) => "true"
++								_ => (m.same)("a.${member}", "b.${member}")
++							},
++						)
+ 						$holds = $holds.concat((m.holds)("value.${member}"))
+ 						$releases = $releases.concat((m.release)("value.${member}"))
+ 					}

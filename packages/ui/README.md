@@ -1,0 +1,180 @@
+# ui
+
+A native vocabulary for trees drawn as plain data ([`packages/tree`](../tree/README.md)): the
+elements a SwiftUI host draws (stacks, boxes, texts, buttons, fields, charts, sheets, a tab bar
+and more), each element's props as a Roc record or union, and the attributes each sends. An
+attribute is a name and a value, a plain string the host parses once into its own type.
+
+- `roc/`: the Roc package. `Ui` holds the props, the attribute names (`AttrName`) and each
+  element's attributes (`*_attrs`). `Draw` has a builder for each element. `Find` finds a tree's
+  controls, and an element by its test id.
+- `host/`: the host half, in Swift. `RocTree.swift` mirrors the trees drawn, one per slot, from
+  the patches. `RocElement.swift` parses each element's attributes into Swift values.
+  `RocScreen.swift` and `RocControls.swift` draw them with SwiftUI and Swift Charts.
+
+The package knows no app: no palette, no screen, no slot, no unit. The example is the gallery,
+`platform/examples/gallery` (paths below are from the repository's root): every element on three
+tabs, with its Swift host in `ios/`.
+
+`Ui.roc` is cut down from Luke Boswell's
+[roc-native-macos](https://github.com/lukewilliamboswell/roc-native-macos) (`platform/Ui.roc` at
+`1b4142f`), and `RocElement.swift` parses its attributes: Copyright © 2026 Luke Boswell,
+Universal Permissive License v1.0 ([`LICENSES/UPL-1.0.txt`](../../LICENSES/UPL-1.0.txt)). What was
+added for a phone is marked "Added:" in `Ui.roc`.
+
+## Using it
+
+1. **List `tree` and `ui` in the app's header**, and import what it uses:
+<!-- snippet: platform/examples/gallery/main.roc#header -->
+```roc
+app [program] { pf: platform "../../main.roc", tree: "../../../packages/tree/roc/main.roc", ui: "../../../packages/ui/roc/main.roc" }
+
+import pf.Effect
+import pf.Service
+import tree.Tree
+import ui.Draw
+import ui.Find
+import ui.Ui
+```
+2. **Build trees only with `Draw`.** Roc has no package-private, so `Tree.element` and
+   `Tree.hearing` stay public, but a tree built by hand can send attributes the host does not
+   draw.
+   This repository checks its own app with `scripts/draw-only.sh`.
+3. **Make each number the host draws with its `from_…`, once, as a top-level value.** `Percent`,
+   `Tracking`, `HalfPoints`, `SquarePoints`, `LineBounds` and `FieldRange` refuse what the host
+   cannot draw. A top-level value is worked out when Roc checks, so a bad one fails `roc check`:
+<!-- snippet: platform/examples/gallery/main.roc#range -->
+```roc
+## The litres the field takes: none to ten, to two places.
+litres : Ui.FieldRange([Litres])
+litres = Ui.FieldRange.from_bounds({ min: 0, max: 10, places: 2 }) ?? crash "gallery: 0 is not above 10"
+```
+4. **Give a number field its range and its unit.** A field's number is a `Ui.Decimal(unit)`, and
+   `Bounded.from_dec` makes one only if the range holds it, so one unit's number never meets
+   another's range. The field sends its range to the host and reads back only a number:
+<!-- snippet: platform/examples/gallery/main.roc#field -->
+```roc
+Draw.decimal_field(litres, model.litres, { placeholder: Placeholder("0.0"), design: RoundedMonospacedDigits, width: Fixed(80), test_id: TestId("litres") }, |drunk| Drank(drunk)),
+```
+5. **Find controls in tests as a UI test would**, by test id, and send them what the host sends:
+<!-- snippet: platform/examples/gallery/main.roc#find -->
+```roc
+## `model` after the control known as `id` hears `event` with `payload`.
+heard : Model, Str, Str, List(U8) -> Model
+heard = |model, id, event, payload|
+	match Tree.dispatch(view(model), Find.path_of(view(model), id), event, payload) {
+		Msg(msg) => update(model, msg).0
+		Ignored => crash "test: ${id} ignored ${event}"
+	}
+```
+6. **Name the app's slots on the host.** The app declares an enum of its slots, conforming to
+   `TreeSlots`, and names it `AppSlot`. It must have `top`, where the tree at the top of the view
+   is drawn; each other slot is one `Draw.slot` names, and needs a platform that draws more than
+   one tree. A slot name the app does not have stops the app.
+<!-- snippet: platform/examples/gallery/ios/GallerySlot.swift#slots -->
+```swift
+/// Where the gallery's trees are drawn: its one tree at the top, and the footer slot its Words page
+/// holds (`Draw.slot("footer")`). This platform draws one tree, so the footer stays empty; a
+/// platform that draws more fills each slot `Draw.slot` names.
+enum GallerySlot: String, Sendable, TreeSlots {
+    /// The slot whose tree is at the top of the view.
+    case top
+    /// The slot the Words page holds.
+    case footer
+}
+
+/// The slots the host half draws in: the gallery's.
+typealias AppSlot = GallerySlot
+```
+7. **Say how a clock reads**, in an extension of `ClockWords`. The host half does not compile
+   without it, clock or none:
+<!-- snippet: platform/examples/gallery/ios/main.swift#clock -->
+```swift
+/// How a clock reads: hours, minutes and seconds, as `1:02:03`.
+extension ClockWords {
+    /// `seconds` as hours, minutes and seconds.
+    static func of(_ seconds: Int) -> String {
+        let (hours, rest) = seconds.quotientAndRemainder(dividingBy: 3600)
+        let (minutes, secs) = rest.quotientAndRemainder(dividingBy: 60)
+        return "\(hours):" + String(format: "%02d:%02d", minutes, secs)
+    }
+}
+```
+8. **Compile the host half into the app** with `packages/tree/host`'s `TreePatch.swift` and
+   `RocThread.swift` (and its `TreeDiff.c` in a debug build, for `RocThread.stackProbe`), for
+   iOS 18 or later. The host half has no C of its own.
+9. **Feed each turn's patches into a `RocTree`**, in the `top` slot, and have SwiftUI redraw.
+   `root()` parses what changed; `reach` turns an event's route into the path Roc dispatches on
+   (none once its element has gone). The gallery keeps its tree in an `@Observable` class:
+<!-- snippet: platform/examples/gallery/ios/main.swift#screen-class -->
+```swift
+/// The tree Roc drew, as the patches leave it; SwiftUI redraws on each turn.
+@MainActor
+@Observable
+final class Screen {
+    @ObservationIgnored private var tree = RocTree()
+    /// The turns drawn so far: reading the root reads this, so a turn redraws.
+    private(set) var turns = 0
+
+    /// Applies one turn's patches to the tree at the top.
+    func apply(_ bytes: [UInt8]) {
+        tree.apply(TreePatch.parse(bytes), in: .top)
+        turns += 1
+    }
+
+    /// The tree at the top, read (each element only if it changed).
+    func root() -> RocChild {
+        _ = turns
+        return tree.root()
+    }
+
+    /// Where `route` reaches now, as the path Roc dispatches on; none once its element went.
+    func path(_ route: Route) -> [UInt16]? {
+        tree.reach(route).map { $0.map(UInt16.init) }
+    }
+}
+```
+10. **Show the screen with `RocScreen`.** Its children are the tree's root (`screen.root()`
+    above); each tap or keystroke comes back with its route:
+<!-- snippet: platform/examples/gallery/ios/main.swift#screen -->
+```swift
+RocScreen(children: [screen.root()]) { route, payload in
+    guard let path = screen.path(route) else { return }
+    app.event(path, route.event, payload)
+}
+```
+
+## Generated from SwiftUI
+
+Four files are generated, not written by hand, and are not edited: `roc/Values.roc` (the value
+types SwiftUI names, and the number types made by rule), `roc/Elements.roc` (the props,
+attributes and builders of the generated elements), `host/RocGenerated.swift` (their parsing,
+Foundation only) and `host/RocGeneratedSwiftUI.swift` (each one's SwiftUI value or call). They
+come from SwiftUI's own list of names, its symbol graph for the iOS simulator as Xcode writes it,
+kept trimmed in `gen/graph/`, by `gen/UiGen.roc`, which `mise run ui-gen` runs.
+`mise run ui-gen-check` (in check) fails if they are stale, and `mise run ui-gen-refresh` reads
+Xcode's whole list again.
+
+An element, modifier or value is added in `gen/Spec.roc`, under SwiftUI's own names. The
+generator refuses one that SwiftUI lacks, adds after iOS 18 or has deprecated. What SwiftUI's
+list cannot say is a rule: a range (opacity as a whole percent from 1 to 99), what "not set"
+means (the tag `Default`, which sends nothing), a closure (a message), or a field of our own. A
+box takes the generated `opacity`:
+<!-- snippet: platform/examples/gallery/main.roc#opacity -->
+```roc
+# Half of the box shows over what is behind it.
+Draw.box(
+	{ fill: pale, border: Line({ color: blue, width: hairline }), radius: Points(12), spoken: Spoken("A box read as one sentence"), test_id: TestId("card"), opacity: Translucent(half) },
+	Draw.text("A long line that shrinks to fit rather than wrap onto the next", { overflow: Shrink(half) }),
+),
+```
+
+## Tests
+
+- `mise run roc -- test packages/ui/roc/main.roc`: the attributes each element's props send, and
+  `Find` on a sample tree.
+- `mise run platform-test`: the gallery's own tests; then its tree read by `RocTree` and
+  `RocElement` on the Mac (an attribute the host does not draw fails it), driven by route; then
+  the gallery built for the iOS simulator.
+- `mise run ui-gen-check`: the generated files are what the spec and the trimmed list make; the
+  generator's own tests run in `mise run roc-test`.

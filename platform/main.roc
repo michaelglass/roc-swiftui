@@ -1,0 +1,180 @@
+## A platform for any app drawn as a tree (`Tree`): the app picks its model and its message
+## (`program`), and the host holds both in one box it never opens. The host starts the app,
+## applies each list of changes Roc sends (patches), and hands a tap or keystroke back by the
+## node's path; Roc finds its message, updates the model, draws the next tree and sends the
+## changes. Like Elm's `(model, Cmd msg)`, `init` and `update` return the next model with the
+## effects the host is to do (`Effect`); each effect names the message its answer comes back
+## as, and the host sends each answer back as a turn of its own, through the entry for that
+## kind of answer. The app declares the native services it uses (`services`), which the host
+## checks at launch.
+platform ""
+	requires {
+		[Model : model, Msg : msg] for program : {
+			init : () -> (model, List(Effect(msg))),
+			update : model, msg -> (model, List(Effect(msg))),
+			view : model -> Tree.Node(msg),
+			services : List(Service),
+		}
+	}
+	exposes [AddressBook, Effect, FakeHost, Service]
+	# readme: packages
+	packages {
+		tree: "../packages/tree/roc/main.roc",
+	}
+	# readme: end
+	provides {
+		"roc_contacts_access": contacts_access_for_host,
+		"roc_contacts_access_drop": contacts_access_drop_for_host,
+		"roc_contacts_read": contacts_read_for_host,
+		"roc_contacts_read_drop": contacts_read_drop_for_host,
+		# The program's entries carry its name, as roc-native-macos's carry its engine's (`roc_engine_init`).
+		"roc_program_drop": drop_for_host,
+		"roc_program_event": event_for_host,
+		"roc_program_init": init_for_host,
+		"roc_program_services": services_for_host,
+		"roc_tree_fixture": tree_fixture_for_host,
+		"roc_tree_fixture_drop": tree_fixture_drop_for_host,
+	}
+	targets: {
+		arm64mac: {
+			inputs: [app],
+			output: Archive,
+		},
+	}
+
+import AddressBook
+import Effect
+import FakeHost
+import Service
+import tree.Tree
+
+## What the host holds between turns: the model, and the tree last drawn from it (its handlers
+## are how a tap finds its message).
+Held : Box({ model : Model, tree : Tree.Node(Msg) })
+
+## An effect as the host does it: what to do, and the app's continuation boxed, which the host
+## hands back once with the answer, through the entry for that kind of answer. The asker and
+## the reader stay in Roc: the host needs no permission of Roc's to ask iOS.
+HostEffect := [
+	CheckContacts({ work : Box(AccessWork) }),
+	AskContacts({ work : Box(AccessWork) }),
+	ReadContacts({ work : Box(ReadWork) }),
+	OpenSettings,
+]
+
+## A question about access asked, until its answer comes back (`roc_contacts_access`). A box
+## of a named record, so the glue gives it a Swift type of its own: no other kind of answer
+## can be handed it.
+AccessWork := { done : AddressBook.Access -> Msg }
+
+## A read asked, until its answer comes back (`roc_contacts_read`).
+ReadWork := { done : Try(AddressBook.Read, AddressBook.Unread) -> Msg }
+
+## The app started: what to hold, the changes that draw its first tree, and its first effects.
+Started := { held : Held, mount : List(U8), effects : List(HostEffect) }
+
+## A turn: what to hold next, the changes, and the effects, in order.
+Turn := { held : Held, patches : List(U8), effects : List(HostEffect) }
+
+## A tap or keystroke: ignored (no node at the path hears it, or its handler ignores it; the box
+## comes back as it went), or turned. The box is in a record because the glue takes an opaque
+## box only as a record field.
+EventStep := [Ignored({ held : Held }), Turned(Turn)]
+
+## Tests only: the first tree as a value, so the glue names `Tree.Node` (`Roc_Tree_Node`) for
+## the C diff, and Roc's own mount of it, for the C diff's bytes to match.
+TreeFixture := { tree : Tree.Node(Msg), mount : List(U8) }
+
+## Each effect as the host does it. One of a service the app did not declare stops the app: the
+## host checked the Info.plist words of the declared ones only.
+for_host : List(Effect(Msg)) -> List(HostEffect)
+for_host = |effects|
+	effects.map(
+		|effect| {
+			Service.declared(Effect.service(effect), program.services)
+			match effect {
+				CheckContacts(done) => CheckContacts({ work: access_work(done) })
+				AskContacts({ done, .. }) => AskContacts({ work: access_work(done) })
+				ReadContacts({ done, .. }) => ReadContacts({ work: Box.box({ done: done }) })
+				OpenSettings => OpenSettings
+			}
+		},
+	)
+
+access_work : (AddressBook.Access -> Msg) -> Box(AccessWork)
+access_work = |done| Box.box({ done: done })
+
+## The turn from `tree`, last drawn, to what `update` returned.
+turned : Tree.Node(Msg), (Model, List(Effect(Msg))) -> Turn
+turned = |old, (model, effects)| {
+	tree = (program.view)(model)
+	{ held: Box.box({ model, tree }), patches: Tree.diff(old, tree), effects: for_host(effects) }
+}
+
+## The turn a message makes.
+heard : Held, Msg -> Turn
+heard = |held, msg| {
+	{ model, tree } = Box.unbox(held)
+	turned(tree, (program.update)(model, msg))
+}
+
+## The app started: its first tree's mount, and its first effects (`roc_program_init`).
+init_for_host : () -> Started
+init_for_host = || {
+	(model, effects) = (program.init)()
+	tree = (program.view)(model)
+	{ held: Box.box({ model, tree }), mount: Tree.mount(tree), effects: for_host(effects) }
+}
+
+## A tap or keystroke on the node at `path`, heard as the tree last drawn has it
+## (`roc_program_event`).
+event_for_host : Held, List(U16), Str, List(U8) -> EventStep
+event_for_host = |held, path, event, payload| {
+	{ tree, .. } = Box.unbox(held)
+	match Tree.dispatch(tree, path, event, payload) {
+		Ignored => Ignored({ held: held })
+		Msg(msg) => Turned(heard(held, msg))
+	}
+}
+
+## An answer about access: the app hears it as `AddressBook.Access`, as the message its effect named.
+contacts_access_for_host : Held, Box(AccessWork), AddressBook.Status -> Turn
+contacts_access_for_host = |held, work, status| heard(held, (Box.unbox(work).done)(AddressBook.access_of(status)))
+
+## A read's answer, as the message its effect named.
+contacts_read_for_host : Held, Box(ReadWork), AddressBook.Fetched -> Turn
+contacts_read_for_host = |held, work, fetched| heard(held, (Box.unbox(work).done)(AddressBook.read_of(fetched)))
+
+## The services the app declared, for the host to check the app's Info.plist for at launch.
+services_for_host : () -> List(Service)
+services_for_host = || program.services
+
+## A question about access still in flight when the app goes: its box moves in and Roc frees
+## it on return, the app's continuation with it. Only Roc can free a box.
+contacts_access_drop_for_host : Box(AccessWork) -> {}
+contacts_access_drop_for_host = |_work| {}
+
+## A read still in flight when the app goes.
+contacts_read_drop_for_host : Box(ReadWork) -> {}
+contacts_read_drop_for_host = |_work| {}
+
+# readme: drop
+## The model, when the app goes: the box moves in and Roc frees it on return; the body has
+## nothing more to do.
+drop_for_host : Held -> {}
+drop_for_host = |_held| {}
+
+# readme: end
+
+## Tests only: the app's first tree, for the C diff to mount.
+tree_fixture_for_host : () -> TreeFixture
+tree_fixture_for_host = || {
+	(model, _effects) = (program.init)()
+	tree = (program.view)(model)
+	{ tree, mount: Tree.mount(tree) }
+}
+
+## Tests only: the fixture, given back. It moves in and Roc frees it on return, its handlers'
+## boxes with it; the body has nothing more to do.
+tree_fixture_drop_for_host : TreeFixture -> {}
+tree_fixture_drop_for_host = |_fixture| {}

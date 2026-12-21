@@ -1,0 +1,30 @@
+## A native service an app on the platform uses. The app declares each one it uses
+## (`program.services`), so the host can check at launch that the app's Info.plist holds the
+## words iOS shows when the service asks the person: iOS ends an app that asks without them,
+## naming no line of its own. An effect of a service the app did not declare stops the app.
+## `AddressBook` is the person's contacts; `Settings`, this app's page in the Settings app.
+## Settings has no Info.plist words, so declaring it checks nothing at launch. It is declared all
+## the same, so `services` is the whole of what the app asks of the host, which a reader (or a
+## review of an app's reach) can take from one line; and the platform's one rule stays one rule.
+Service := [AddressBook, Settings].{
+	is_eq : _
+
+	## The service's name, as the app writes it.
+	to_str : Service -> Str
+	to_str = |service|
+		match service {
+			AddressBook => "AddressBook"
+			Settings => "Settings"
+		}
+
+	## Stops the app when `service` is not among `declared` (`program.services`): the host checked
+	## the Info.plist words of the declared ones only. The platform and its fake host both stop so,
+	## so an app's own `roc test` meets an undeclared service before a phone does.
+	declared : Service, List(Service) -> {}
+	declared = |service, services|
+		if services.contains(service) {
+			{}
+		} else {
+			crash "the app asks the host for ${Service.to_str(service)}, which program.services does not declare"
+		}
+}

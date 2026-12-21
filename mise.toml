@@ -1,0 +1,110 @@
+# Roc is pinned in roc/NIGHTLY (not a mise tool: nightlies come from roc-lang/nightlies).
+# swift-format ships with Xcode (`xcrun swift-format`).
+
+[tasks.roc-bump]
+description = "Install the pinned Roc nightly (--latest: move the pin to the newest)"
+run = "roc/bump.sh"
+
+[tasks.roc]
+description = "Run the pinned Roc compiler"
+run = "scripts/roc.sh"
+
+[tasks.roc-check]
+description = "Format check and type check the Roc code"
+run = [
+    "scripts/roc.sh fmt --check glue packages platform",
+    "scripts/roc.sh check packages/tree/roc/main.roc",
+    "scripts/roc.sh check packages/tree/examples/memo/app.roc",
+    "scripts/roc.sh check platform/examples/counter/main.roc",
+    "scripts/roc.sh check platform/examples/contacts/main.roc",
+    "scripts/roc.sh check platform/examples/gallery/main.roc",
+    "scripts/roc.sh check packages/ui/roc/main.roc",
+    "scripts/roc.sh check packages/ui/gen/Gen.roc",
+]
+
+[tasks.roc-test]
+description = "Run the Roc expects and the glue spec's"
+run = [
+    "scripts/roc.sh test packages/tree/roc/main.roc",
+    "scripts/roc.sh test packages/ui/roc/main.roc",
+    "scripts/roc.sh test packages/ui/gen/GenTest.roc",
+    "scripts/roc.sh test glue/SwiftGlue.roc",
+]
+
+[tasks.roc-sh-test]
+description = "Test scripts/roc.sh: every warning fails, and a segfault prints a retry hint"
+run = "scripts/roc-sh-test.sh"
+
+[tasks.ios-archive-test]
+description = "Test packages/tree/scripts/ios-archive.sh: relative paths, the macOS stamp stripped, an archive with no objects refused"
+run = "packages/tree/scripts/ios-archive-test.sh"
+
+[tasks.draw-only]
+description = "Fail if the gallery example builds a tree node without packages/ui's Draw (Tree.element, Tree.hearing, an Element or Text built), and test that check"
+run = "scripts/draw-only-test.sh"
+
+[tasks.ui-helpers]
+description = "Fail if an app calls a Ui helper made public only for generated code, and test that check"
+run = "scripts/ui-helpers-test.sh"
+
+[tasks.leave-unforged]
+description = "Fail if an app on the generic platform (platform/examples) makes an AddressBook.Asker or Reader itself, outside its expects (AddressBook.access_of, read_of, FakeHost.answered, settled), calls one as a method, or makes an alias of AddressBook or FakeHost, and test that check"
+run = "platform/tests/leave-unforged/run.sh"
+
+[tasks.readme-snippets]
+description = "Fail if a README's code block is not a copy of the example region it names (scripts/readme-snippets.sh), and test that check"
+run = "scripts/readme-snippets-test.sh"
+
+[tasks.ui-gen]
+description = "Regenerate packages/ui's SwiftUI vocabulary (Values.roc, Elements.roc, RocGenerated*.swift) from the snapshot in packages/ui/gen/graph with packages/ui/gen/UiGen.roc"
+run = "scripts/ui-gen.sh"
+
+[tasks.ui-gen-check]
+description = "Fail if packages/ui's generated vocabulary is not what packages/ui/gen generates from its committed snapshot of SwiftUI"
+run = "scripts/ui-gen.sh --check"
+
+[tasks.ui-gen-refresh]
+description = "Re-extract SwiftUI's symbol graph with this Xcode, trim packages/ui/gen/graph to what the spec uses, and regenerate (on purpose only)"
+run = "scripts/ui-gen.sh --refresh"
+
+[tasks.glue-test]
+description = "Round-trip every shape the Swift glue supports through the fixture platform (glue/typed)"
+run = "glue/typed/run.sh"
+
+[tasks.platform-test]
+description = "The memo example (packages/tree/examples/memo) and the memo's tests on a fixture app (packages/tree/tests/memo), each platform mistake written, which its test must fail on, and the generic tree platform's counter, contacts and gallery examples (platform/tests/counter, contacts, gallery), and the contacts and gallery examples built for the iOS simulator"
+run = [
+    "packages/tree/examples/memo/run.sh",
+    "packages/tree/tests/memo/run.sh",
+    "packages/tree/tests/memo/mistakes/run.sh",
+    "platform/tests/counter/run.sh",
+    "platform/tests/contacts/run.sh",
+    "platform/tests/gallery/run.sh",
+    "platform/examples/contacts/ios/build.sh build/platform/ContactsExample.app",
+    "platform/examples/gallery/ios/build.sh build/platform/GalleryExample.app",
+]
+
+[tasks.platform-sim]
+description = "The contacts example on a simulator made for the run, with the live address book: access granted, revoked and never asked (not in check; run it under a lock that keeps other simulator runs out)"
+run = "platform/examples/contacts/ios/run-sim.sh"
+
+[tasks.swift-lint]
+description = "swift-format lint over every Swift file"
+run = "xcrun swift-format lint --strict --recursive packages platform glue/typed/Harness"
+
+[tasks.check]
+description = "Formatting, lint, type checking and tests: everything"
+run = [
+    "mise run roc-check",
+    "mise run roc-test",
+    "mise run roc-sh-test",
+    "mise run ios-archive-test",
+    "mise run draw-only",
+    "mise run ui-helpers",
+    "mise run leave-unforged",
+    "mise run readme-snippets",
+    "mise run ui-gen-check",
+    "mise run glue-test",
+    "mise run platform-test",
+    "mise run swift-lint",
+]

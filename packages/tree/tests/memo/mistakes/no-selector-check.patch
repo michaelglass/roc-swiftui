@@ -1,0 +1,13 @@
+# Debug check 2 gone: the selector is asked once, so one that builds a new
+# value each turn goes unnoticed. testAnAllocatingSelectorStops must fail.
+--- a/packages/tree/host/MemoChecks.swift
++++ b/packages/tree/host/MemoChecks.swift
+@@ -16,7 +16,7 @@
+     ) -> RocOwned<Input> {
+         let input = select()
+         #if DEBUG
+-            let again = select()
++            let again = input.retained()
+             guard Input.sameMemory(input, again) else {
+                 fatalError(
+                     "memo \(name): its selector builds a new value each turn, so the data is made on every turn. Pick a part the model holds (a field, or a record or tuple of fields); do not map, filter or concatenate in it."

@@ -1,0 +1,15 @@
+# The turn tells Roc `same` whatever the slot found, so the data is kept
+# though its input moved. testMadeWhenMovedKeptOtherwise must fail (trusting, so the test, not
+# the debug check, catches it).
+--- a/packages/tree/tests/memo/Harness/MemoTests.swift
++++ b/packages/tree/tests/memo/Harness/MemoTests.swift
+@@ -216,8 +216,7 @@
+ 
+     private func told(_ found: Memo.Moved) -> Memo.Moved {
+         switch (telling, found) {
+-        case (.sameAlways, _), (.asFound, .same): .same
+-        case (.asFound, .moved): .moved
++        case (.sameAlways, _), (.asFound, .same), (.asFound, .moved): .same
+         }
+     }
+ }

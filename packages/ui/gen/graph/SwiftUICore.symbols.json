@@ -1,0 +1,2110 @@
+{
+  "symbols": [
+    {
+      "kind": {
+        "identifier": "swift.struct"
+      },
+      "identifier": {
+        "precise": "s:7SwiftUI19HorizontalAlignmentV"
+      },
+      "pathComponents": [
+        "HorizontalAlignment"
+      ],
+      "names": {
+        "title": "HorizontalAlignment"
+      },
+      "declarationFragments": [
+        {
+          "kind": "attribute",
+          "spelling": "@frozen"
+        },
+        {
+          "kind": "text",
+          "spelling": " "
+        },
+        {
+          "kind": "keyword",
+          "spelling": "struct"
+        },
+        {
+          "kind": "text",
+          "spelling": " "
+        },
+        {
+          "kind": "identifier",
+          "spelling": "HorizontalAlignment"
+        }
+      ],
+      "availability": [
+        {
+          "domain": "iOS",
+          "introduced": {
+            "major": 13,
+            "minor": 0
+          }
+        }
+      ]
+    },
+    {
+      "kind": {
+        "identifier": "swift.struct"
+      },
+      "identifier": {
+        "precise": "s:7SwiftUI17VerticalAlignmentV"
+      },
+      "pathComponents": [
+        "VerticalAlignment"
+      ],
+      "names": {
+        "title": "VerticalAlignment"
+      },
+      "declarationFragments": [
+        {
+          "kind": "attribute",
+          "spelling": "@frozen"
+        },
+        {
+          "kind": "text",
+          "spelling": " "
+        },
+        {
+          "kind": "keyword",
+          "spelling": "struct"
+        },
+        {
+          "kind": "text",
+          "spelling": " "
+        },
+        {
+          "kind": "identifier",
+          "spelling": "VerticalAlignment"
+        }
+      ],
+      "availability": [
+        {
+          "domain": "iOS",
+          "introduced": {
+            "major": 13,
+            "minor": 0
+          }
+        }
+      ]
+    },
+    {
+      "kind": {
+        "identifier": "swift.type.property"
+      },
+      "identifier": {
+        "precise": "s:7SwiftUI19HorizontalAlignmentV7leadingACvpZ"
+      },
+      "pathComponents": [
+        "HorizontalAlignment",
+        "leading"
+      ],
+      "names": {
+        "title": "leading"
+      },
+      "declarationFragments": [
+        {
+          "kind": "keyword",
+          "spelling": "static"
+        },
+        {
+          "kind": "text",
+          "spelling": " "
+        },
+        {
+          "kind": "keyword",
+          "spelling": "let"
+        },
+        {
+          "kind": "text",
+          "spelling": " "
+        },
+        {
+          "kind": "identifier",
+          "spelling": "leading"
+        },
+        {
+          "kind": "text",
+          "spelling": ": "
+        },
+        {
+          "kind": "typeIdentifier",
+          "spelling": "HorizontalAlignment"
+        }
+      ],
+      "availability": [
+        {
+          "domain": "iOS",
+          "introduced": {
+            "major": 13,
+            "minor": 0
+          }
+        }
+      ]
+    },
+    {
+      "kind": {
+        "identifier": "swift.type.property"
+      },
+      "identifier": {
+        "precise": "s:7SwiftUI19HorizontalAlignmentV6centerACvpZ"
+      },
+      "pathComponents": [
+        "HorizontalAlignment",
+        "center"
+      ],
+      "names": {
+        "title": "center"
+      },
+      "declarationFragments": [
+        {
+          "kind": "keyword",
+          "spelling": "static"
+        },
+        {
+          "kind": "text",
+          "spelling": " "
+        },
+        {
+          "kind": "keyword",
+          "spelling": "let"
+        },
+        {
+          "kind": "text",
+          "spelling": " "
+        },
+        {
+          "kind": "identifier",
+          "spelling": "center"
+        },
+        {
+          "kind": "text",
+          "spelling": ": "
+        },
+        {
+          "kind": "typeIdentifier",
+          "spelling": "HorizontalAlignment"
+        }
+      ],
+      "availability": [
+        {
+          "domain": "iOS",
+          "introduced": {
+            "major": 13,
+            "minor": 0
+          }
+        }
+      ]
+    },
+    {
+      "kind": {
+        "identifier": "swift.type.property"
+      },
+      "identifier": {
+        "precise": "s:7SwiftUI19HorizontalAlignmentV8trailingACvpZ"
+      },
+      "pathComponents": [
+        "HorizontalAlignment",
+        "trailing"
+      ],
+      "names": {
+        "title": "trailing"
+      },
+      "declarationFragments": [
+        {
+          "kind": "keyword",
+          "spelling": "static"
+        },
+        {
+          "kind": "text",
+          "spelling": " "
+        },
+        {
+          "kind": "keyword",
+          "spelling": "let"
+        },
+        {
+          "kind": "text",
+          "spelling": " "
+        },
+        {
+          "kind": "identifier",
+          "spelling": "trailing"
+        },
+        {
+          "kind": "text",
+          "spelling": ": "
+        },
+        {
+          "kind": "typeIdentifier",
+          "spelling": "HorizontalAlignment"
+        }
+      ],
+      "availability": [
+        {
+          "domain": "iOS",
+          "introduced": {
+            "major": 13,
+            "minor": 0
+          }
+        }
+      ]
+    },
+    {
+      "kind": {
+        "identifier": "swift.type.property"
+      },
+      "identifier": {
+        "precise": "s:7SwiftUI17VerticalAlignmentV3topACvpZ"
+      },
+      "pathComponents": [
+        "VerticalAlignment",
+        "top"
+      ],
+      "names": {
+        "title": "top"
+      },
+      "declarationFragments": [
+        {
+          "kind": "keyword",
+          "spelling": "static"
+        },
+        {
+          "kind": "text",
+          "spelling": " "
+        },
+        {
+          "kind": "keyword",
+          "spelling": "let"
+        },
+        {
+          "kind": "text",
+          "spelling": " "
+        },
+        {
+          "kind": "identifier",
+          "spelling": "top"
+        },
+        {
+          "kind": "text",
+          "spelling": ": "
+        },
+        {
+          "kind": "typeIdentifier",
+          "spelling": "VerticalAlignment"
+        }
+      ],
+      "availability": [
+        {
+          "domain": "iOS",
+          "introduced": {
+            "major": 13,
+            "minor": 0
+          }
+        }
+      ]
+    },
+    {
+      "kind": {
+        "identifier": "swift.type.property"
+      },
+      "identifier": {
+        "precise": "s:7SwiftUI17VerticalAlignmentV6centerACvpZ"
+      },
+      "pathComponents": [
+        "VerticalAlignment",
+        "center"
+      ],
+      "names": {
+        "title": "center"
+      },
+      "declarationFragments": [
+        {
+          "kind": "keyword",
+          "spelling": "static"
+        },
+        {
+          "kind": "text",
+          "spelling": " "
+        },
+        {
+          "kind": "keyword",
+          "spelling": "let"
+        },
+        {
+          "kind": "text",
+          "spelling": " "
+        },
+        {
+          "kind": "identifier",
+          "spelling": "center"
+        },
+        {
+          "kind": "text",
+          "spelling": ": "
+        },
+        {
+          "kind": "typeIdentifier",
+          "spelling": "VerticalAlignment"
+        }
+      ],
+      "availability": [
+        {
+          "domain": "iOS",
+          "introduced": {
+            "major": 13,
+            "minor": 0
+          }
+        }
+      ]
+    },
+    {
+      "kind": {
+        "identifier": "swift.type.property"
+      },
+      "identifier": {
+        "precise": "s:7SwiftUI17VerticalAlignmentV17firstTextBaselineACvpZ"
+      },
+      "pathComponents": [
+        "VerticalAlignment",
+        "firstTextBaseline"
+      ],
+      "names": {
+        "title": "firstTextBaseline"
+      },
+      "declarationFragments": [
+        {
+          "kind": "keyword",
+          "spelling": "static"
+        },
+        {
+          "kind": "text",
+          "spelling": " "
+        },
+        {
+          "kind": "keyword",
+          "spelling": "let"
+        },
+        {
+          "kind": "text",
+          "spelling": " "
+        },
+        {
+          "kind": "identifier",
+          "spelling": "firstTextBaseline"
+        },
+        {
+          "kind": "text",
+          "spelling": ": "
+        },
+        {
+          "kind": "typeIdentifier",
+          "spelling": "VerticalAlignment"
+        }
+      ],
+      "availability": [
+        {
+          "domain": "iOS",
+          "introduced": {
+            "major": 13,
+            "minor": 0
+          }
+        }
+      ]
+    },
+    {
+      "kind": {
+        "identifier": "swift.init"
+      },
+      "identifier": {
+        "precise": "s:7SwiftUI10EdgeInsetsV3top7leading6bottom8trailingAC14CoreFoundation7CGFloatV_A3Jtcfc"
+      },
+      "pathComponents": [
+        "EdgeInsets",
+        "init(top:leading:bottom:trailing:)"
+      ],
+      "names": {
+        "title": "init(top:leading:bottom:trailing:)"
+      },
+      "declarationFragments": [
+        {
+          "kind": "keyword",
+          "spelling": "init"
+        },
+        {
+          "kind": "text",
+          "spelling": "("
+        },
+        {
+          "kind": "externalParam",
+          "spelling": "top"
+        },
+        {
+          "kind": "text",
+          "spelling": ": "
+        },
+        {
+          "kind": "typeIdentifier",
+          "spelling": "CGFloat"
+        },
+        {
+          "kind": "text",
+          "spelling": ", "
+        },
+        {
+          "kind": "externalParam",
+          "spelling": "leading"
+        },
+        {
+          "kind": "text",
+          "spelling": ": "
+        },
+        {
+          "kind": "typeIdentifier",
+          "spelling": "CGFloat"
+        },
+        {
+          "kind": "text",
+          "spelling": ", "
+        },
+        {
+          "kind": "externalParam",
+          "spelling": "bottom"
+        },
+        {
+          "kind": "text",
+          "spelling": ": "
+        },
+        {
+          "kind": "typeIdentifier",
+          "spelling": "CGFloat"
+        },
+        {
+          "kind": "text",
+          "spelling": ", "
+        },
+        {
+          "kind": "externalParam",
+          "spelling": "trailing"
+        },
+        {
+          "kind": "text",
+          "spelling": ": "
+        },
+        {
+          "kind": "typeIdentifier",
+          "spelling": "CGFloat"
+        },
+        {
+          "kind": "text",
+          "spelling": ")"
+        }
+      ],
+      "functionSignature": {
+        "parameters": [
+          {
+            "name": "top",
+            "declarationFragments": [
+              {
+                "kind": "identifier",
+                "spelling": "top"
+              },
+              {
+                "kind": "text",
+                "spelling": ": "
+              },
+              {
+                "kind": "typeIdentifier",
+                "spelling": "CGFloat"
+              }
+            ]
+          },
+          {
+            "name": "leading",
+            "declarationFragments": [
+              {
+                "kind": "identifier",
+                "spelling": "leading"
+              },
+              {
+                "kind": "text",
+                "spelling": ": "
+              },
+              {
+                "kind": "typeIdentifier",
+                "spelling": "CGFloat"
+              }
+            ]
+          },
+          {
+            "name": "bottom",
+            "declarationFragments": [
+              {
+                "kind": "identifier",
+                "spelling": "bottom"
+              },
+              {
+                "kind": "text",
+                "spelling": ": "
+              },
+              {
+                "kind": "typeIdentifier",
+                "spelling": "CGFloat"
+              }
+            ]
+          },
+          {
+            "name": "trailing",
+            "declarationFragments": [
+              {
+                "kind": "identifier",
+                "spelling": "trailing"
+              },
+              {
+                "kind": "text",
+                "spelling": ": "
+              },
+              {
+                "kind": "typeIdentifier",
+                "spelling": "CGFloat"
+              }
+            ]
+          }
+        ]
+      },
+      "availability": [
+        {
+          "domain": "iOS",
+          "introduced": {
+            "major": 13,
+            "minor": 0
+          }
+        }
+      ]
+    },
+    {
+      "kind": {
+        "identifier": "swift.init"
+      },
+      "identifier": {
+        "precise": "s:7SwiftUI6HStackV9alignment7spacing7contentACyxGAA17VerticalAlignmentV_14CoreFoundation7CGFloatVSgxyXEtcfc"
+      },
+      "pathComponents": [
+        "HStack",
+        "init(alignment:spacing:content:)"
+      ],
+      "names": {
+        "title": "init(alignment:spacing:content:)"
+      },
+      "declarationFragments": [
+        {
+          "kind": "attribute",
+          "spelling": "nonisolated"
+        },
+        {
+          "kind": "text",
+          "spelling": " "
+        },
+        {
+          "kind": "keyword",
+          "spelling": "init"
+        },
+        {
+          "kind": "text",
+          "spelling": "("
+        },
+        {
+          "kind": "externalParam",
+          "spelling": "alignment"
+        },
+        {
+          "kind": "text",
+          "spelling": ": "
+        },
+        {
+          "kind": "typeIdentifier",
+          "spelling": "VerticalAlignment"
+        },
+        {
+          "kind": "text",
+          "spelling": " = .center, "
+        },
+        {
+          "kind": "externalParam",
+          "spelling": "spacing"
+        },
+        {
+          "kind": "text",
+          "spelling": ": "
+        },
+        {
+          "kind": "typeIdentifier",
+          "spelling": "CGFloat"
+        },
+        {
+          "kind": "text",
+          "spelling": "? = nil, "
+        },
+        {
+          "kind": "attribute",
+          "spelling": "@"
+        },
+        {
+          "kind": "attribute",
+          "spelling": "ContentBuilder"
+        },
+        {
+          "kind": "text",
+          "spelling": " "
+        },
+        {
+          "kind": "externalParam",
+          "spelling": "content"
+        },
+        {
+          "kind": "text",
+          "spelling": ": () -> "
+        },
+        {
+          "kind": "typeIdentifier",
+          "spelling": "Content"
+        },
+        {
+          "kind": "text",
+          "spelling": ")"
+        }
+      ],
+      "functionSignature": {
+        "parameters": [
+          {
+            "name": "alignment",
+            "declarationFragments": [
+              {
+                "kind": "identifier",
+                "spelling": "alignment"
+              },
+              {
+                "kind": "text",
+                "spelling": ": "
+              },
+              {
+                "kind": "typeIdentifier",
+                "spelling": "VerticalAlignment"
+              }
+            ]
+          },
+          {
+            "name": "spacing",
+            "declarationFragments": [
+              {
+                "kind": "identifier",
+                "spelling": "spacing"
+              },
+              {
+                "kind": "text",
+                "spelling": ": "
+              },
+              {
+                "kind": "typeIdentifier",
+                "spelling": "CGFloat"
+              },
+              {
+                "kind": "text",
+                "spelling": "?"
+              }
+            ]
+          },
+          {
+            "name": "content",
+            "declarationFragments": [
+              {
+                "kind": "attribute",
+                "spelling": "@"
+              },
+              {
+                "kind": "attribute",
+                "spelling": "ContentBuilder"
+              },
+              {
+                "kind": "text",
+                "spelling": " "
+              },
+              {
+                "kind": "identifier",
+                "spelling": "content"
+              },
+              {
+                "kind": "text",
+                "spelling": ": () -> "
+              },
+              {
+                "kind": "typeIdentifier",
+                "spelling": "Content"
+              }
+            ]
+          }
+        ]
+      },
+      "availability": [
+        {
+          "domain": "iOS",
+          "introduced": {
+            "major": 13,
+            "minor": 0
+          }
+        }
+      ]
+    },
+    {
+      "kind": {
+        "identifier": "swift.method"
+      },
+      "identifier": {
+        "precise": "s:7SwiftUI4ViewPAAE9lineLimityQrSiSgF"
+      },
+      "pathComponents": [
+        "View",
+        "lineLimit(_:)"
+      ],
+      "names": {
+        "title": "lineLimit(_:)"
+      },
+      "declarationFragments": [
+        {
+          "kind": "attribute",
+          "spelling": "nonisolated"
+        },
+        {
+          "kind": "text",
+          "spelling": " "
+        },
+        {
+          "kind": "keyword",
+          "spelling": "func"
+        },
+        {
+          "kind": "text",
+          "spelling": " "
+        },
+        {
+          "kind": "identifier",
+          "spelling": "lineLimit"
+        },
+        {
+          "kind": "text",
+          "spelling": "("
+        },
+        {
+          "kind": "externalParam",
+          "spelling": "_"
+        },
+        {
+          "kind": "text",
+          "spelling": " "
+        },
+        {
+          "kind": "internalParam",
+          "spelling": "number"
+        },
+        {
+          "kind": "text",
+          "spelling": ": "
+        },
+        {
+          "kind": "typeIdentifier",
+          "spelling": "Int"
+        },
+        {
+          "kind": "text",
+          "spelling": "?) -> "
+        },
+        {
+          "kind": "keyword",
+          "spelling": "some"
+        },
+        {
+          "kind": "text",
+          "spelling": " "
+        },
+        {
+          "kind": "typeIdentifier",
+          "spelling": "View"
+        },
+        {
+          "kind": "text",
+          "spelling": "\n"
+        }
+      ],
+      "functionSignature": {
+        "parameters": [
+          {
+            "name": "number",
+            "declarationFragments": [
+              {
+                "kind": "identifier",
+                "spelling": "number"
+              },
+              {
+                "kind": "text",
+                "spelling": ": "
+              },
+              {
+                "kind": "typeIdentifier",
+                "spelling": "Int"
+              },
+              {
+                "kind": "text",
+                "spelling": "?"
+              }
+            ]
+          }
+        ]
+      },
+      "availability": [
+        {
+          "domain": "iOS",
+          "introduced": {
+            "major": 13,
+            "minor": 0
+          }
+        }
+      ]
+    },
+    {
+      "kind": {
+        "identifier": "swift.method"
+      },
+      "identifier": {
+        "precise": "s:7SwiftUI4ViewPAAE9lineLimityQrs16PartialRangeFromVySiGF"
+      },
+      "pathComponents": [
+        "View",
+        "lineLimit(_:)"
+      ],
+      "names": {
+        "title": "lineLimit(_:)"
+      },
+      "declarationFragments": [
+        {
+          "kind": "attribute",
+          "spelling": "nonisolated"
+        },
+        {
+          "kind": "text",
+          "spelling": " "
+        },
+        {
+          "kind": "keyword",
+          "spelling": "func"
+        },
+        {
+          "kind": "text",
+          "spelling": " "
+        },
+        {
+          "kind": "identifier",
+          "spelling": "lineLimit"
+        },
+        {
+          "kind": "text",
+          "spelling": "("
+        },
+        {
+          "kind": "externalParam",
+          "spelling": "_"
+        },
+        {
+          "kind": "text",
+          "spelling": " "
+        },
+        {
+          "kind": "internalParam",
+          "spelling": "limit"
+        },
+        {
+          "kind": "text",
+          "spelling": ": "
+        },
+        {
+          "kind": "typeIdentifier",
+          "spelling": "PartialRangeFrom"
+        },
+        {
+          "kind": "text",
+          "spelling": "<"
+        },
+        {
+          "kind": "typeIdentifier",
+          "spelling": "Int"
+        },
+        {
+          "kind": "text",
+          "spelling": ">) -> "
+        },
+        {
+          "kind": "keyword",
+          "spelling": "some"
+        },
+        {
+          "kind": "text",
+          "spelling": " "
+        },
+        {
+          "kind": "typeIdentifier",
+          "spelling": "View"
+        },
+        {
+          "kind": "text",
+          "spelling": "\n"
+        }
+      ],
+      "functionSignature": {
+        "parameters": [
+          {
+            "name": "limit",
+            "declarationFragments": [
+              {
+                "kind": "identifier",
+                "spelling": "limit"
+              },
+              {
+                "kind": "text",
+                "spelling": ": "
+              },
+              {
+                "kind": "typeIdentifier",
+                "spelling": "PartialRangeFrom"
+              },
+              {
+                "kind": "text",
+                "spelling": "<"
+              },
+              {
+                "kind": "typeIdentifier",
+                "spelling": "Int"
+              },
+              {
+                "kind": "text",
+                "spelling": ">"
+              }
+            ]
+          }
+        ]
+      },
+      "availability": [
+        {
+          "domain": "iOS",
+          "introduced": {
+            "major": 16,
+            "minor": 0
+          }
+        }
+      ]
+    },
+    {
+      "kind": {
+        "identifier": "swift.method"
+      },
+      "identifier": {
+        "precise": "s:7SwiftUI4ViewPAAE9lineLimityQrs19PartialRangeThroughVySiGF"
+      },
+      "pathComponents": [
+        "View",
+        "lineLimit(_:)"
+      ],
+      "names": {
+        "title": "lineLimit(_:)"
+      },
+      "declarationFragments": [
+        {
+          "kind": "attribute",
+          "spelling": "nonisolated"
+        },
+        {
+          "kind": "text",
+          "spelling": " "
+        },
+        {
+          "kind": "keyword",
+          "spelling": "func"
+        },
+        {
+          "kind": "text",
+          "spelling": " "
+        },
+        {
+          "kind": "identifier",
+          "spelling": "lineLimit"
+        },
+        {
+          "kind": "text",
+          "spelling": "("
+        },
+        {
+          "kind": "externalParam",
+          "spelling": "_"
+        },
+        {
+          "kind": "text",
+          "spelling": " "
+        },
+        {
+          "kind": "internalParam",
+          "spelling": "limit"
+        },
+        {
+          "kind": "text",
+          "spelling": ": "
+        },
+        {
+          "kind": "typeIdentifier",
+          "spelling": "PartialRangeThrough"
+        },
+        {
+          "kind": "text",
+          "spelling": "<"
+        },
+        {
+          "kind": "typeIdentifier",
+          "spelling": "Int"
+        },
+        {
+          "kind": "text",
+          "spelling": ">) -> "
+        },
+        {
+          "kind": "keyword",
+          "spelling": "some"
+        },
+        {
+          "kind": "text",
+          "spelling": " "
+        },
+        {
+          "kind": "typeIdentifier",
+          "spelling": "View"
+        },
+        {
+          "kind": "text",
+          "spelling": "\n"
+        }
+      ],
+      "functionSignature": {
+        "parameters": [
+          {
+            "name": "limit",
+            "declarationFragments": [
+              {
+                "kind": "identifier",
+                "spelling": "limit"
+              },
+              {
+                "kind": "text",
+                "spelling": ": "
+              },
+              {
+                "kind": "typeIdentifier",
+                "spelling": "PartialRangeThrough"
+              },
+              {
+                "kind": "text",
+                "spelling": "<"
+              },
+              {
+                "kind": "typeIdentifier",
+                "spelling": "Int"
+              },
+              {
+                "kind": "text",
+                "spelling": ">"
+              }
+            ]
+          }
+        ]
+      },
+      "availability": [
+        {
+          "domain": "iOS",
+          "introduced": {
+            "major": 16,
+            "minor": 0
+          }
+        }
+      ]
+    },
+    {
+      "kind": {
+        "identifier": "swift.method"
+      },
+      "identifier": {
+        "precise": "s:7SwiftUI4ViewPAAE9lineLimityQrSNySiGF"
+      },
+      "pathComponents": [
+        "View",
+        "lineLimit(_:)"
+      ],
+      "names": {
+        "title": "lineLimit(_:)"
+      },
+      "declarationFragments": [
+        {
+          "kind": "attribute",
+          "spelling": "nonisolated"
+        },
+        {
+          "kind": "text",
+          "spelling": " "
+        },
+        {
+          "kind": "keyword",
+          "spelling": "func"
+        },
+        {
+          "kind": "text",
+          "spelling": " "
+        },
+        {
+          "kind": "identifier",
+          "spelling": "lineLimit"
+        },
+        {
+          "kind": "text",
+          "spelling": "("
+        },
+        {
+          "kind": "externalParam",
+          "spelling": "_"
+        },
+        {
+          "kind": "text",
+          "spelling": " "
+        },
+        {
+          "kind": "internalParam",
+          "spelling": "limit"
+        },
+        {
+          "kind": "text",
+          "spelling": ": "
+        },
+        {
+          "kind": "typeIdentifier",
+          "spelling": "ClosedRange"
+        },
+        {
+          "kind": "text",
+          "spelling": "<"
+        },
+        {
+          "kind": "typeIdentifier",
+          "spelling": "Int"
+        },
+        {
+          "kind": "text",
+          "spelling": ">) -> "
+        },
+        {
+          "kind": "keyword",
+          "spelling": "some"
+        },
+        {
+          "kind": "text",
+          "spelling": " "
+        },
+        {
+          "kind": "typeIdentifier",
+          "spelling": "View"
+        },
+        {
+          "kind": "text",
+          "spelling": "\n"
+        }
+      ],
+      "functionSignature": {
+        "parameters": [
+          {
+            "name": "limit",
+            "declarationFragments": [
+              {
+                "kind": "identifier",
+                "spelling": "limit"
+              },
+              {
+                "kind": "text",
+                "spelling": ": "
+              },
+              {
+                "kind": "typeIdentifier",
+                "spelling": "ClosedRange"
+              },
+              {
+                "kind": "text",
+                "spelling": "<"
+              },
+              {
+                "kind": "typeIdentifier",
+                "spelling": "Int"
+              },
+              {
+                "kind": "text",
+                "spelling": ">"
+              }
+            ]
+          }
+        ]
+      },
+      "availability": [
+        {
+          "domain": "iOS",
+          "introduced": {
+            "major": 16,
+            "minor": 0
+          }
+        }
+      ]
+    },
+    {
+      "kind": {
+        "identifier": "swift.struct"
+      },
+      "identifier": {
+        "precise": "s:7SwiftUI4FontV6WeightV"
+      },
+      "pathComponents": [
+        "Font",
+        "Weight"
+      ],
+      "names": {
+        "title": "Font.Weight"
+      },
+      "declarationFragments": [
+        {
+          "kind": "attribute",
+          "spelling": "@frozen"
+        },
+        {
+          "kind": "text",
+          "spelling": " "
+        },
+        {
+          "kind": "keyword",
+          "spelling": "struct"
+        },
+        {
+          "kind": "text",
+          "spelling": " "
+        },
+        {
+          "kind": "identifier",
+          "spelling": "Weight"
+        }
+      ],
+      "availability": [
+        {
+          "domain": "iOS",
+          "introduced": {
+            "major": 13,
+            "minor": 0
+          }
+        }
+      ]
+    },
+    {
+      "kind": {
+        "identifier": "swift.type.property"
+      },
+      "identifier": {
+        "precise": "s:7SwiftUI4FontV6WeightV8semiboldAEvpZ"
+      },
+      "pathComponents": [
+        "Font",
+        "Weight",
+        "semibold"
+      ],
+      "names": {
+        "title": "semibold"
+      },
+      "declarationFragments": [
+        {
+          "kind": "keyword",
+          "spelling": "static"
+        },
+        {
+          "kind": "text",
+          "spelling": " "
+        },
+        {
+          "kind": "keyword",
+          "spelling": "let"
+        },
+        {
+          "kind": "text",
+          "spelling": " "
+        },
+        {
+          "kind": "identifier",
+          "spelling": "semibold"
+        },
+        {
+          "kind": "text",
+          "spelling": ": "
+        },
+        {
+          "kind": "typeIdentifier",
+          "spelling": "Font"
+        },
+        {
+          "kind": "text",
+          "spelling": "."
+        },
+        {
+          "kind": "typeIdentifier",
+          "spelling": "Weight"
+        }
+      ],
+      "availability": [
+        {
+          "domain": "iOS",
+          "introduced": {
+            "major": 13,
+            "minor": 0
+          }
+        }
+      ]
+    },
+    {
+      "kind": {
+        "identifier": "swift.type.property"
+      },
+      "identifier": {
+        "precise": "s:7SwiftUI4FontV6WeightV4boldAEvpZ"
+      },
+      "pathComponents": [
+        "Font",
+        "Weight",
+        "bold"
+      ],
+      "names": {
+        "title": "bold"
+      },
+      "declarationFragments": [
+        {
+          "kind": "keyword",
+          "spelling": "static"
+        },
+        {
+          "kind": "text",
+          "spelling": " "
+        },
+        {
+          "kind": "keyword",
+          "spelling": "let"
+        },
+        {
+          "kind": "text",
+          "spelling": " "
+        },
+        {
+          "kind": "identifier",
+          "spelling": "bold"
+        },
+        {
+          "kind": "text",
+          "spelling": ": "
+        },
+        {
+          "kind": "typeIdentifier",
+          "spelling": "Font"
+        },
+        {
+          "kind": "text",
+          "spelling": "."
+        },
+        {
+          "kind": "typeIdentifier",
+          "spelling": "Weight"
+        }
+      ],
+      "availability": [
+        {
+          "domain": "iOS",
+          "introduced": {
+            "major": 13,
+            "minor": 0
+          }
+        }
+      ]
+    },
+    {
+      "kind": {
+        "identifier": "swift.type.property"
+      },
+      "identifier": {
+        "precise": "s:7SwiftUI4FontV6WeightV5heavyAEvpZ"
+      },
+      "pathComponents": [
+        "Font",
+        "Weight",
+        "heavy"
+      ],
+      "names": {
+        "title": "heavy"
+      },
+      "declarationFragments": [
+        {
+          "kind": "keyword",
+          "spelling": "static"
+        },
+        {
+          "kind": "text",
+          "spelling": " "
+        },
+        {
+          "kind": "keyword",
+          "spelling": "let"
+        },
+        {
+          "kind": "text",
+          "spelling": " "
+        },
+        {
+          "kind": "identifier",
+          "spelling": "heavy"
+        },
+        {
+          "kind": "text",
+          "spelling": ": "
+        },
+        {
+          "kind": "typeIdentifier",
+          "spelling": "Font"
+        },
+        {
+          "kind": "text",
+          "spelling": "."
+        },
+        {
+          "kind": "typeIdentifier",
+          "spelling": "Weight"
+        }
+      ],
+      "availability": [
+        {
+          "domain": "iOS",
+          "introduced": {
+            "major": 13,
+            "minor": 0
+          }
+        }
+      ]
+    },
+    {
+      "kind": {
+        "identifier": "swift.method"
+      },
+      "identifier": {
+        "precise": "s:7SwiftUI4ViewPAAE7opacityyQrSdF"
+      },
+      "pathComponents": [
+        "View",
+        "opacity(_:)"
+      ],
+      "names": {
+        "title": "opacity(_:)"
+      },
+      "declarationFragments": [
+        {
+          "kind": "attribute",
+          "spelling": "nonisolated"
+        },
+        {
+          "kind": "text",
+          "spelling": " "
+        },
+        {
+          "kind": "keyword",
+          "spelling": "func"
+        },
+        {
+          "kind": "text",
+          "spelling": " "
+        },
+        {
+          "kind": "identifier",
+          "spelling": "opacity"
+        },
+        {
+          "kind": "text",
+          "spelling": "("
+        },
+        {
+          "kind": "externalParam",
+          "spelling": "_"
+        },
+        {
+          "kind": "text",
+          "spelling": " "
+        },
+        {
+          "kind": "internalParam",
+          "spelling": "opacity"
+        },
+        {
+          "kind": "text",
+          "spelling": ": "
+        },
+        {
+          "kind": "typeIdentifier",
+          "spelling": "Double"
+        },
+        {
+          "kind": "text",
+          "spelling": ") -> "
+        },
+        {
+          "kind": "keyword",
+          "spelling": "some"
+        },
+        {
+          "kind": "text",
+          "spelling": " "
+        },
+        {
+          "kind": "typeIdentifier",
+          "spelling": "View"
+        },
+        {
+          "kind": "text",
+          "spelling": "\n"
+        }
+      ],
+      "functionSignature": {
+        "parameters": [
+          {
+            "name": "opacity",
+            "declarationFragments": [
+              {
+                "kind": "identifier",
+                "spelling": "opacity"
+              },
+              {
+                "kind": "text",
+                "spelling": ": "
+              },
+              {
+                "kind": "typeIdentifier",
+                "spelling": "Double"
+              }
+            ]
+          }
+        ]
+      },
+      "availability": [
+        {
+          "domain": "iOS",
+          "introduced": {
+            "major": 13,
+            "minor": 0
+          }
+        }
+      ]
+    },
+    {
+      "kind": {
+        "identifier": "swift.method"
+      },
+      "identifier": {
+        "precise": "s:7SwiftUI4ViewPAAE7paddingyQrAA10EdgeInsetsVF"
+      },
+      "pathComponents": [
+        "View",
+        "padding(_:)"
+      ],
+      "names": {
+        "title": "padding(_:)"
+      },
+      "declarationFragments": [
+        {
+          "kind": "attribute",
+          "spelling": "nonisolated"
+        },
+        {
+          "kind": "text",
+          "spelling": " "
+        },
+        {
+          "kind": "keyword",
+          "spelling": "func"
+        },
+        {
+          "kind": "text",
+          "spelling": " "
+        },
+        {
+          "kind": "identifier",
+          "spelling": "padding"
+        },
+        {
+          "kind": "text",
+          "spelling": "("
+        },
+        {
+          "kind": "externalParam",
+          "spelling": "_"
+        },
+        {
+          "kind": "text",
+          "spelling": " "
+        },
+        {
+          "kind": "internalParam",
+          "spelling": "insets"
+        },
+        {
+          "kind": "text",
+          "spelling": ": "
+        },
+        {
+          "kind": "typeIdentifier",
+          "spelling": "EdgeInsets"
+        },
+        {
+          "kind": "text",
+          "spelling": ") -> "
+        },
+        {
+          "kind": "keyword",
+          "spelling": "some"
+        },
+        {
+          "kind": "text",
+          "spelling": " "
+        },
+        {
+          "kind": "typeIdentifier",
+          "spelling": "View"
+        },
+        {
+          "kind": "text",
+          "spelling": "\n"
+        }
+      ],
+      "functionSignature": {
+        "parameters": [
+          {
+            "name": "insets",
+            "declarationFragments": [
+              {
+                "kind": "identifier",
+                "spelling": "insets"
+              },
+              {
+                "kind": "text",
+                "spelling": ": "
+              },
+              {
+                "kind": "typeIdentifier",
+                "spelling": "EdgeInsets"
+              }
+            ]
+          }
+        ]
+      },
+      "availability": [
+        {
+          "domain": "iOS",
+          "introduced": {
+            "major": 13,
+            "minor": 0
+          }
+        }
+      ]
+    },
+    {
+      "kind": {
+        "identifier": "swift.method"
+      },
+      "identifier": {
+        "precise": "s:7SwiftUI4ViewPAAE7paddingyQr14CoreFoundation7CGFloatVF"
+      },
+      "pathComponents": [
+        "View",
+        "padding(_:)"
+      ],
+      "names": {
+        "title": "padding(_:)"
+      },
+      "declarationFragments": [
+        {
+          "kind": "attribute",
+          "spelling": "nonisolated"
+        },
+        {
+          "kind": "text",
+          "spelling": " "
+        },
+        {
+          "kind": "keyword",
+          "spelling": "func"
+        },
+        {
+          "kind": "text",
+          "spelling": " "
+        },
+        {
+          "kind": "identifier",
+          "spelling": "padding"
+        },
+        {
+          "kind": "text",
+          "spelling": "("
+        },
+        {
+          "kind": "externalParam",
+          "spelling": "_"
+        },
+        {
+          "kind": "text",
+          "spelling": " "
+        },
+        {
+          "kind": "internalParam",
+          "spelling": "length"
+        },
+        {
+          "kind": "text",
+          "spelling": ": "
+        },
+        {
+          "kind": "typeIdentifier",
+          "spelling": "CGFloat"
+        },
+        {
+          "kind": "text",
+          "spelling": ") -> "
+        },
+        {
+          "kind": "keyword",
+          "spelling": "some"
+        },
+        {
+          "kind": "text",
+          "spelling": " "
+        },
+        {
+          "kind": "typeIdentifier",
+          "spelling": "View"
+        },
+        {
+          "kind": "text",
+          "spelling": "\n"
+        }
+      ],
+      "functionSignature": {
+        "parameters": [
+          {
+            "name": "length",
+            "declarationFragments": [
+              {
+                "kind": "identifier",
+                "spelling": "length"
+              },
+              {
+                "kind": "text",
+                "spelling": ": "
+              },
+              {
+                "kind": "typeIdentifier",
+                "spelling": "CGFloat"
+              }
+            ]
+          }
+        ]
+      },
+      "availability": [
+        {
+          "domain": "iOS",
+          "introduced": {
+            "major": 13,
+            "minor": 0
+          }
+        }
+      ]
+    },
+    {
+      "kind": {
+        "identifier": "swift.enum"
+      },
+      "identifier": {
+        "precise": "s:7SwiftUI4FontV9TextStyleO"
+      },
+      "pathComponents": [
+        "Font",
+        "TextStyle"
+      ],
+      "names": {
+        "title": "Font.TextStyle"
+      },
+      "declarationFragments": [
+        {
+          "kind": "keyword",
+          "spelling": "enum"
+        },
+        {
+          "kind": "text",
+          "spelling": " "
+        },
+        {
+          "kind": "identifier",
+          "spelling": "TextStyle"
+        }
+      ],
+      "availability": [
+        {
+          "domain": "iOS",
+          "introduced": {
+            "major": 13,
+            "minor": 0
+          }
+        }
+      ]
+    },
+    {
+      "kind": {
+        "identifier": "swift.enum.case"
+      },
+      "identifier": {
+        "precise": "s:7SwiftUI4FontV9TextStyleO10largeTitleyA2EmF"
+      },
+      "pathComponents": [
+        "Font",
+        "TextStyle",
+        "largeTitle"
+      ],
+      "names": {
+        "title": "Font.TextStyle.largeTitle"
+      },
+      "declarationFragments": [
+        {
+          "kind": "keyword",
+          "spelling": "case"
+        },
+        {
+          "kind": "text",
+          "spelling": " "
+        },
+        {
+          "kind": "identifier",
+          "spelling": "largeTitle"
+        }
+      ],
+      "availability": [
+        {
+          "domain": "iOS",
+          "introduced": {
+            "major": 13,
+            "minor": 0
+          }
+        }
+      ]
+    },
+    {
+      "kind": {
+        "identifier": "swift.enum.case"
+      },
+      "identifier": {
+        "precise": "s:7SwiftUI4FontV9TextStyleO6title2yA2EmF"
+      },
+      "pathComponents": [
+        "Font",
+        "TextStyle",
+        "title2"
+      ],
+      "names": {
+        "title": "Font.TextStyle.title2"
+      },
+      "declarationFragments": [
+        {
+          "kind": "keyword",
+          "spelling": "case"
+        },
+        {
+          "kind": "text",
+          "spelling": " "
+        },
+        {
+          "kind": "identifier",
+          "spelling": "title2"
+        }
+      ],
+      "availability": [
+        {
+          "domain": "iOS",
+          "introduced": {
+            "major": 14,
+            "minor": 0
+          }
+        }
+      ]
+    },
+    {
+      "kind": {
+        "identifier": "swift.enum.case"
+      },
+      "identifier": {
+        "precise": "s:7SwiftUI4FontV9TextStyleO8headlineyA2EmF"
+      },
+      "pathComponents": [
+        "Font",
+        "TextStyle",
+        "headline"
+      ],
+      "names": {
+        "title": "Font.TextStyle.headline"
+      },
+      "declarationFragments": [
+        {
+          "kind": "keyword",
+          "spelling": "case"
+        },
+        {
+          "kind": "text",
+          "spelling": " "
+        },
+        {
+          "kind": "identifier",
+          "spelling": "headline"
+        }
+      ],
+      "availability": [
+        {
+          "domain": "iOS",
+          "introduced": {
+            "major": 13,
+            "minor": 0
+          }
+        }
+      ]
+    },
+    {
+      "kind": {
+        "identifier": "swift.enum.case"
+      },
+      "identifier": {
+        "precise": "s:7SwiftUI4FontV9TextStyleO11subheadlineyA2EmF"
+      },
+      "pathComponents": [
+        "Font",
+        "TextStyle",
+        "subheadline"
+      ],
+      "names": {
+        "title": "Font.TextStyle.subheadline"
+      },
+      "declarationFragments": [
+        {
+          "kind": "keyword",
+          "spelling": "case"
+        },
+        {
+          "kind": "text",
+          "spelling": " "
+        },
+        {
+          "kind": "identifier",
+          "spelling": "subheadline"
+        }
+      ],
+      "availability": [
+        {
+          "domain": "iOS",
+          "introduced": {
+            "major": 13,
+            "minor": 0
+          }
+        }
+      ]
+    },
+    {
+      "kind": {
+        "identifier": "swift.enum.case"
+      },
+      "identifier": {
+        "precise": "s:7SwiftUI4FontV9TextStyleO4bodyyA2EmF"
+      },
+      "pathComponents": [
+        "Font",
+        "TextStyle",
+        "body"
+      ],
+      "names": {
+        "title": "Font.TextStyle.body"
+      },
+      "declarationFragments": [
+        {
+          "kind": "keyword",
+          "spelling": "case"
+        },
+        {
+          "kind": "text",
+          "spelling": " "
+        },
+        {
+          "kind": "identifier",
+          "spelling": "body"
+        }
+      ],
+      "availability": [
+        {
+          "domain": "iOS",
+          "introduced": {
+            "major": 13,
+            "minor": 0
+          }
+        }
+      ]
+    },
+    {
+      "kind": {
+        "identifier": "swift.enum.case"
+      },
+      "identifier": {
+        "precise": "s:7SwiftUI4FontV9TextStyleO8footnoteyA2EmF"
+      },
+      "pathComponents": [
+        "Font",
+        "TextStyle",
+        "footnote"
+      ],
+      "names": {
+        "title": "Font.TextStyle.footnote"
+      },
+      "declarationFragments": [
+        {
+          "kind": "keyword",
+          "spelling": "case"
+        },
+        {
+          "kind": "text",
+          "spelling": " "
+        },
+        {
+          "kind": "identifier",
+          "spelling": "footnote"
+        }
+      ],
+      "availability": [
+        {
+          "domain": "iOS",
+          "introduced": {
+            "major": 13,
+            "minor": 0
+          }
+        }
+      ]
+    }
+  ],
+  "relationships": []
+}
