@@ -21,7 +21,7 @@ clang -c -Wall -Wextra -Werror "$fakes/Runtime.c" -o "$work/Runtime.o"
 clang -c -Wall -Wextra -Werror -I "$work" "$tree/host/TreeDiff.c" -o "$work/TreeDiff.o"
 swiftc -swift-version 6 -warnings-as-errors -D DEBUG -import-objc-header "$fakes/Bridging.h" \
     -I "$work" -I "$tree/host" "$work/RocGlue.swift" "$tree/host/TreePatch.swift" "$tree/host/RocThread.swift" \
-    "$platform/host/TreeApp.swift" "$platform"/host/*Service.swift "$platform/host/ServiceUsage.swift" \
+    "$platform/host/TreeApp.swift" "$platform"/host/*Service.swift "$platform/host/ServiceUsage.swift" "$platform/host/NotificationPlan.swift" \
     "$platform/host/LiveStorage.swift" "$platform/examples/contacts/ios/Shown.swift" "$fakes"/Fake*.swift \
     "$here/Harness/main.swift" "$work/Runtime.o" "$work/TreeDiff.o" "$work/app.a" \
     -o "$work/kept-test" 2> "$work/swiftc.log" || {

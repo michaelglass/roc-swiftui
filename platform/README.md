@@ -4,16 +4,16 @@ A Roc platform for any iOS app drawn as a tree ([`packages/tree`](../packages/tr
 The app gives a model, its messages, a view and the native services it uses. The host draws each
 tree, sends taps and keystrokes back, and does the effects the app asks for: for now the
 address book (with each contact's birthday and postal addresses), the app's page in Settings,
-a file the person picks, what the app keeps between launches, and today's date.
+a file the person picks, what the app keeps between launches, today's date, and notifications.
 
 - `main.roc`: the platform. `Effect.roc` holds the effects, `Service.roc` the services,
   `AddressBook.roc` the address book's types, `FileImport.roc` a picked file's,
-  `Storage.roc` a load's and a save's, `Dates.roc` a date, and `FakeHost.roc` a host for the app's own tests.
+  `Storage.roc` a load's and a save's, `Dates.roc` a date, `Notifications.roc` a notification, and `FakeHost.roc` a host for the app's own tests.
 - `host/`: the Swift host. `TreeApp` starts the app, applies its patches and does its effects;
   each service is a protocol (`AddressBookService`, `SettingsService`, `FileImportService`,
-  `StorageService`, `DatesService`) with a live one for iOS. `Bridging.h` is the Swift host's bridging header.
+  `StorageService`, `DatesService`, `NotificationsService`) with a live one for iOS. `Bridging.h` is the Swift host's bridging header.
 - `examples/`: `counter`, the smallest app; `contacts`, a list behind iOS's permission prompt,
-  with birthdays and addresses, and a file imported; `kept`, a count kept between launches; `today`, the date, asked again on each return; `gallery`, every element of
+  with birthdays and addresses, and a file imported; `kept`, a count kept between launches; `today`, the date, asked again on each return; `reminders`, notifications on set days; `gallery`, every element of
   [`packages/ui`](../packages/ui/README.md). The contacts and gallery examples' `ios/build.sh`
   builds each for the iOS simulator. The counter uses only `packages/tree`, which has no
   vocabulary of its own, so it writes its tags (`ui-text`, `ui-button`) by hand; an app with
@@ -57,9 +57,9 @@ init = || ({ count: 0, note: "" }, [])
 ```
 2. **Declare every service the app uses.** At launch the host checks that the app's
    `Info.plist` holds the words iOS shows for each (`NSContactsUsageDescription` for the address
-   book) and stops, naming the key, if not. `Settings`, `FileImport`, `Storage` and `Dates` need
-   no key (opening Settings, keeping the app's own files and reading the clock ask nothing, and
-   picking a file is the permission), and are declared all the same. An effect of an undeclared
+   book) and stops, naming the key, if not. `Settings`, `FileImport`, `Storage`, `Dates` and
+   `Notifications` need no key (opening Settings, keeping the app's own files and reading the clock
+   ask nothing, picking a file is the permission, and iOS's prompt for notifications has its own words), and are declared all the same. An effect of an undeclared
    service stops the app.
 <!-- snippet: platform/examples/contacts/main.roc#services -->
 ```roc
@@ -191,9 +191,45 @@ update = |model, msg|
 ```swift
 .onChange(of: phase) { app.scene(phase) }
 ```
-9. **Test the app with `FakeHost`**, which answers each effect as the host would, until none is
+9. **Show notifications at set times** with `Effect.schedule_notifications`: the whole set, each a
+   `title`, a `body`, a `date` and a `Dates.Time`, in place of the set before (an empty one takes them
+   away). As with the contacts, only `NotAsked` holds the `Asker` for iOS's prompt and only `Allowed`
+   the `Scheduler`; ask when the person wants a reminder, not at launch. The answer says how many
+   wait, how many had already passed, and how many are beyond the 64 iOS holds (the latest ones), so
+   schedule again each time the app is opened. One shows while the app is open too. A tap on one
+   opens the app, and tells it nothing more:
+<!-- snippet: platform/examples/reminders/main.roc#reminders -->
+```roc
+## The person may have turned notifications on or off while away.
+foreground : Foreground(Msg)
+foreground = Heard(Returned)
+
+init : () -> (Model, List(Effect(Msg)))
+init = || ({ cards: [ada, ben], reminders: Checking }, [Effect.check_notifications(|access| Answered(access))])
+
+update : Model, Msg -> (Model, List(Effect(Msg)))
+update = |model, msg|
+	match msg {
+		Returned => (model, [Effect.check_notifications(|access| Answered(access))])
+		Allow(asker) => ({ ..model, reminders: Asking }, [Effect.ask_notifications(asker, |access| Answered(access))])
+		Answered(NotAsked(asker)) => ({ ..model, reminders: NotAsked(asker) }, [])
+		Answered(Denied) => ({ ..model, reminders: Off }, [])
+		Answered(Allowed(scheduler)) => scheduling(model, scheduler)
+		Came(came) => (came_of(model, came), [])
+		Typed(words) => typed(model, words)
+	}
+
+## Every card's reminder, in place of the ones before.
+scheduling : Model, Notifications.Scheduler -> (Model, List(Effect(Msg)))
+scheduling = |model, scheduler| (
+	{ ..model, reminders: On({ scheduler, last: Scheduling }) },
+	[Effect.schedule_notifications(scheduler, model.cards, |came| Came(came))],
+)
+```
+10. **Test the app with `FakeHost`**, which answers each effect as the host would, until none is
    left. A test gives only the answers its app asks for (`FakeHost.Answer`: `Status` for access,
-   `Fetched` for a read, in the host's words, `Imported` for a picked file, `Loaded`, `Saved`, `Date`), and the fake stops,
+   `Fetched` for a read, in the host's words, `Imported` for a picked file, `Loaded`, `Saved`, `Date`, `NotificationStatus`,
+   `NotificationOutcome`), and the fake stops,
    naming the kind, on a question it has no answer for, or on two answers of one kind.
    `FakeHost.opened` gives the messages a file opened into the app makes, `FakeHost.returned` those of
    a return. Name it only inside
@@ -203,7 +239,7 @@ update = |model, msg|
 # Granted: checked at launch, then read, listed whole.
 expect FakeHost.settled(init(), program, [Status(Full), Fetched(Read({ reach: All, cards: [ada] }))]).book == Listed({ reach: All, contacts: [AddressBook.contact_of(ada)] })
 ```
-10. **Define Roc's runtime symbols** (`roc_alloc`, `roc_realloc`, `roc_dealloc`, `roc_dbg`,
+11. **Define Roc's runtime symbols** (`roc_alloc`, `roc_realloc`, `roc_dealloc`, `roc_dbg`,
    `roc_expect_failed`, `roc_crashed`): compile `packages/tree/runtime/Runtime.c` with clang and the
    glue on its include path, or a file of the app's own, and use `host/Bridging.h` as the
    bridging header. A failed `expect` is reported and the app goes on; a `crash` stops it.
@@ -211,7 +247,7 @@ expect FakeHost.settled(init(), program, [Status(Full), Fetched(Read({ reach: Al
 ```sh
 clang -c -target "$target" -isysroot "$sdk" -Wall -Wextra -Werror -I "$work" "$tree/runtime/Runtime.c" -o "$work/Runtime.o"
 ```
-11. **Start the app on iOS with `TreeApp`**, handing it every service, the thread Roc runs on,
+12. **Start the app on iOS with `TreeApp`**, handing it every service, the thread Roc runs on,
    the app's `Info.plist` and what draws each turn's patches (here into `packages/ui`'s
    `RocTree`). `LiveFileImport` shows its picker over a view controller it asks for when a file
    is asked for: `overForegroundScene()` takes the frontmost one of the scene in the foreground.
@@ -222,7 +258,7 @@ _app = State(
         services: Services(
             addressBook: LiveAddressBook(), settings: LiveSettings(),
             fileImport: LiveFileImport.overForegroundScene(), storage: LiveStorage(),
-            dates: LiveDates()),
+            dates: LiveDates(), notifications: LiveNotifications()),
         roc: RocThread(stackSize: 8 << 20),
         // A boundary: Bundle's Info.plist is a property list, there for every app bundle.
         info: Bundle.main.infoDictionary ?? [:], draw: screen.apply))
@@ -232,8 +268,8 @@ _app = State(
 
 - `mise run platform-test`: each example's Roc tests and its Swift harness (launch, each answer as
   a turn, taps and typing, birthdays and addresses read from iOS's own `CNContact` and parsed,
-  a file imported through a fake picker, a count saved and loaded through real files, the date in two time zones, and no
-  leaks), an answer of the wrong kind or given
+  a file imported through a fake picker, a count saved and loaded through real files, the date in two time zones, notifications
+  scheduled in order, and no leaks), an answer of the wrong kind or given
   twice refused by the compiler, and the contacts and gallery examples built for the iOS
   simulator.
 - `mise run leave-unforged`: no example makes its own permission.
@@ -246,3 +282,6 @@ _app = State(
   `simctl openurl` is read and shown. Not part of `mise run check`.
 - `mise run platform-swipe-sim`: the gallery on a new simulator, its card swiped, dragged short and
   scrolled past by an XCUITest. Not part of `mise run check`.
+- `mise run platform-reminders-sim`: the reminders example on a new simulator: iOS's prompt allowed, a
+  banner seen with the app open and one from the Home Screen, and a set replaced before it showed.
+  About five minutes. Not part of `mise run check`.

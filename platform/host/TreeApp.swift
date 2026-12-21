@@ -22,6 +22,8 @@ struct Services {
     let storage: any StorageService
     /// Today's date.
     let dates: any DatesService
+    /// What the phone shows at a time the app sets.
+    let notifications: any NotificationsService
 }
 
 /// The app, started. Only a started app exists; it owns Roc's model and drops it when it goes.
@@ -47,6 +49,8 @@ final class TreeApp {
     /// The last load or save asked for: the next waits for it, so they are done one at a time, in
     /// the order Roc asked, and an older save never lands over a newer one.
     private var lastStored: Task<Void, Never>?
+    /// The last set of notifications asked for: the next waits for it, so the newest is what is left.
+    private var lastScheduled: Task<Void, Never>?
     private var idlers: [CheckedContinuation<Void, Never>] = []
 
     /// Starts the app on `roc`, a thread with the stack the app's deepest turn needs: its first
@@ -213,6 +217,24 @@ final class TreeApp {
                     let parts = services.dates.today()
                     return { app, work in app.answered(work, parts) }
                 }
+            case .checkNotifications(let work):
+                answering(InFlight(work), dropped: { Roc.notificationsAccessDrop($0) }) { [services] in
+                    let status = await services.notifications.status()
+                    return { app, work in app.answered(work, status) }
+                }
+            case .askNotifications(let work):
+                answering(InFlight(work), dropped: { Roc.notificationsAccessDrop($0) }) { [services] in
+                    let status = await services.notifications.ask()
+                    return { app, work in app.answered(work, status) }
+                }
+            case .scheduleNotifications(let set, let work):
+                let before = lastScheduled
+                lastScheduled = answering(InFlight(work), dropped: { Roc.notificationsScheduledDrop($0) }) {
+                    [services] in
+                    await before?.value
+                    let outcome = await services.notifications.schedule(set)
+                    return { app, work in app.answered(work, outcome) }
+                }
             }
         }
     }
@@ -285,6 +307,18 @@ final class TreeApp {
     private func answered(_ work: consuming TodayWork, _ parts: Dates.Parts) {
         let pointer = held.pointer
         took(roc.run(work) { Roc.datesToday(pointer, $0, parts) })
+    }
+
+    /// An answer about notifications.
+    private func answered(_ work: consuming AllowedWork, _ status: Notifications.Status) {
+        let pointer = held.pointer
+        took(roc.run(work) { Roc.notificationsAccess(pointer, $0, status) })
+    }
+
+    /// What came of scheduling a set.
+    private func answered(_ work: consuming ScheduleWork, _ outcome: Notifications.Outcome) {
+        let pointer = held.pointer
+        took(roc.run(work) { Roc.notificationsScheduled(pointer, $0, outcome) })
     }
 }
 

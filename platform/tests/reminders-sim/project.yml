@@ -1,0 +1,55 @@
+# The reminders example with a window, and the UI test that waits for its notifications. run.sh
+# writes WORK (the Roc archive and glue) and ROOT (the repository) into a copy of this.
+name: RemindersWindow
+options:
+  bundleIdPrefix: example.tree-platform
+  deploymentTarget:
+    iOS: "18.0"
+settings:
+  base:
+    SWIFT_VERSION: "6.0"
+    CODE_SIGNING_ALLOWED: "NO"
+    # The Roc archive is arm64 only.
+    ARCHS: arm64
+targets:
+  RemindersWindow:
+    type: application
+    platform: iOS
+    sources:
+      - path: App.swift
+      - path: WORK/RocGlue.swift
+      - path: WORK/Runtime.c
+      - path: ROOT/packages/tree/host/TreePatch.swift
+      - path: ROOT/packages/tree/host/RocThread.swift
+      - path: ROOT/packages/tree/host/TreeDiff.c
+      - path: ROOT/platform/host
+        excludes: ["*.h"]
+      - path: ROOT/platform/examples/contacts/ios/Shown.swift
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: example.tree-platform.reminders-window
+        SWIFT_OBJC_BRIDGING_HEADER: ROOT/platform/host/Bridging.h
+        HEADER_SEARCH_PATHS: ["WORK", "ROOT/packages/tree/host"]
+        OTHER_LDFLAGS: ["WORK/app.a"]
+        GENERATE_INFOPLIST_FILE: "YES"
+        INFOPLIST_KEY_UILaunchScreen_Generation: "YES"
+  RemindersWindowUITests:
+    type: bundle.ui-testing
+    platform: iOS
+    sources:
+      - path: RemindersUITests.swift
+    dependencies:
+      - target: RemindersWindow
+    settings:
+      base:
+        GENERATE_INFOPLIST_FILE: "YES"
+        TEST_TARGET_NAME: RemindersWindow
+schemes:
+  RemindersWindow:
+    build:
+      targets:
+        RemindersWindow: all
+        RemindersWindowUITests: [test]
+    test:
+      targets:
+        - RemindersWindowUITests

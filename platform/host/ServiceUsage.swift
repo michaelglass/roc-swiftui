@@ -16,6 +16,8 @@ extension Service {
         case .storage: []
         // The clock asks nothing.
         case .dates: []
+        // iOS's prompt has words of its own.
+        case .notifications: []
         }
     }
 

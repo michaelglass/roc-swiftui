@@ -89,7 +89,7 @@ func run() async {
             services: Services(
                 addressBook: FakeAddressBook(.denied), settings: FakeSettings(), fileImport: files,
                 storage: FakeStorage(),
-                dates: FakeDates()),
+                dates: FakeDates(), notifications: FakeNotifications()),
             roc: roc, info: [:], draw: screen.apply)
         await app.idle()
         app.open(URL(filePath: "/tmp/ada.vcf"))

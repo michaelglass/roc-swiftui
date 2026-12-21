@@ -35,6 +35,12 @@
   from the types taken (ignoring case, and by conformance), or declare one by extension only; the
   host's app hands `TreeApp.open(url)` each URL iOS opens it with. Test it with
   `FakeHost.opened`.
+- feat!: show notifications at set times, with no server (`Effect.check_notifications`,
+  `ask_notifications`, `schedule_notifications`, service `Notifications`), with permission only an
+  answer gives (`Notifications.Asker`, `Notifications.Scheduler`). Each set takes the place of the one
+  before; the answer counts those that wait, those already past, and those beyond the 64 iOS holds.
+  `Dates.Time` is a time of day. No Info.plist key. `Services` takes a `notifications`
+  (`LiveNotifications`), so every host must hand one over.
 - feat: keep bytes under a name between launches (`Effect.save`, `Effect.load`, service `Storage`):
   a load answers `Storage.Loaded` (`NothingSaved`, `Loaded(bytes)` or `Unreadable(why)`), a save
   `Storage.Saved` (`Saved` or `Unsaved(why)`). A save is whole or not at all, and saves and loads are

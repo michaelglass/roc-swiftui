@@ -18,7 +18,7 @@ platform ""
 			foreground : Foreground(msg),
 		}
 	}
-	exposes [AddressBook, Dates, Effect, FakeHost, FileImport, Foreground, Service, Storage]
+	exposes [AddressBook, Dates, Effect, FakeHost, FileImport, Foreground, Notifications, Service, Storage]
 	# readme: packages
 	packages {
 		tree: "../packages/tree/roc/main.roc",
@@ -34,6 +34,10 @@ platform ""
 		"roc_file_imported": file_imported_for_host,
 		"roc_file_imported_drop": file_imported_drop_for_host,
 		"roc_file_opened": file_opened_for_host,
+		"roc_notifications_access": notifications_access_for_host,
+		"roc_notifications_access_drop": notifications_access_drop_for_host,
+		"roc_notifications_scheduled": notifications_scheduled_for_host,
+		"roc_notifications_scheduled_drop": notifications_scheduled_drop_for_host,
 		# The program's entries carry its name, as roc-native-macos's carry its engine's (`roc_engine_init`).
 		"roc_program_drop": drop_for_host,
 		"roc_program_event": event_for_host,
@@ -61,6 +65,7 @@ import Effect
 import FakeHost
 import FileImport
 import Foreground
+import Notifications
 import Service
 import Storage
 import tree.Tree
@@ -81,6 +86,9 @@ HostEffect := [
 	Load({ work : Box(LoadWork), name : Str }),
 	Save({ work : Box(SaveWork), name : Str, bytes : List(U8) }),
 	Today({ work : Box(TodayWork) }),
+	CheckNotifications({ work : Box(AllowedWork) }),
+	AskNotifications({ work : Box(AllowedWork) }),
+	ScheduleNotifications({ work : Box(ScheduleWork), set : List(Notifications.Planned) }),
 ]
 
 ## A question about access asked, until its answer comes back (`roc_contacts_access`). A box
@@ -102,6 +110,12 @@ SaveWork := { done : Storage.Saved -> Msg }
 
 ## Today asked for, until its answer comes back (`roc_dates_today`).
 TodayWork := { done : Dates.Date -> Msg }
+
+## A question about notifications asked, until its answer comes back (`roc_notifications_access`).
+AllowedWork := { done : Notifications.Access -> Msg }
+
+## A set to schedule, until what came of it comes back (`roc_notifications_scheduled`).
+ScheduleWork := { done : Try(Notifications.Scheduled, Notifications.Unscheduled) -> Msg }
 
 ## The app started: what to hold, the changes that draw its first tree, and its first effects.
 Started := { held : Held, mount : List(U8), effects : List(HostEffect) }
@@ -134,6 +148,9 @@ for_host = |effects|
 				Load({ name, done }) => Load({ work: Box.box({ done: done }), name })
 				Save({ name, bytes, done }) => Save({ work: Box.box({ done: done }), name, bytes })
 				Today(done) => Today({ work: Box.box({ done: done }) })
+				CheckNotifications(done) => CheckNotifications({ work: Box.box({ done: done }) })
+				AskNotifications({ done, .. }) => AskNotifications({ work: Box.box({ done: done }) })
+				ScheduleNotifications({ set, done, .. }) => ScheduleNotifications({ work: Box.box({ done: done }), set: set.map(Notifications.planned) })
 			}
 		},
 	)
@@ -198,6 +215,15 @@ storage_saved_for_host = |held, work, saved| heard(held, (Box.unbox(work).done)(
 dates_today_for_host : Held, Box(TodayWork), Dates.Parts -> Turn
 dates_today_for_host = |held, work, parts| heard(held, (Box.unbox(work).done)(Dates.date_of(parts)))
 
+## An answer about notifications: the app hears it as `Notifications.Access`, as the message its
+## effect named.
+notifications_access_for_host : Held, Box(AllowedWork), Notifications.Status -> Turn
+notifications_access_for_host = |held, work, status| heard(held, (Box.unbox(work).done)(Notifications.allowed_of(status)))
+
+## What came of scheduling a set, as the message its effect named.
+notifications_scheduled_for_host : Held, Box(ScheduleWork), Notifications.Outcome -> Turn
+notifications_scheduled_for_host = |held, work, outcome| heard(held, (Box.unbox(work).done)(Notifications.scheduled_of(outcome)))
+
 ## The person came back to the app, heard as the message `program.foreground` names; ignored by an
 ## app that names none.
 returned_for_host : Held -> EventStep
@@ -254,6 +280,14 @@ storage_saved_drop_for_host = |_work| {}
 ## Today asked for, still in flight when the app goes.
 dates_today_drop_for_host : Box(TodayWork) -> {}
 dates_today_drop_for_host = |_work| {}
+
+## A question about notifications still in flight when the app goes.
+notifications_access_drop_for_host : Box(AllowedWork) -> {}
+notifications_access_drop_for_host = |_work| {}
+
+## A set still being scheduled when the app goes: the host finishes it, and no one hears.
+notifications_scheduled_drop_for_host : Box(ScheduleWork) -> {}
+notifications_scheduled_drop_for_host = |_work| {}
 
 # readme: drop
 ## The model, when the app goes: the box moves in and Roc frees it on return; the body has

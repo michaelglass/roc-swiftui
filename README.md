@@ -16,8 +16,8 @@ nightly.
   draws, with a builder for each (`Draw`) and the Swift that draws them. Most of it is generated
   from SwiftUI's symbol graph by [`packages/ui/gen`](packages/ui/gen).
 - [`platform`](platform/README.md): a Roc platform for any iOS app drawn as a tree, with its
-  Swift host and five examples (`counter`, `contacts`, `gallery`, `kept`,
-  `today`).
+  Swift host and six examples (`counter`, `contacts`, `gallery`, `kept`,
+  `today`, `reminders`).
 - [`glue`](glue/README.md): a `roc glue` script that gives a Swift host typed values.
 
 ## Quick start

@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Fails when an app on the generic platform makes the permission only a host's answer gives: an
-# `AddressBook.Asker` or `AddressBook.Reader`. Both are opaque, so only the platform's own modules
+# `AddressBook.Asker` or `AddressBook.Reader`, or a `Notifications.Asker` or
+# `Notifications.Scheduler`. All are opaque, so only the platform's own modules
 # make them, from the host's words, and Roc has no package-private, so the functions that do are
 # public. This check keeps apps to the answers. The functions are the ones whose doc comment
 # starts "Tests and the platform only" in the platform's modules (platform/*.roc, main.roc
@@ -124,6 +125,6 @@ while IFS= read -r file; do
     ' "$file" || status=1
 done < <(find "${dirs[@]}" -name '*.roc' -type f | sort)
 if [ "$status" -ne 0 ]; then
-    echo "leave-unforged: an app gets an Asker or a Reader only in an answer; the functions above are the platform's and its tests'" >&2
+    echo "leave-unforged: an app gets an Asker, a Reader or a Scheduler only in an answer; the functions above are the platform's and its tests'" >&2
 fi
 exit "$status"

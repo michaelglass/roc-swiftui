@@ -19,6 +19,7 @@ run = [
     "scripts/roc.sh check platform/examples/contacts/main.roc",
     "scripts/roc.sh check platform/examples/kept/main.roc",
     "scripts/roc.sh check platform/examples/today/main.roc",
+    "scripts/roc.sh check platform/examples/reminders/main.roc",
     "scripts/roc.sh check platform/examples/gallery/main.roc",
     "scripts/roc.sh check packages/ui/roc/main.roc",
     "scripts/roc.sh check packages/ui/gen/Gen.roc",
@@ -74,7 +75,7 @@ description = "Round-trip every shape the Swift glue supports through the fixtur
 run = "glue/typed/run.sh"
 
 [tasks.platform-test]
-description = "The memo example (packages/tree/examples/memo) and the memo's tests on a fixture app (packages/tree/tests/memo), each platform mistake written, which its test must fail on, and the generic tree platform's counter, contacts, gallery, kept and today examples (platform/tests/counter, contacts, gallery, kept, today), and the contacts and gallery examples built for the iOS simulator"
+description = "The memo example (packages/tree/examples/memo) and the memo's tests on a fixture app (packages/tree/tests/memo), each platform mistake written, which its test must fail on, and the generic tree platform's counter, contacts, gallery, kept, today and reminders examples (platform/tests/counter, contacts, gallery, kept, today, reminders), and the contacts and gallery examples built for the iOS simulator"
 run = [
     "packages/tree/examples/memo/run.sh",
     "packages/tree/tests/memo/run.sh",
@@ -84,6 +85,7 @@ run = [
     "platform/tests/gallery/run.sh",
     "platform/tests/kept/run.sh",
     "platform/tests/today/run.sh",
+    "platform/tests/reminders/run.sh",
     "platform/examples/contacts/ios/build.sh build/platform/ContactsExample.app",
     "platform/examples/gallery/ios/build.sh build/platform/GalleryExample.app",
 ]
@@ -99,6 +101,10 @@ run = "platform/tests/picker-sim/run.sh"
 [tasks.platform-swipe-sim]
 description = "The gallery's swiped card driven by an XCUITest: swipes, a short drag, a scroll, on a simulator made for the run (not in check; run it under a lock that keeps other simulator runs out)"
 run = "platform/tests/swipe-sim/run.sh"
+
+[tasks.platform-reminders-sim]
+description = "The reminders example's notifications seen as banners by an XCUITest, on a simulator made for the run (about five minutes; not in check; run it under a lock that keeps other simulator runs out)"
+run = "platform/tests/reminders-sim/run.sh"
 
 [tasks.swift-lint]
 description = "swift-format lint over every Swift file"

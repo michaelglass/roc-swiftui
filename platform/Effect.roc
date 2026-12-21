@@ -5,6 +5,7 @@
 import AddressBook
 import Dates
 import FileImport
+import Notifications
 import Service
 import Storage
 
@@ -34,6 +35,16 @@ Effect(msg) := [
 
 	## Today's date where the person is.
 	Today(Dates.Date -> msg),
+
+	## How the person has answered for notifications so far. Shows no prompt.
+	CheckNotifications(Notifications.Access -> msg),
+
+	## iOS's prompt for notifications. Needs the `Asker` only `NotAsked` holds.
+	AskNotifications({ asker : Notifications.Asker, done : Notifications.Access -> msg }),
+
+	## The whole set of notifications to show, in place of the one before. Needs the `Scheduler`
+	## only `Allowed` holds.
+	ScheduleNotifications({ scheduler : Notifications.Scheduler, set : List(Notifications.Notification), done : Try(Notifications.Scheduled, Notifications.Unscheduled) -> msg }),
 ].{
 
 	## How the person has answered for the contacts so far; `done` makes the answer's message.
@@ -68,6 +79,19 @@ Effect(msg) := [
 	today : (Dates.Date -> msg) -> Effect(msg)
 	today = |done| Today(done)
 
+	## How the person has answered for notifications so far; `done` makes the answer's message.
+	check_notifications : (Notifications.Access -> msg) -> Effect(msg)
+	check_notifications = |done| CheckNotifications(done)
+
+	## iOS's prompt for notifications, with the asker only `NotAsked` holds.
+	ask_notifications : Notifications.Asker, (Notifications.Access -> msg) -> Effect(msg)
+	ask_notifications = |asker, done| AskNotifications({ asker, done })
+
+	## The phone shows `set`, each at its time, in place of the whole set before (an empty one
+	## takes them all away), with the scheduler only `Allowed` holds.
+	schedule_notifications : Notifications.Scheduler, List(Notifications.Notification), (Try(Notifications.Scheduled, Notifications.Unscheduled) -> msg) -> Effect(msg)
+	schedule_notifications = |scheduler, set, done| ScheduleNotifications({ scheduler, set, done })
+
 	## The service an effect uses.
 	service : Effect(msg) -> Service
 	service = |effect|
@@ -77,5 +101,6 @@ Effect(msg) := [
 			ImportFile(_) => FileImport
 			Load(_) | Save(_) => Storage
 			Today(_) => Dates
+			CheckNotifications(_) | AskNotifications(_) | ScheduleNotifications(_) => Notifications
 		}
 }

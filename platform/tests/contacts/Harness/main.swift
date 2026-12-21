@@ -103,7 +103,7 @@ func launched(
     let app = TreeApp(
         services: Services(
             addressBook: contacts, settings: settings, fileImport: files, storage: FakeStorage(),
-            dates: FakeDates()),
+            dates: FakeDates(), notifications: FakeNotifications()),
         roc: roc, info: info, draw: shown.apply)
     await app.idle()
     return (app, shown)
@@ -224,7 +224,7 @@ func run() async {
         var app: TreeApp? = TreeApp(
             services: Services(
                 addressBook: contacts, settings: settings, fileImport: FakeFileImport(), storage: FakeStorage(),
-                dates: FakeDates()),
+                dates: FakeDates(), notifications: FakeNotifications()),
             roc: roc, info: info, draw: Shown().apply)
         await app?.idle()
         app?.event([0, 1], "action")
@@ -241,7 +241,7 @@ func run() async {
         var app: TreeApp? = TreeApp(
             services: Services(
                 addressBook: FakeAddressBook(.denied), settings: settings, fileImport: files, storage: FakeStorage(),
-                dates: FakeDates()),
+                dates: FakeDates(), notifications: FakeNotifications()),
             roc: roc, info: info, draw: Shown().apply)
         await app?.idle()
         app?.event([1, 0], "action")

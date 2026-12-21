@@ -27,7 +27,7 @@ expect_run() {
 }
 
 names=$("$lint" --names | tr '\n' ' ')
-if [ "$names" = "AddressBook.access_of AddressBook.read_of FakeHost.answered FakeHost.settled FakeHost.status_in FakeHost.fetched_in FakeHost.imported_in FakeHost.loaded_in FakeHost.saved_in FakeHost.date_in FakeHost.returned FakeHost.opened " ]; then
+if [ "$names" = "AddressBook.access_of AddressBook.read_of FakeHost.answered FakeHost.settled FakeHost.status_in FakeHost.fetched_in FakeHost.imported_in FakeHost.loaded_in FakeHost.saved_in FakeHost.date_in FakeHost.notification_status_in FakeHost.notification_outcome_in FakeHost.returned FakeHost.opened Notifications.allowed_of Notifications.scheduled_of " ]; then
     echo "ok   the refused functions are read from the platform's modules"
 else
     echo "FAIL the refused functions: $names"
@@ -44,6 +44,7 @@ expect_run "an indented definition after a one-line expect fails" 1 'expect 1 ==
 expect_run "a method of another name passes" 0 'x = contact.id.to_str()'
 expect_run "an alias of AddressBook fails" 1 'Book : AddressBook
 forged_j = Book.access_of(Full)'
+expect_run "allowed_of called fails" 1 'forged = Notifications.allowed_of(Allowed)'
 expect_run "an alias of FakeHost fails" 1 'Fake : FakeHost
 forged_m = Fake.answered(Effect.check_contacts(|access| Checked(access)), program, [Status(Full)])'
 expect_run "an expect block closed by an indented brace fails what follows" 1 'expect {

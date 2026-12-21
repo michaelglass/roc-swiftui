@@ -1,6 +1,6 @@
 ## A host in Roc for an app's tests: it answers each effect as the test says (`Answer`: access, a
-## read in the host's words, a file's outcome, a load, a save, today; a test gives only the answers its app asks for), so an app's update can be driven through its effects with no
-## Swift. It makes the permission only a host's answer gives (an `Asker`, a `Reader`), so it is the
+## read in the host's words, a file's outcome, a load, a save, today, notifications; a test gives only the answers its app asks for), so an
+## app's update can be driven through its effects with no Swift. It makes the permission only a host's answer gives (an `Asker`, a `Reader`, a `Scheduler`), so it is the
 ## platform's and the tests' only: a type with no values, so nothing can call it as a method, and
 ## `platform/scripts/leave-unforged.sh` keeps app code outside an `expect` from naming it.
 import AddressBook
@@ -8,15 +8,17 @@ import Dates
 import Effect
 import FileImport
 import Foreground
+import Notifications
 import Service
 import Storage
 
 FakeHost := [].{
 
 	## An answer a test gives the fake host, for every effect of its kind: access (to a check or
-	## a prompt), a read, a picked file's outcome, a load, a save, today. A test gives only the kinds its app asks for;
-	## a second of a kind stops the test, naming the kind.
-	Answer := [Status(AddressBook.Status), Fetched(AddressBook.Fetched), Imported(FileImport.Outcome), Loaded(Storage.Loaded), Saved(Storage.Saved), Date(Dates.Date)]
+	## a prompt), a read, a picked file's outcome, a load, a save, today, access to
+	## notifications, what came of scheduling them. A test gives only the kinds its app asks for; a
+	## second of a kind stops the test, naming the kind.
+	Answer := [Status(AddressBook.Status), Fetched(AddressBook.Fetched), Imported(FileImport.Outcome), Loaded(Storage.Loaded), Saved(Storage.Saved), Date(Dates.Date), NotificationStatus(Notifications.Status), NotificationOutcome(Notifications.Outcome)]
 
 	## Tests and the platform only (`platform/scripts/leave-unforged.sh`): the messages a host
 	## would send back for `effect`, answering every question as `answers` say: one for a
@@ -36,6 +38,9 @@ FakeHost := [].{
 			Load({ done, .. }) => [done(FakeHost.loaded_in(answers))]
 			Save({ done, .. }) => [done(FakeHost.saved_in(answers))]
 			Today(done) => [done(FakeHost.date_in(answers))]
+			CheckNotifications(done) => [done(Notifications.allowed_of(FakeHost.notification_status_in(answers)))]
+			AskNotifications({ done, .. }) => [done(Notifications.allowed_of(FakeHost.notification_status_in(answers)))]
+			ScheduleNotifications({ done, .. }) => [done(Notifications.scheduled_of(FakeHost.notification_outcome_in(answers)))]
 		}
 	}
 
@@ -136,6 +141,36 @@ FakeHost := [].{
 			[date] => date
 			[] => crash "the app asks today's date, and the test gives the fake host no Date answer"
 			_ => crash "the test gives the fake host more than one Date answer: give one"
+		}
+
+	## Tests and the platform only (`platform/scripts/leave-unforged.sh`): access to
+	## notifications, as `answers` give it, for a check or a prompt.
+	notification_status_in : List(FakeHost.Answer) -> Notifications.Status
+	notification_status_in = |answers|
+		match answers.keep_oks(
+			|answer| match answer {
+				NotificationStatus(status) => Ok(status)
+				_ => Err(OtherKind)
+			},
+		) {
+			[status] => status
+			[] => crash "the app asks about notifications, and the test gives the fake host no NotificationStatus answer"
+			_ => crash "the test gives the fake host more than one NotificationStatus answer: give one"
+		}
+
+	## Tests and the platform only (`platform/scripts/leave-unforged.sh`): what came of
+	## scheduling, as `answers` give it.
+	notification_outcome_in : List(FakeHost.Answer) -> Notifications.Outcome
+	notification_outcome_in = |answers|
+		match answers.keep_oks(
+			|answer| match answer {
+				NotificationOutcome(outcome) => Ok(outcome)
+				_ => Err(OtherKind)
+			},
+		) {
+			[outcome] => outcome
+			[] => crash "the app schedules notifications, and the test gives the fake host no NotificationOutcome answer"
+			_ => crash "the test gives the fake host more than one NotificationOutcome answer: give one"
 		}
 
 	## Tests and the platform only (`platform/scripts/leave-unforged.sh`): the messages a host
