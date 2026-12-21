@@ -14,8 +14,12 @@ helpers=(
     frame_attrs
     sent
     bool_word
+    bool_of_word
     test_attrs
     bezel_attrs_all
+    placeholder_attrs
+    horizontal_align_word
+    color_word
 )
 set -euo pipefail
 root="$(cd "$(dirname "$0")/.." && pwd)"

@@ -22,14 +22,13 @@ struct Route: Hashable, Sendable {
     let slot: AppSlot
     /// The node's tree id.
     let node: UInt32
-    /// The event's name, as the tree names it (`click`, `input`).
+    /// The event's name, as the tree names it (`action`, `input`).
     let event: String
     /// Which of the nodes given this id the node is, so a route to a node gone never reaches the next.
     let life: UInt32
 }
 
-/// A tap's payload: no modifier flags, no link. The wire still names the event `click`, the DOM's
-/// word.
+/// A tap's payload: no modifier flags, no link. A button's tap is SwiftUI's `action` on the wire.
 let tapPayload: [UInt8] = [0, 0]
 
 /// The trees Roc drew, one per slot, node by node, and what each element was read as.

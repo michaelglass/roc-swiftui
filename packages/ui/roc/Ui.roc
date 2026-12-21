@@ -11,7 +11,7 @@
 ## `BorderlessIcon`, `BorderlessHeadline` and `CapsuleIcon` bezels; test ids and spoken words; a
 ## row's `width`; a text area's `Placeholder` and `LineLimit`; a segmented control's spoken names
 ## and `ChoiceStyle`; Swift Charts' charts; the clock, `until` and the decimal field with its range;
-## a box's border, `align` and `Radius.Square`; the parsed numbers (`Percent`, `Tracking`,
+## a box's border, `alignment` and `Radius.Square`; the parsed numbers (`Percent`, `Kerning`,
 ## `HalfPoints`, `SquarePoints`); and elements only a phone has: the tab bar and its tabs,
 ## `navigation`, `more`, `sheet`, `alert`, `day`, `symbol` and the slots. A colour, label or
 ## placeholder lives only in the variant it means something in.
@@ -90,24 +90,9 @@ Ui := [].{
 	Percent : Values.Percent
 
 	## Added: how many points further apart than the font sets them a tracked text's letters
-	## stand. Only `Tracking.from_points` makes one, so none is 0 (no tracking is a plain `text`,
-	## which sends no `tracking` attribute; the host stops at `tracking` 0).
-	Tracking :: { points : U32 }.{
-		is_eq : _
-
-		## `points` of tracking, if above none.
-		from_points : U32 -> Try(Ui.Tracking, [NoTracking])
-		from_points = |points|
-			if points >= 1 {
-				Ok({ points: points })
-			} else {
-				Err(NoTracking)
-			}
-
-		## The points.
-		to_points : Ui.Tracking -> U32
-		to_points = |held| held.points
-	}
+	## stand. Only `Kerning.from_points` makes one, so none is 0 (no kerning is a plain `text`,
+	## which sends no `kerning` attribute; the host refuses `kerning` 0) (generated: Values.roc).
+	Kerning : Values.Kerning
 
 	## A colour, each one the host draws: the label colour (the system's, which follows light and
 	## dark mode), none (`Clear`), a `0xRRGGBB` for light and one for dark (`Adaptive`), or such a
@@ -183,16 +168,6 @@ Ui := [].{
 
 	# --- Containers ---
 
-	## How a vertical stack lays out its children.
-	VStackProps := {
-		spacing : Spacing ?? Points(8),
-		padding : Insets ?? Zero,
-		align : HorizontalAlign ?? Leading,
-		distribution : Distribution ?? Gravity,
-		width : Length ?? Auto,
-		height : Length ?? Auto,
-	}
-
 	## Added: the room a stack, a row or a scroll leaves between its children: `Default`, the
 	## phone's own, which depends on what stands next to what (SwiftUI's `HStack(spacing: nil)`:
 	## none beside a spacer) and sends no attribute; or points (generated: Values.roc).
@@ -209,7 +184,7 @@ Ui := [].{
 		height : Length ?? Auto,
 
 		## Added: where the child sits across the box's width.
-		align : BoxAlign ?? Leading,
+		alignment : BoxAlign ?? Leading,
 
 		## Added: what VoiceOver reads for the box, read as one element.
 		spoken : Spoken ?? AsShown,
@@ -225,16 +200,6 @@ Ui := [].{
 	## sends no attribute; or a percent of it (generated: Values.roc).
 	Opacity : Values.Opacity
 
-	## A scroll area. (Upstream's `opening_height`, the height a macOS window opens at, means
-	## nothing on a phone, whose screen has none: the host reads it and draws nothing with it, so
-	## it is no field; `scroll_attrs` sends its default, 240.)
-	ScrollProps := {
-		height : Length ?? AtLeast(80),
-		width : Length ?? Fill,
-		spacing : Spacing ?? Points(8),
-		padding : Insets ?? Zero,
-	}
-
 	# --- Text ---
 
 	## How a piece of text looks.
@@ -249,13 +214,6 @@ Ui := [].{
 
 		## Added: the name UI tests know the text by (a text's, a day's or a clock's).
 		test_id : TestId ?? Untested,
-	}
-
-	## Added: how an SF Symbol looks: sized as a text style, its weight, its colour.
-	SymbolProps := {
-		style : TextStyle ?? Body,
-		weight : Weight ?? Default,
-		color : Color ?? Label,
 	}
 
 	## Added: a clock the host keeps going, second by second: the time since `Since`
@@ -441,12 +399,12 @@ Ui := [].{
 				Unnamed => []
 				Named(name) => [(Series, name)]
 			}
-		[(Points, points_word(points)), (Color, color_word(p.color)), (Shape, line_shape_word(p.shape))].concat(series)
+		[(Points, points_word(points)), (Color, Ui.color_word(p.color)), (Shape, line_shape_word(p.shape))].concat(series)
 	}
 
 	## Added: a `chart_dots`'s attributes, at `points`.
 	chart_dots_attrs : List(Ui.ChartPoint), ChartDotsProps -> List(Ui.Attr)
-	chart_dots_attrs = |points, p| [(Points, points_word(points)), (Color, color_word(p.color)), (Size, dot_size_word(p.size))]
+	chart_dots_attrs = |points, p| [(Points, points_word(points)), (Color, Ui.color_word(p.color)), (Size, dot_size_word(p.size))]
 
 	## Added: a chart's plot: a line or dots through its points.
 	ChartPlot : [Line(List(Ui.ChartPoint), ChartLineProps), Dots(List(Ui.ChartPoint), ChartDotsProps)]
@@ -466,15 +424,15 @@ Ui := [].{
 
 	## Added: a `tab_bar`'s attributes, the tab titled `selected` showing.
 	tab_bar_attrs : Str, TabBarProps -> List(Ui.Attr)
-	tab_bar_attrs = |selected, bar| [(Value, selected), (Tint, color_word(bar.tint)), (Background, color_word(bar.background)), (Design, "rounded")]
+	tab_bar_attrs = |selected, bar| [(Value, selected), (Tint, Ui.color_word(bar.tint)), (Background, Ui.color_word(bar.background)), (Design, "rounded")]
 
 	## Added: a `tab`'s attributes.
 	tab_attrs : TabProps -> List(Ui.Attr)
 	tab_attrs = |props| [(Title, props.title), (Symbol, props.symbol)]
 
 	## Added: a `tracked_text`'s attributes: its text's, then how far apart its letters stand.
-	tracked_attrs : Tracking, TextProps -> List(Ui.Attr)
-	tracked_attrs = |tracking, p| Ui.text_attrs(p).append((Tracking, tracking_word(tracking)))
+	tracked_attrs : Kerning, TextProps -> List(Ui.Attr)
+	tracked_attrs = |kerning, p| Ui.text_attrs(p).append((Kerning, Values.kerning_word(kerning)))
 
 	## Added: an attribute as a page writes it: its name, one of the host's, and its value.
 	## `Ui.tree_attrs` spells each name as the host reads it.
@@ -484,7 +442,6 @@ Ui := [].{
 	## `to_str` is the one place each is spelled as the host reads it.
 	AttrName := [
 		Action,
-		Align,
 		Alignment,
 		Background,
 		Bezel,
@@ -505,6 +462,8 @@ Ui := [].{
 		Height,
 		Icon,
 		Ink,
+		IsOn,
+		Kerning,
 		Label,
 		Labels,
 		Lead,
@@ -530,12 +489,13 @@ Ui := [].{
 		Spacing,
 		Squeeze,
 		Symbol,
+		SystemName,
+		Text,
 		TextAlign,
 		TextStyle,
 		Tint,
 		Title,
 		TitleDisplay,
-		Tracking,
 		Value,
 		Weight,
 		Width,
@@ -548,7 +508,6 @@ Ui := [].{
 		to_str = |name|
 			match name {
 				Action => "action"
-				Align => "align"
 				Alignment => "alignment"
 				Background => "background"
 				Bezel => "bezel"
@@ -569,6 +528,8 @@ Ui := [].{
 				Height => "height"
 				Icon => "icon"
 				Ink => "ink"
+				IsOn => "is-on"
+				Kerning => "kerning"
 				Label => "label"
 				Labels => "labels"
 				Lead => "lead"
@@ -594,12 +555,13 @@ Ui := [].{
 				Spacing => "spacing"
 				Squeeze => "squeeze"
 				Symbol => "symbol"
+				SystemName => "system-name"
+				Text => "text"
 				TextAlign => "text-align"
 				TextStyle => "text-style"
 				Tint => "tint"
 				Title => "title"
 				TitleDisplay => "title-display"
-				Tracking => "tracking"
 				Value => "value"
 				Weight => "weight"
 				Width => "width"
@@ -652,6 +614,46 @@ Ui := [].{
 	bool_word : Bool -> Str
 	bool_word = |on| if (on) "true" else "false"
 
+	## A flag as the host sends it back: `true` or `false`, and any other word stops, as the host
+	## broke the contract. Public for Elements.roc, which is generated (Roc has no
+	## package-private; scripts/ui-helpers.sh keeps apps from calling it).
+	bool_of_word : Str -> Bool
+	bool_of_word = |word|
+		if (word == "true") Bool.True
+		else if (word == "false") Bool.False
+		else crash "contract: the host sent ${word} for a flag, which is neither true nor false"
+
+	## A vertical stack's alignment as the host reads it. For Elements.roc (generated); linted out
+	## of apps (Roc has no package-private; scripts/ui-helpers.sh keeps apps from calling it).
+	horizontal_align_word : Ui.HorizontalAlign -> Str
+	horizontal_align_word = |align|
+		match align {
+			Leading => "leading"
+			Center => "center"
+			Fill => "fill"
+		}
+
+	## A colour as the host reads it: `label`, `clear`, or a light and a dark one (and an
+	## opacity). For Elements.roc (generated); linted out of apps (Roc has no package-private;
+	## scripts/ui-helpers.sh keeps apps from calling it).
+	color_word : Ui.Color -> Str
+	color_word = |color|
+		match color {
+			Label => "label"
+			Clear => "clear"
+			Adaptive({ light, dark }) => "adaptive:${hex6(light)}:${hex6(dark)}"
+			Translucent({ light, dark, opacity }) => "translucent:${hex6(light)}:${hex6(dark)}:${opacity.to_u8().to_str()}"
+		}
+
+	## A placeholder as the host reads it, if there is one. For Elements.roc (generated); linted
+	## out of apps (Roc has no package-private; scripts/ui-helpers.sh keeps apps from calling it).
+	placeholder_attrs : Ui.Placeholder -> List(Ui.Attr)
+	placeholder_attrs = |placeholder|
+		match placeholder {
+			NoPlaceholder => []
+			Placeholder(text) => [(Placeholder, text)]
+		}
+
 	## The name UI tests find an element by, if it has one. Public for Elements.roc, which is
 	## generated (Roc has no package-private; scripts/ui-helpers.sh keeps apps from calling it).
 	test_attrs : Ui.TestId -> List(Ui.Attr)
@@ -670,36 +672,21 @@ Ui := [].{
 	tree_attrs : List(Ui.Attr) -> List(Tree.Attr)
 	tree_attrs = |attrs| attrs.map(|(name, value)| (name.to_str(), value))
 
-	## Added: a `vstack`'s attributes.
-	vstack_attrs : VStackProps -> List(Ui.Attr)
-	vstack_attrs = |p|
-		Ui.sent(Spacing, Values.spacing_word(p.spacing))
-			.concat([(Padding, Ui.insets_word(p.padding)), (Align, horizontal_align_word(p.align)), (Distribution, Ui.distribution_word(p.distribution))])
-			.concat(Ui.frame_attrs({ width: p.width, height: p.height }))
-
 	## Added: a `box`'s attributes.
 	box_attrs : BoxProps -> List(Ui.Attr)
 	box_attrs = |p|
-		[(Fill, color_word(p.fill)), (Border, border_word(p.border)), (Radius, radius_word(p.radius)), (Padding, Ui.insets_word(p.padding)), (Align, Values.box_align_word(p.align))]
+		[(Fill, Ui.color_word(p.fill)), (Border, border_word(p.border)), (Radius, radius_word(p.radius)), (Padding, Ui.insets_word(p.padding)), (Alignment, Values.box_align_word(p.alignment))]
 			.concat(Ui.frame_attrs({ width: p.width, height: p.height }))
 			.concat(spoken_attrs(p.spoken))
 			.concat(Ui.test_attrs(p.test_id))
 			.concat(Ui.sent(Opacity, Values.opacity_word(p.opacity)))
-
-	## Added: a `scroll`'s attributes.
-	scroll_attrs : ScrollProps -> List(Ui.Attr)
-	scroll_attrs = |p|
-		[(OpeningHeight, "240")]
-			.concat(Ui.sent(Spacing, Values.spacing_word(p.spacing)))
-			.concat([(Padding, Ui.insets_word(p.padding))])
-			.concat(Ui.frame_attrs({ width: p.width, height: p.height }))
 
 	## Added: a `text`'s attributes (a `clock`'s after its `counts`).
 	text_attrs : TextProps -> List(Ui.Attr)
 	text_attrs = |p|
 		font_attrs(p.font)
 			.concat(Ui.sent(Weight, Values.weight_word(p.weight)))
-			.concat([(Design, design_word(p.design)), (Color, color_word(p.color)), (Overflow, overflow_word(p.overflow)), (TextAlign, "natural")])
+			.concat([(Design, design_word(p.design)), (Color, Ui.color_word(p.color)), (Overflow, overflow_word(p.overflow)), (TextAlign, "natural")])
 			.concat(Ui.frame_attrs({ width: p.width, height: p.height }))
 			.concat(Ui.test_attrs(p.test_id))
 
@@ -710,29 +697,6 @@ Ui := [].{
 	## Added: an `until`'s attributes.
 	until_attrs : I64 -> List(Ui.Attr)
 	until_attrs = |seconds| [(Seconds, seconds.to_str())]
-
-	## Added: a `symbol`'s attributes.
-	symbol_attrs : Str, SymbolProps -> List(Ui.Attr)
-	symbol_attrs = |name, p| [(Name, name), (TextStyle, Values.text_style_word(p.style))].concat(Ui.sent(Weight, Values.weight_word(p.weight))).append((Color, color_word(p.color)))
-
-	## Added: a text area's props, as upstream's less its handler (`Draw.text_area`'s argument).
-	## Its text is in the plain face, the only one the host draws there.
-	TextAreaProps := {
-		width : Length ?? Fill,
-		height : Length ?? AtLeast(96),
-		placeholder : Placeholder ?? NoPlaceholder,
-		lines : LineLimit ?? Default,
-		test_id : TestId ?? Untested,
-	}
-
-	## Added: a `text_area`'s attributes, showing `value`.
-	text_area_attrs : Str, TextAreaProps -> List(Ui.Attr)
-	text_area_attrs = |value, p|
-		[(Value, value), (Design, "proportional")]
-			.concat(placeholder_attrs(p.placeholder))
-			.concat(Ui.sent(Lines, Values.line_limit_word(p.lines)))
-			.concat(Ui.test_attrs(p.test_id))
-			.concat(Ui.frame_attrs({ width: p.width, height: p.height }))
 
 	## Added: a decimal field's props, less its handler (`Draw.decimal_field`'s argument).
 	DecimalFieldProps := {
@@ -756,7 +720,7 @@ Ui := [].{
 			}
 		[(Range, range_word(range))]
 			.concat(number)
-			.concat(placeholder_attrs(p.placeholder))
+			.concat(Ui.placeholder_attrs(p.placeholder))
 			.concat(font_attrs(p.font))
 			.concat(Ui.sent(Weight, Values.weight_word(p.weight)))
 			.append((Design, design_word(p.design)))
@@ -791,7 +755,7 @@ Ui := [].{
 	RowProps := {
 		spacing : Spacing ?? Points(8),
 		padding : Insets ?? Zero,
-		align : VerticalAlign ?? Center,
+		alignment : VerticalAlign ?? Center,
 		width : Length ?? Fill,
 		spoken : Spoken ?? AsShown,
 		test_id : TestId ?? Untested,
@@ -801,7 +765,7 @@ Ui := [].{
 	row_attrs : RowProps -> List(Ui.Attr)
 	row_attrs = |p|
 		Ui.sent(Spacing, Values.spacing_word(p.spacing))
-			.concat([(Padding, Ui.insets_word(p.padding)), (Align, Values.vertical_align_word(p.align)), (Distribution, "gravity")])
+			.concat([(Padding, Ui.insets_word(p.padding)), (Alignment, Values.vertical_align_word(p.alignment)), (Distribution, "gravity")])
 			.concat(Ui.frame_attrs({ width: p.width, height: Auto }))
 			.concat(spoken_attrs(p.spoken))
 			.concat(Ui.test_attrs(p.test_id))
@@ -818,7 +782,7 @@ Ui := [].{
 
 	## Added: a `sheet`'s attributes.
 	sheet_attrs : SheetProps -> List(Ui.Attr)
-	sheet_attrs = |p| [(Detent, Values.detent_word(p.detent)), (Fill, color_word(p.fill)), (Padding, Ui.insets_word(p.padding))]
+	sheet_attrs = |p| [(Detent, Values.detent_word(p.detent)), (Fill, Ui.color_word(p.fill)), (Padding, Ui.insets_word(p.padding))]
 
 	## Added: a question's words, less its handlers (`Draw.alert`'s argument).
 	AlertProps := {
@@ -847,12 +811,12 @@ spoken_attrs = |spoken|
 bezel_attrs : Ui.Bezel -> List(Ui.Attr)
 bezel_attrs = |bezel|
 	match bezel {
-		Pill({ fill, ink, .. }) => [(Bezel, "pill"), (Fill, color_word(fill)), (Ink, color_word(ink))]
+		Pill({ fill, ink, .. }) => [(Bezel, "pill"), (Fill, Ui.color_word(fill)), (Ink, Ui.color_word(ink))]
 		Borderless => [(Bezel, "borderless")]
-		BorderlessInk(ink) => [(Bezel, "borderless"), (Ink, color_word(ink))]
-		BorderlessIcon({ ink, .. }) => [(Bezel, "borderless"), (Ink, color_word(ink))]
+		BorderlessInk(ink) => [(Bezel, "borderless"), (Ink, Ui.color_word(ink))]
+		BorderlessIcon({ ink, .. }) => [(Bezel, "borderless"), (Ink, Ui.color_word(ink))]
 		BorderlessHeadline => [(Bezel, "borderless-headline")]
-		CapsuleIcon({ fill, ink, .. }) => [(Bezel, "capsule-icon"), (Fill, color_word(fill)), (Ink, color_word(ink))]
+		CapsuleIcon({ fill, ink, .. }) => [(Bezel, "capsule-icon"), (Fill, Ui.color_word(fill)), (Ink, Ui.color_word(ink))]
 	}
 
 ## A button's size, icon and title display as the host reads them, each its bezel's: a large
@@ -866,13 +830,6 @@ bezel_shown = |bezel|
 		BorderlessIcon({ symbol, .. }) | CapsuleIcon({ symbol, .. }) => { size: "regular", icon: icon_word(Symbol(symbol)), title: "hidden" }
 	}
 
-placeholder_attrs : Ui.Placeholder -> List(Ui.Attr)
-placeholder_attrs = |placeholder|
-	match placeholder {
-		NoPlaceholder => []
-		Placeholder(text) => [(Placeholder, text)]
-	}
-
 ## A segmented control's style, its choices titled `titles`: a picker's name, sent only when it
 ## has one; or capsules' spoken names and colours.
 choice_style_attrs : Ui.ChoiceStyle, List(Str) -> List(Ui.Attr)
@@ -881,10 +838,10 @@ choice_style_attrs = |style, titles|
 		Native(name) => choice_name_attrs(name)
 		Colored({ chosen_fill, chosen_ink, fill, ink, spoken }) => [
 			(Labels, spoken_labels(spoken.subject, spoken.say, titles)),
-			(ChosenFill, color_word(chosen_fill)),
-			(ChosenInk, color_word(chosen_ink)),
-			(Fill, color_word(fill)),
-			(Ink, color_word(ink)),
+			(ChosenFill, Ui.color_word(chosen_fill)),
+			(ChosenInk, Ui.color_word(chosen_ink)),
+			(Fill, Ui.color_word(fill)),
+			(Ink, Ui.color_word(ink)),
 		]
 	}
 
@@ -946,14 +903,6 @@ length_word = |length|
 		AtLeast(points) => "at-least:${points.to_str()}"
 	}
 
-horizontal_align_word : Ui.HorizontalAlign -> Str
-horizontal_align_word = |align|
-	match align {
-		Leading => "leading"
-		Center => "center"
-		Fill => "fill"
-	}
-
 ## A font as the host reads it: its text style, then its size (`standard`, the style's own, or
 ## points, in the body style).
 font_attrs : Ui.FontSize -> List(Ui.Attr)
@@ -981,19 +930,6 @@ overflow_word = |overflow|
 		Whole => "whole"
 	}
 
-## Added: a tracking as the whole number of points the host reads.
-tracking_word : Ui.Tracking -> Str
-tracking_word = |tracking| tracking.to_points().to_str()
-
-color_word : Ui.Color -> Str
-color_word = |color|
-	match color {
-		Label => "label"
-		Clear => "clear"
-		Adaptive({ light, dark }) => "adaptive:${hex6(light)}:${hex6(dark)}"
-		Translucent({ light, dark, opacity }) => "translucent:${hex6(light)}:${hex6(dark)}:${opacity.to_u8().to_str()}"
-	}
-
 ## Six lowercase hexadecimal digits; a value above 0xffffff keeps its low 24 bits.
 hex6 : U32 -> Str
 hex6 = |value| {
@@ -1006,9 +942,9 @@ border_word : Ui.Border -> Str
 border_word = |border|
 	match border {
 		NoBorder => "none"
-		Line({ color, width }) => "line:${half_points_word(width)}:${color_word(color)}"
-		Dashed({ color, width }) => "dashed:${half_points_word(width)}:${color_word(color)}"
-		Outline({ color, width }) => "outline:${half_points_word(width)}:${color_word(color)}"
+		Line({ color, width }) => "line:${half_points_word(width)}:${Ui.color_word(color)}"
+		Dashed({ color, width }) => "dashed:${half_points_word(width)}:${Ui.color_word(color)}"
+		Outline({ color, width }) => "outline:${half_points_word(width)}:${Ui.color_word(color)}"
 	}
 
 ## Added: a border's width as the host reads it, in points: whole, or a half after them.
@@ -1080,7 +1016,7 @@ expect [Zero, All(16), Axes({ horizontal: 16, vertical: 14 })].map(Ui.insets_wor
 
 expect Ui.insets_word(Each({ top: 8 })) == "8 0 0 0"
 
-expect [Label, Clear, Adaptive({ light: 0x336699, dark: 0x0a0a0a })].map(color_word) == ["label", "clear", "adaptive:336699:0a0a0a"]
+expect [Label, Clear, Adaptive({ light: 0x336699, dark: 0x0a0a0a })].map(Ui.color_word) == ["label", "clear", "adaptive:336699:0a0a0a"]
 
 expect [Proportional, Rounded].map(design_word) == ["proportional", "rounded"]
 
@@ -1100,9 +1036,15 @@ expect test_ids(Untested) == []
 
 expect test_ids(TestId("finish")) == ["finish"]
 
-expect placeholder_attrs(NoPlaceholder) == []
+expect Ui.placeholder_attrs(NoPlaceholder) == []
 
-expect placeholder_attrs(Placeholder("Notes")) == [(Placeholder, "Notes")]
+expect Ui.placeholder_attrs(Placeholder("Notes")) == [(Placeholder, "Notes")]
+
+expect Ui.bool_of_word("true") == Bool.True
+
+expect Ui.bool_of_word("false") == Bool.False
+
+expect [Bool.True, Bool.False].map(|on| Ui.bool_of_word(Ui.bool_word(on))) == [Bool.True, Bool.False]
 
 expect Ui.sent(Lines, Values.line_limit_word(Default)) == []
 
@@ -1141,21 +1083,19 @@ expect overflow_word(Shrink(test_percent(70))) == "shrink:70"
 
 expect overflow_word(Whole) == "whole"
 
-expect tracking_word(Ui.Tracking.from_points(4) ?? crash "test: 4 points track") == "4"
+expect Values.kerning_word(Ui.Kerning.from_points(4) ?? crash "test: 4 points kern") == "4"
 
-# A percent is from 1 to 99; tracking, half points and square points are above none.
+# A percent is from 1 to 99; kerning, half points and square points are above none.
 expect [0, 1, 99, 100, 255].map(|n| Ui.Percent.from_u8(n).is_ok()) == [Bool.False, Bool.True, Bool.True, Bool.False, Bool.False]
-expect [Ui.Tracking.from_points(0).is_ok(), Ui.HalfPoints.from_halves(0).is_ok(), Ui.SquarePoints.from_points(0).is_ok()] == [Bool.False, Bool.False, Bool.False]
+expect [Ui.Kerning.from_points(0).is_ok(), Ui.HalfPoints.from_halves(0).is_ok(), Ui.SquarePoints.from_points(0).is_ok()] == [Bool.False, Bool.False, Bool.False]
 
 expect [1, 4, 5].map(|n| half_points_word(Ui.HalfPoints.from_halves(n) ?? crash "test: half points")) == ["0.5", "2", "2.5"]
-
-expect Ui.symbol_attrs("lock.fill", { style: Title2, weight: Bold, color: Clear }) == [(Name, "lock.fill"), (TextStyle, "title2"), (Weight, "bold"), (Color, "clear")]
 
 expect border_word(Outline({ color: Adaptive({ light: 0x00AA55, dark: 0x00AA55 }), width: Ui.HalfPoints.from_halves(5) ?? crash "test: 2.5 points" })) == "outline:2.5:adaptive:00aa55:00aa55"
 
 expect border_word(Dashed({ color: Clear, width: test_halves(4) })) == "dashed:2:clear"
 
-expect color_word(Translucent({ light: 0x00AA55, dark: 0x0a0a0a, opacity: test_percent(40) })) == "translucent:00aa55:0a0a0a:40"
+expect Ui.color_word(Translucent({ light: 0x00AA55, dark: 0x0a0a0a, opacity: test_percent(40) })) == "translucent:00aa55:0a0a0a:40"
 
 expect [Since(1764525000), Until(-5)].map(clock_word) == ["since:1764525000", "until:-5"]
 
@@ -1234,7 +1174,7 @@ expect [Standard, Area(Ui.SquarePoints.from_points(24) ?? crash "test: 24 square
 
 expect [Unnamed, Named("Time range")].map(choice_name_attrs) == [[], [(Name, "Time range")]]
 
-expect color_word(Translucent({ light: 0x00AA55, dark: 0x00AA55, opacity: test_percent(50) })) == "translucent:00aa55:00aa55:50"
+expect Ui.color_word(Translucent({ light: 0x00AA55, dark: 0x00AA55, opacity: test_percent(50) })) == "translucent:00aa55:00aa55:50"
 
 expect Ui.tab_attrs({ title: "Notes", symbol: "note.text" }) == [(Title, "Notes"), (Symbol, "note.text")]
 

@@ -33,12 +33,14 @@ indirect enum RocElement: Equatable, Sendable {
     case text(TextProps, String)
     /// `ui-button`: a button with its title; a tap goes to `tap`.
     case button(ButtonProps, title: String, tap: Route)
-    /// `ui-text-area`: a text area holding `text`; each edit goes to `input`.
-    case textArea(TextAreaProps, text: String, input: Route)
+    /// `ui-text-area`: a text area holding `text`; each edit goes to `change`.
+    case textArea(TextAreaProps, text: String, change: Route)
+    /// `ui-toggle`: a switch with its title, on when `isOn`; a flip goes to `change`.
+    case toggle(ToggleProps, title: String, isOn: Bool, change: Route)
     /// `ui-segmented`: one choice of several; a new choice goes to `change`.
     case segmented(SegmentedProps, change: Route)
     /// `ui-spacer`: empty room, taking what its stack has left.
-    case spacer
+    case spacer(SpacerProps)
     /// Children side by side, the whole row one control.
     case row(RowProps, [RocChild], select: Route)
     /// The root page, then the pages pushed over it, in order.
@@ -145,32 +147,12 @@ enum Overflow: Equatable, Sendable {
     case whole
 }
 
-/// How far apart a text's letters stand: as the font sets them, or `points` further.
-enum Tracking: Equatable, Sendable {
-    /// As the font sets them.
-    case natural
-    /// This many points further apart.
-    case points(Double)
-}
-
 /// Words written before a day (`Last: `), or the day alone.
 enum DayLead: Equatable, Sendable {
     /// The day alone.
     case alone
     /// The day after these words.
     case after(String)
-}
-
-/// An SF Symbol: its name, sized as a text style, its weight and colour.
-struct SymbolProps: Equatable, Sendable {
-    /// The symbol's name (`chevron.right`).
-    let name: String
-    /// The text style whose size it is drawn at.
-    let style: TextStyle
-    /// How heavy its strokes are; `nil`, the text style's own.
-    let weight: Weight?
-    /// Its colour.
-    let color: RocColor
 }
 
 /// How a button is drawn, with the colours that drawing has.
@@ -268,20 +250,6 @@ struct ChoiceColors: Equatable, Sendable {
     let ink: RocColor
 }
 
-/// A vertical stack's looks (`ui-vstack`).
-struct VStackProps: Equatable, Sendable {
-    /// The room between its children; `nil`, the phone's own.
-    let spacing: Spacing?
-    /// The room inside its edges.
-    let padding: Insets
-    /// How its children line up across.
-    let align: HorizontalAlign
-    /// How it shares its height among its children.
-    let distribution: Distribution
-    /// Its width and height.
-    let frame: Frame
-}
-
 /// A box's corners: square (a screen's background), rounded by a radius in points, or a capsule
 /// (half its shorter side).
 enum Radius: Equatable, Sendable {
@@ -304,7 +272,7 @@ struct BoxProps: Equatable, Sendable {
     /// The room inside its edges.
     let padding: Insets
     /// Where it places its children across its width.
-    let align: BoxAlign
+    let alignment: BoxAlign
     /// Its width and height.
     let frame: Frame
     /// What VoiceOver reads for it.
@@ -314,16 +282,6 @@ struct BoxProps: Equatable, Sendable {
     /// How much of it shows over what is behind it; `nil`, all of it. A `var` with a value, so
     /// the memberwise initializer takes it or leaves it out.
     var opacity: Opacity? = nil
-}
-
-/// A scroll view's looks (`ui-scroll`).
-struct ScrollProps: Equatable, Sendable {
-    /// The room between its children; `nil`, the phone's own.
-    let spacing: Spacing?
-    /// The room inside its edges.
-    let padding: Insets
-    /// Its width and height.
-    let frame: Frame
 }
 
 /// How a text, a day or a clock is drawn: its font, colour, overflow and frame, and the name UI
@@ -349,8 +307,8 @@ struct TextFace: Equatable, Sendable {
 struct TextProps: Equatable, Sendable {
     /// How it is drawn.
     let face: TextFace
-    /// How far apart its letters stand.
-    let tracking: Tracking
+    /// How far apart its letters stand; `nil`, as the font sets them.
+    let kerning: Kerning?
 }
 
 /// A pill's size: `large`, 56 points high (a screen's main button), its title after its icon if
@@ -625,7 +583,7 @@ struct RowProps: Equatable, Sendable {
     /// The room inside its edges.
     let padding: Insets
     /// How its children line up across.
-    let align: VerticalAlign
+    let alignment: VerticalAlign
     /// Its width and height.
     let frame: Frame
     /// What VoiceOver reads for it.
@@ -658,18 +616,6 @@ struct AlertProps: Equatable, Sendable {
     let cancel: String
     /// The name the unit tests know it by.
     let testID: TestID
-}
-
-/// A text area's looks (`ui-text-area`).
-struct TextAreaProps: Equatable, Sendable {
-    /// What it shows while it is empty.
-    let placeholder: Placeholder
-    /// How many lines it shows; `nil`, as many as its frame allows.
-    let lines: LineLimit?
-    /// The name UI tests find it by.
-    let testID: TestID
-    /// Its width and height.
-    let frame: Frame
 }
 
 /// A segmented control's looks (`ui-segmented`).
@@ -905,26 +851,20 @@ extension RocTree {
         let shown: RocElement
         switch element.name {
         case "ui-vstack":
-            shown = .vstack(
-                VStackProps(
-                    spacing: read.spacing(), padding: read.insets("padding"), align: read.word("align"),
-                    distribution: read.word("distribution"), frame: read.frame()),
-                children(in: element))
+            shown = .vstack(VStackProps(reading: &read), children(in: element))
         case "ui-hstack":
             shown = .hstack(HStackProps(reading: &read), children(in: element))
         case "ui-box":
             shown = .box(
                 BoxProps(
                     fill: read.color("fill"), border: read.border(), radius: read.radius(),
-                    padding: read.insets("padding"), align: read.word("align"),
+                    padding: read.insets("padding"), alignment: read.word("alignment"),
                     frame: read.frame(), spoken: read.spoken(), testID: read.testID(), opacity: read.opacity()),
                 children(in: element))
         case "ui-scroll":
             // The height a macOS window opens at; a phone's screen has none.
             _ = read.number("opening-height")
-            shown = .scroll(
-                ScrollProps(spacing: read.spacing(), padding: read.insets("padding"), frame: read.frame()),
-                children(in: element))
+            shown = .scroll(ScrollProps(reading: &read), children(in: element))
         case "ui-text":
             shown = .text(read.textProps(), text(in: element))
         case "ui-day":
@@ -932,19 +872,13 @@ extension RocTree {
             shown = .day(read.textFace(), seconds: read.seconds("seconds"), lead: read.dayLead())
         case "ui-symbol":
             guard element.children.isEmpty else { Self.fatal("ui-symbol holds \(element.children)") }
-            shown = .symbol(
-                SymbolProps(
-                    name: read.string("name"), style: read.word("text-style"), weight: read.optionalWord("weight"),
-                    color: read.color("color")))
+            shown = .symbol(SymbolProps(reading: &read))
         case "ui-button":
             shown = .button(&read, title: text(in: element))
         case "ui-text-area":
-            read.exactly("design", "proportional")
-            shown = .textArea(
-                TextAreaProps(
-                    placeholder: read.placeholder(), lines: read.lineLimit(), testID: read.testID(), frame: read.frame()
-                ),
-                text: read.string("value"), input: read.event("input"))
+            shown = .textArea(&read)
+        case "ui-toggle":
+            shown = .toggle(&read, title: text(in: element))
         case "ui-segmented":
             read.exactly("enabled", "true")
             read.exactly("size", "regular")
@@ -963,12 +897,12 @@ extension RocTree {
             shown = .tabBar(
                 TabBarProps(tint: read.color("tint"), background: read.color("background")), above: above, tabs: tabs)
         case "ui-spacer":
-            shown = .spacer
+            shown = .spacer(SpacerProps(reading: &read))
         case "ui-row":
             read.exactly("distribution", "gravity")
             shown = .row(
                 RowProps(
-                    spacing: read.spacing(), padding: read.insets("padding"), align: read.word("align"),
+                    spacing: read.spacing(), padding: read.insets("padding"), alignment: read.word("alignment"),
                     frame: read.frame(), spoken: read.spoken(), testID: read.testID()),
                 children(in: element), select: read.event("select"))
         case "ui-navigation":
@@ -1181,9 +1115,9 @@ struct Attributes {
             overflow: overflow(), frame: frame(), testID: testID())
     }
 
-    /// A text's face and its tracking, which only a text carries.
+    /// A text's face and its kerning, which only a text carries.
     mutating func textProps() -> TextProps {
-        TextProps(face: textFace(), tracking: tracking())
+        TextProps(face: textFace(), kerning: kerning())
     }
 
     /// `truncate-tail`, `wrap`, `whole`, or `shrink:` and the smallest scale as a whole percentage.
@@ -1199,14 +1133,6 @@ struct Attributes {
             else { wrong("overflow", value) }
             return .shrink(scale)
         }
-    }
-
-    /// `tracking`, sent only for a text whose letters stand further apart: a whole number of
-    /// points, at least 1 (none is a text that sends no `tracking`).
-    mutating func tracking() -> Tracking {
-        guard let value = optional("tracking") else { return .natural }
-        guard let points = Self.whole(value[...]), points >= 1 else { wrong("tracking", value) }
-        return .points(Double(points))
     }
 
     /// `lead`, sent only for a day after words.
@@ -1348,6 +1274,12 @@ struct Attributes {
     /// `placeholder`, sent only for a field or text area that shows one.
     mutating func placeholder() -> Placeholder {
         optional("placeholder").map(Placeholder.shown) ?? .noPlaceholder
+    }
+
+    /// A text area's placeholder, after its one face (`design "proportional"`), which it checks.
+    mutating func placeholderInProportional() -> Placeholder {
+        exactly("design", "proportional")
+        return placeholder()
     }
 
     /// Lines, none when empty.

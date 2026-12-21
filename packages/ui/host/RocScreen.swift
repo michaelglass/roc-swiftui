@@ -94,15 +94,15 @@ private struct RocElementView: View {
     var body: some View {
         switch child.element {
         case .vstack(let props, let children):
-            VStack(alignment: props.align.horizontal, spacing: props.spacing?.swiftUI) {
+            props.stack {
                 ForEach(children) { child in
                     RocElementView(child: child, event: event)
-                        .placed(props.align)
+                        .placed(props.alignment)
                         .along(props.distribution, .vertical)
                 }
             }
             .padding(props.padding.swiftUI)
-            .roc(props.frame, aligned: props.align.horizontal)
+            .roc(props.frame, aligned: props.alignment.horizontal)
             .presenting(children, event: event)
         case .hstack(let props, let children):
             props.stack {
@@ -116,11 +116,11 @@ private struct RocElementView: View {
             .roc(props.frame)
             .presenting(children, event: event)
         case .box(let props, let children):
-            ZStack(alignment: Alignment(horizontal: props.align.swiftUI, vertical: .center)) {
+            ZStack(alignment: Alignment(horizontal: props.alignment.swiftUI, vertical: .center)) {
                 ForEach(children) { child in RocElementView(child: child, event: event) }
             }
             .padding(props.padding.swiftUI)
-            .roc(props.frame, aligned: props.align.swiftUI)
+            .roc(props.frame, aligned: props.alignment.swiftUI)
             .background { props.filled }
             .overlay { props.outline }
             .opacity(props.opacity)
@@ -134,9 +134,14 @@ private struct RocElementView: View {
         case .button(let props, let title, let tap):
             RocButton(props: props, title: title) { event(tap, tapPayload) }
                 .disabled(props.enabled.disabled)
-        case .textArea(let props, let text, let input):
-            RocTextArea(key: child.id, props: props, text: text) { event(input, Array($0.utf8)) }
+        case .textArea(let props, let text, let change):
+            RocTextArea(key: child.id, props: props, text: text) { event(change, Array($0.utf8)) }
                 .testID(props.testID)
+        case .toggle(let props, let title, let isOn, let change):
+            ToggleBound(props: props, title: title, value: isOn) {
+                event(change, Array(($0 ? RocFlag.on : .off).rawValue.utf8))
+            }
+            .testID(props.testID)
         case .segmented(let props, let change):
             switch props.style {
             case .colored(let choices, let colors):
@@ -155,13 +160,13 @@ private struct RocElementView: View {
             }
         case .chart(let props, let plots):
             RocChart(props: props, plots: plots)
-        case .spacer:
-            Spacer()
+        case .spacer(let props):
+            props.spacer()
         case .row(let props, let children, let select):
             Button {
                 event(select, [])
             } label: {
-                HStack(alignment: props.align.swiftUI, spacing: props.spacing?.swiftUI) {
+                HStack(alignment: props.alignment.swiftUI, spacing: props.spacing?.swiftUI) {
                     ForEach(children) { child in RocElementView(child: child, event: event) }
                 }
                 .padding(props.padding.swiftUI)
@@ -195,7 +200,7 @@ private struct RocElementView: View {
         case .symbol(let props):
             // Roc sends a symbol nothing for VoiceOver to say: the words beside it, or the box
             // around it, say what it means.
-            Image(systemName: props.name)
+            props.image()
                 .font(.system(props.style.swiftUI, weight: props.weight?.swiftUI))
                 .foregroundStyle(props.color.color)
                 .accessibilityHidden(true)
@@ -278,20 +283,12 @@ private struct RocText: View {
     /// The text in its look.
     var body: some View {
         Text(text)
-            .tracked(props.tracking)
+            .kerning(props.kerning)
             .faced(props.face)
     }
 }
 
 extension Text {
-    /// The letters as far apart as `tracking` says.
-    fileprivate func tracked(_ tracking: Tracking) -> Text {
-        switch tracking {
-        case .natural: self
-        case .points(let points): kerning(points)
-        }
-    }
-
     /// In `face`'s font and colour, its lines as its overflow says, in its frame, known to UI
     /// tests by its test id (a text, a day or a clock).
     @MainActor
@@ -349,7 +346,7 @@ private struct RocScroll: View {
     /// The children in a scroll view that keeps the focused text area in view.
     var body: some View {
         ScrollViewReader { proxy in
-            ScrollView {
+            props.scroll {
                 VStack(spacing: props.spacing?.swiftUI) {
                     ForEach(children) { child in RocElementView(child: child, event: event) }
                 }
@@ -385,13 +382,10 @@ private struct FocusedTextArea: PreferenceKey {
 
 /// A text area, which tells the scroll it is in (`FocusedTextArea`) when it has focus.
 ///
-/// It sends Roc each change of its text once. SwiftUI's `TextField` writes its binding to say
-/// what the field holds, not that it changed: when editing begins, on each change and when editing
-/// ends (as a sheet closes), each write reaching the setter twice. So the
-/// setter sends only a text that differs from what the field shows.
-///
-/// That relies on a rule of Roc's screens: after an input, Roc's text either changes or becomes
-/// exactly what was typed (`Draw.text_area`). A screen that refuses or filters input breaks it.
+/// It sends Roc each change of its text once, through the generated `TextAreaBound` and its
+/// `Binding.roc`, whose doc says why a write of what the field shows is not sent, and the rule of
+/// Roc's screens that relies on: after an edit, Roc's text either changes or becomes exactly what
+/// was typed (`Draw.text_area`). A screen that refuses or filters an edit breaks it.
 ///
 /// Internal, not private, so a test can host it alone and count what it sends.
 struct RocTextArea: View {
@@ -404,38 +398,10 @@ struct RocTextArea: View {
     /// Called with each change of the text.
     let input: @MainActor (String) -> Void
     @FocusState private var focused: Bool
-    @State private var shown: Shown = .rocs
-
-    /// What the field shows: Roc's text, or what the person typed since (sent, Roc's not back yet).
-    private enum Shown {
-        /// Roc's text.
-        case rocs
-        /// What the person typed.
-        case typed(String)
-    }
-
-    private var showing: String {
-        switch shown {
-        case .rocs: text
-        case .typed(let typed): typed
-        }
-    }
-
-    private var binding: Binding<String> {
-        Binding(
-            get: { showing },
-            set: { typed in
-                guard typed != showing else { return }
-                shown = .typed(typed)
-                input(typed)
-            })
-    }
 
     /// A vertical text field showing Roc's text, or what was typed since.
     var body: some View {
-        TextField(props.placeholder.text, text: binding, axis: .vertical)
-            // Roc's text wins once it arrives.
-            .onChange(of: text) { shown = .rocs }
+        TextAreaBound(props: props, value: text, send: input)
             .lineLimit(props.lines)
             .focused($focused)
             .id(key)
@@ -793,7 +759,9 @@ extension BoxProps {
 }
 
 extension HorizontalAlign {
-    fileprivate var horizontal: HorizontalAlignment {
+    /// SwiftUI's alignment across: `fill` lines up at the leading edge. Internal, not fileprivate:
+    /// the generated vstack feeds it to `VStack` (rule 13).
+    var horizontal: HorizontalAlignment {
         switch self {
         case .leading, .fill: .leading
         case .center: .center
@@ -837,7 +805,9 @@ extension Design {
 }
 
 extension Placeholder {
-    fileprivate var text: String {
+    /// The words shown while the field is empty; none when there is no placeholder. Internal, not
+    /// fileprivate: the generated text area feeds it to `TextField` (rule 13).
+    var text: String {
         switch self {
         case .noPlaceholder: ""
         case .shown(let text): text

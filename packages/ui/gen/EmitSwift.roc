@@ -9,6 +9,7 @@
 import Case
 import Doc
 import Resolve
+import Spec
 
 EmitSwift := [].{
 
@@ -25,11 +26,14 @@ EmitSwift := [].{
 	values = |unions, modifiers, points, elements| {
 		parsed = modifier_parses(modifiers).concat(points.join_map(parse_points))
 		parses = if (parsed.is_empty()) [] else ["/// Each attribute a generated type is sent as, read as Values.roc writes it.\nextension Attributes {\n${Str.join_with(parsed, "\n")}}\n"]
-		Str.join_with(unions.map(enum).concat(modifiers.join_map(host_types)).concat(points.map(points_enum)).concat(elements.map(props_struct)).concat(parses).concat(elements.map(props_reading)).concat(elements.join_map(element_reading)), "\n")
+		flag = if (elements.any(binds_flag)) [roc_flag] else []
+		Str.join_with(unions.map(enum).concat(modifiers.join_map(host_types)).concat(points.map(points_enum)).concat(flag).concat(elements.map(props_struct)).concat(parses).concat(elements.map(props_reading)).concat(elements.join_map(element_reading)), "\n")
 	}
 
 	## Each enum's `swiftUI`, SwiftUI's value for each case; each always-sent modifier's struct's
-	## `swiftUI`; a `View` extension applying each set-only modifier, `nil` when not set; each
+	## `swiftUI`; an extension of each modifier's owner (`View`, `Text`), in the order the
+	## modifiers first name them, applying each set-only modifier and each of whole points, `nil`
+	## when not set; each
 	## points union's `swiftUI`; and each element's calls of SwiftUI's view (methods on its props:
 	## one for a view with children, one for each initializer of a titled one); a blank line
 	## between blocks.
@@ -39,26 +43,131 @@ EmitSwift := [].{
 			|m|
 				match m.sending {
 					Always(f) => [struct_swiftui(f)]
-					WhenSet(_) => []
+					WhenSent(_) | WhenSet(_) => []
 				},
 		)
 		applied = modifiers.join_map(
 			|m|
 				match m.sending {
 					Always(_) => []
-					WhenSet(set) => [apply(m, set)]
+					WhenSent(w) => [(m.owner, apply_points(m, w))]
+					WhenSet(set) => [(m.owner, apply(m, set))]
 				},
 		)
-		views = if (applied.is_empty()) [] else ["extension View {\n${Str.join_with(applied, "\n")}}\n"]
-		Str.join_with(unions.map(extension).concat(structs).concat(views).concat(points.map(points_swiftui)).concat(elements.join_map(element_calls)), "\n")
+		owners = applied.fold([], |seen, (owner, _)| if (seen.contains(owner)) seen else seen.append(owner))
+		views = owners.map(|owner| "extension ${owner} {\n${Str.join_with(applied.keep_if(|(of, _)| of == owner).map(|(_, method)| method), "\n")}}\n")
+		bound = elements.join_map(bound_view)
+		shared = if (bound.is_empty()) [] else [shown_once]
+		Str.join_with(unions.map(extension).concat(structs).concat(views).concat(points.map(points_swiftui)).concat(elements.join_map(element_calls)).concat(shared).concat(bound), "\n")
 	}
 }
 
-## A modifier's types: an always-sent one's struct; a set-only one's payload structs and its
-## enum, `nil` standing for not set.
+## Whether an element binds a flag.
+binds_flag : Resolve.Element -> Bool
+binds_flag = |e|
+	match e.tells {
+		Binds({ value: Flag, .. }) => Bool.True
+		Binds({ value: Text, .. }) | Silent | Sends(_) => Bool.False
+	}
+
+## A flag on the wire (rule 14): `true` or `false`, any other word refused as every word is.
+roc_flag : Str
+roc_flag =
+	\\/// A bound flag as Roc sends it.
+	\\enum RocFlag: String, Sendable {
+	\\    /// On.
+	\\    case on = "true"
+	\\    /// Off.
+	\\    case off = "false"
+	\\}
+	\\
+
+## Rule 14 on the host, once when any element binds: what a bound control shows, and a binding
+## that sends each change once.
+shown_once : Str
+shown_once =
+	\\/// What a bound control shows: Roc's value, or what the person set since (sent; Roc's not back yet).
+	\\/// Roc must accept or change each value it is sent, or the control stays wrong (`Binding.roc`).
+	\\enum RocShown<Value: Equatable & Sendable>: Equatable, Sendable {
+	\\    /// Roc's value.
+	\\    case rocs
+	\\    /// What the person set.
+	\\    case set(Value)
+	\\}
+	\\
+	\\extension Binding where Value: Equatable & Sendable {
+	\\    /// Roc's `value`, or what the person set since. SwiftUI writes a binding to say what the
+	\\    /// control holds, not that it changed (as editing begins and ends, and twice a write), so a
+	\\    /// write of what already shows is not sent; any other goes to `send` once.
+	\\    ///
+	\\    /// That relies on a rule of Roc's screens: after a change is sent, Roc's value either changes
+	\\    /// or becomes exactly what was set. Roc must accept or change the value it is sent, or the
+	\\    /// control stays wrong: a screen that refuses or filters a change never changes `value`, so
+	\\    /// what the person set keeps showing.
+	\\    @MainActor
+	\\    static func roc(
+	\\        _ value: Value, shown: Binding<RocShown<Value>>, send: @escaping @MainActor (Value) -> Void
+	\\    ) -> Binding<Value> {
+	\\        func showing() -> Value {
+	\\            switch shown.wrappedValue {
+	\\            case .rocs: value
+	\\            case .set(let set): set
+	\\            }
+	\\        }
+	\\        return Binding(
+	\\            get: { showing() },
+	\\            set: { new in
+	\\                guard new != showing() else { return }
+	\\                shown.wrappedValue = .set(new)
+	\\                send(new)
+	\\            })
+	\\    }
+	\\}
+	\\
+
+## A binding element's view (rule 14), holding what the person set until Roc's next value. A
+## view with children that binds is refused in Resolve, so no bound view holds children.
+bound_view : Resolve.Element -> List(Str)
+bound_view = |e|
+	match e.tells {
+		Silent | Sends(_) => []
+		Binds(b) => {
+			t = bound_swift(b.value)
+			(title_field, title_arg) =
+				match e.shows {
+					Titled(_) => ("    let title: String\n", "title, ")
+					Holds | Bare => ("", "")
+				}
+			[
+				Str.join_with(
+					[
+						"/// A `${e.tag}` bound to Roc's value: what the person set shows until Roc's next value.\n",
+						"/// Roc must accept or change each value it is sent, or the control stays wrong.\n",
+						"struct ${Resolve.bound_name(e)}: View {\n",
+						"    let props: ${e.props}\n",
+						title_field,
+						"    let value: ${t}\n",
+						"    let send: @MainActor (${t}) -> Void\n",
+						"    @State private var shown: RocShown<${t}> = .rocs\n\n",
+						"    var body: some View {\n",
+						"        props.${e.method}(${title_arg}${b.label}: .roc(value, shown: $shown, send: send))\n",
+						"            // Roc's value wins once it arrives.\n",
+						"            .onChange(of: value) { shown = .rocs }\n",
+						"    }\n",
+						"}\n",
+					],
+					"",
+				),
+			]
+		}
+	}
+
+## A modifier's types: an always-sent one's struct, or its whole points; a set-only one's
+## payload structs and its enum, `nil` standing for not set.
 host_types : Resolve.Modifier -> List(Str)
 host_types = |m|
 	match m.sending {
+		WhenSent(w) => [points_struct(m, w)]
 		Always(f) => {
 			doc = Doc.lines("", "///", "${m.doc} (SwiftUI's `${f.swift}`, as Values.roc's `${f.roc}` sends it: each field whole points, so none is negative.)")
 			stored = Str.join_with(f.fields.map(|name| "    private let ${name}Points: UInt32\n"), "")
@@ -80,6 +189,27 @@ host_types = |m|
 			payload_structs.append("${doc}enum ${set.host}: Equatable, Sendable {\n${cases}}\n")
 		}
 	}
+
+## Rule 15 on the host: whole points at least `least`, made only by `init?(points:)`.
+points_struct : Resolve.Modifier, Resolve.WholePoints -> Str
+points_struct = |m, w| {
+	least = w.least.to_str()
+	doc = Doc.lines("", "///", "${m.doc} (SwiftUI's `${m.swift}`, as Values.roc's `${w.roc}` sends it: whole points, at least ${least}.)")
+	Str.join_with(
+		[
+			"${doc}struct ${w.host}: Equatable, Sendable {\n",
+			"    /// At least ${least}.\n",
+			"    let points: UInt32\n\n",
+			"    /// `points`, at least ${least}; nil for any other.\n",
+			"    init?(points: UInt32) {\n",
+			"        guard points >= ${least} else { return nil }\n",
+			"        self.points = points\n",
+			"    }\n",
+			"}\n",
+		],
+		"",
+	)
+}
 
 ## Rule 2's percent on the host.
 percent_struct : { roc : Str, host : Str } -> Str
@@ -110,6 +240,7 @@ modifier_parses = |modifiers|
 		|m|
 			match m.sending {
 				Always(f) => [parse_fields(f)]
+				WhenSent(w) => [parse_whole_points(m, w)]
 				WhenSet(set) =>
 					set.payloads
 						.join_map(
@@ -150,66 +281,101 @@ points_swiftui = |p|
 props_struct : Resolve.Element -> Str
 props_struct = |e| {
 	doc = Doc.lines("", "///", "${e.doc} (SwiftUI's `${e.swift}`, as Elements.roc's `${e.props}` sends it, on `${e.tag}`.)")
+	given = Str.join_with(e.arguments.map(|a| "    /// Its `${a.label}`, which its builder is given (rule 16).\n    let ${a.label}: String\n"), "")
 	fields = Str.join_with(e.host_fields.map(|h| "${Doc.lines("    ", "///", host_doc(h))}    let ${host_name(h)}: ${host_type(h)}\n"), "")
-	"${doc}struct ${e.props}: Equatable, Sendable {\n${fields}}\n"
+	"${doc}struct ${e.props}: Equatable, Sendable {\n${given}${fields}}\n"
 }
 
 ## An element's props read from its attributes, each field by its parse.
 props_reading : Resolve.Element -> Str
 props_reading = |e| {
-	args = Str.join_with(e.host_fields.map(|h| "${host_name(h)}: ${host_parse(h)}"), ", ")
+	args = Str.join_with(e.arguments.map(|a| "${a.label}: read.string(\"${attr_word(a.attr)}\")").concat(e.host_fields.map(|h| "${host_name(h)}: ${host_parse(h)}")), ", ")
 	"extension ${e.props} {\n    /// Each field read from its attribute, as Elements.roc writes it.\n    init(reading read: inout Attributes) {\n        self.init(${args})\n    }\n}\n"
 }
 
-## A titled element's reading (rule 10 and 11): its props, its title, and its route, read
-## from its event, as the host's element case holds them.
+## An element's reading when it sends a message (rules 10 and 11): its props, its title when
+## titled or its children when it holds them (as the hand-written row's `.row(props, children,
+## select:)`), and its route, read from its event (its closure's label's word), as the host's
+## element case holds them. A bare view that sends is not exercised by any element yet.
 element_reading : Resolve.Element -> List(Str)
 element_reading = |e|
-	match e.body {
-		Holds(_) => []
-		Titled({ sends, .. }) => {
-			doc = Doc.lines("    ", "///", "A `${e.tag}`: its props, its title, and where its `${sends.label}` goes.")
-			["extension RocElement {\n${doc}    static func ${e.builder}(_ read: inout Attributes, title: String) -> RocElement {\n        .${e.builder}(${e.props}(reading: &read), title: title, ${sends.route}: read.event(\"${sends.event}\"))\n    }\n}\n"]
+	match e.tells {
+		Silent => []
+		Sends(sends) => {
+			(what, shown_param, shown_arg) =
+				match e.shows {
+					Titled(_) => ("its props, its title,", ", title: String", ", title: title")
+					Holds => ("its props, its children,", ", children: [RocChild]", ", children")
+					Bare => ("its props", "", "")
+				}
+			doc = Doc.lines("    ", "///", "A `${e.tag}`: ${what} and where its `${sends.label}` goes.")
+			["extension RocElement {\n${doc}    static func ${Case.camel(e.builder)}(_ read: inout Attributes${shown_param}) -> RocElement {\n        .${Case.camel(e.builder)}(${e.props}(reading: &read)${shown_arg}, ${sends.route}: read.event(\"${Case.word(sends.label)}\"))\n    }\n}\n"]
+		}
+		Binds(b) => {
+			(shown_param, shown_arg) = shown_by(e)
+			word = Case.word(b.label)
+			read_value = match b.value {
+				Text => "read.string(\"${word}\")"
+				Flag => "(read.word(\"${word}\") as RocFlag) == .on"
+			}
+			doc = Doc.lines("    ", "///", "A `${e.tag}`: its props, Roc's `${b.label}`, and where a change to it goes.")
+			["extension RocElement {\n${doc}    static func ${Case.camel(e.builder)}(_ read: inout Attributes${shown_param}) -> RocElement {\n        .${Case.camel(e.builder)}(${e.props}(reading: &read)${shown_arg}, ${b.label}: ${read_value}, change: read.event(\"${word}\"))\n    }\n}\n"]
 		}
 	}
 
-## An element's calls of SwiftUI's view, each a method on its props (rules 9 and 12): one for a
-## view with children, holding `content`; one for each initializer of a titled one, overloaded.
+## What an element shows, as its reader takes it and passes it on: its title, its children, or
+## nothing.
+shown_by : Resolve.Element -> (Str, Str)
+shown_by = |e|
+	match e.shows {
+		Titled(_) => (", title: String", ", title: title")
+		Holds => (", children: [RocChild]", ", children")
+		Bare => ("", "")
+	}
+
+## A bound value's type on the host.
+bound_swift : Spec.Bound -> Str
+bound_swift = |bound|
+	match bound {
+		Text => "String"
+		Flag => "Bool"
+	}
+
+## An element's calls of SwiftUI's view, each a method on its props (rules 9 and 12): its
+## chosen initializer's (holding `content`, for a view with children), then, for a titled
+## one, each other initializer's, overloaded.
 element_calls : Resolve.Element -> List(Str)
 element_calls = |e| {
-	methods = match e.body {
-		Holds(h) => [props_method("SwiftUI's `${h.swift}`, holding `content`.", h.method, h.view, h.params.map(held))]
-		Titled(t) => [t.calls.main].concat(t.calls.also).map(|c| props_method("SwiftUI's `${c.swift}`.", t.method, c.view, c.params))
-	}
+	(main_doc, also) =
+		match e.shows {
+			Holds => ("SwiftUI's `${e.main.swift}`, holding `content`.", [])
+			Titled(t) => ("SwiftUI's `${e.main.swift}`.", t.also)
+			Bare => ("SwiftUI's `${e.main.swift}`.", [])
+		}
+	methods = [props_method(main_doc, e.method, e.main.view, e.main.params)].concat(also.map(|c| props_method("SwiftUI's `${c.swift}`.", e.method, c.view, c.params)))
 	["extension ${e.props} {\n${Str.join_with(methods, "\n")}}\n"]
 }
 
-## A view with children's parameter as a call's.
-held : [Field(Resolve.Argument), Builder(Resolve.Builder)] -> Resolve.CallParam
-held = |p|
-	match p {
-		Field(a) => Field(a)
-		Builder(b) => Builder(b)
-	}
-
 ## A props method calling SwiftUI's view: a props field read from `self` (its `swiftUI`), the
-## title a `String`, the closure `@escaping`, a view builder a `@ViewBuilder` closure.
+## title a `String`, the closure `@escaping`, a view builder a `@ViewBuilder` closure, the
+## binding a `Binding<T>`, and a fed parameter its Swift expression as written (rule 13).
 props_method : Str, Str, Str, List(Resolve.CallParam) -> Str
 props_method = |doc, method, view, params| {
 	generics = params.keep_oks(
 		|p|
 			match p {
 				Builder(b) => Ok(b)
-				Field(_) | Title(_) | Action(_) => Err(NotABuilder)
+				Field(_) | Title(_) | Action(_) | Bound(_) | Fed(_) | Given(_) => Err(NotABuilder)
 			},
 	)
 	taken = params.keep_oks(
 		|p|
 			match p {
-				Field(_) => Err(ReadFromSelf)
+				Field(_) | Fed(_) | Given(_) => Err(ReadFromSelf)
 				Title(name) => Ok("_ ${name}: String")
 				Action({ label, type }) => Ok("${label}: @escaping ${type}")
 				Builder(b) => Ok(builder_param(b))
+				Bound(b) => Ok("${b.label}: Binding<${bound_swift(b.value)}>")
 			},
 	)
 	args = params.map(
@@ -219,6 +385,10 @@ props_method = |doc, method, view, params| {
 				Title(name) => name
 				Action({ label, .. }) => "${label}: ${label}"
 				Builder(b) => "${b.label}: ${b.label}"
+				Bound(b) => "${b.label}: ${b.label}"
+				Fed({ label: Labelled(label), swift }) => "${label}: ${swift}"
+				Fed({ label: Unlabelled, swift }) => swift
+				Given({ label }) => "${label}: ${label}"
 			},
 	)
 	"    /// ${doc}\n    func ${method}${generic_list(generics)}(${Str.join_with(taken, ", ")}) -> some View {\n        ${view}(${Str.join_with(args, ", ")})\n    }\n"
@@ -238,7 +408,7 @@ swiftui_of : Str, Resolve.ParamValue -> Str
 swiftui_of = |name, value|
 	match value {
 		Value({ absent: AlwaysSent, .. }) => "${name}.swiftUI"
-		Value({ absent: NotApplied(_), .. }) | Points(_) => "${name}?.swiftUI"
+		Value({ absent: DefaultSendsNothing, .. }) | Points(_) => "${name}?.swiftUI"
 	}
 
 ## A parameter's value's Swift type: its enum (optional when it may be not set), or a points
@@ -249,7 +419,7 @@ value_host = |value|
 		Value(u) =>
 			match u.absent {
 				AlwaysSent => u.host
-				NotApplied(_) => "${u.host}?"
+				DefaultSendsNothing => "${u.host}?"
 			}
 		Points(p) => "${p.host}?"
 	}
@@ -283,7 +453,7 @@ host_parse = |h|
 		FromParam({ attr, value: Value(u), .. }) =>
 			match u.absent {
 				AlwaysSent => "read.word(\"${attr_word(attr)}\")"
-				NotApplied(_) => "read.optionalWord(\"${attr_word(attr)}\")"
+				DefaultSendsNothing => "read.optionalWord(\"${attr_word(attr)}\")"
 			}
 		FromParam({ value: Points(p), .. }) => "read.${Case.swift_case(p.host)}()"
 		OursHost({ parse, .. }) => parse
@@ -307,6 +477,25 @@ parse_fields = |f| {
 			"        let fields = parts.compactMap(Self.whole)\n",
 			"        guard parts.count == ${count}, fields.count == ${count} else { wrong(name, value) }\n",
 			"        return ${f.host}(${args})\n",
+			"    }\n",
+		],
+		"",
+	)
+}
+
+## Rule 15's parse: no attribute is `nil`; otherwise whole points at least the least, or a fatal
+## error.
+parse_whole_points : Resolve.Modifier, Resolve.WholePoints -> Str
+parse_whole_points = |m, w| {
+	doc = Doc.lines("    ", "///", "`${m.attr}`, sent only when set: a whole number of points, at least ${w.least.to_str()}; `nil` without it, and a fatal error for any other word.")
+	Str.join_with(
+		[
+			"${doc}    mutating func ${m.method}() -> ${w.host}? {\n",
+			"        guard let value = optional(\"${m.attr}\") else { return nil }\n",
+			"        guard let points = Self.whole(value[...]), let parsed = ${w.host}(points: points) else {\n",
+			"            wrong(\"${m.attr}\", value)\n",
+			"        }\n",
+			"        return parsed\n",
 			"    }\n",
 		],
 		"",
@@ -398,9 +587,24 @@ apply = |m, set| {
 	)
 }
 
-## A modifier's name without `View.`: `lineLimit(_:)`.
+## Rule 15 applied: a method of the modifier's owner (whose SwiftUI method returns the owner
+## itself, as `Text.kerning(_:)` does) taking its points, none applied when not set.
+apply_points : Resolve.Modifier, Resolve.WholePoints -> Str
+apply_points = |m, w|
+	Str.join_with(
+		[
+			"    /// SwiftUI's `${modifier_name(m)}`: none applied when not set.\n",
+			"    func ${m.method}(_ ${w.param}: ${w.host}?) -> ${m.owner} {\n",
+			"        guard let ${w.param} else { return self }\n",
+			"        return self.${m.method}(CGFloat(${w.param}.points))\n",
+			"    }\n",
+		],
+		"",
+	)
+
+## A modifier's name without its owner: `lineLimit(_:)`.
 modifier_name : Resolve.Modifier -> Str
-modifier_name = |m| m.swift.drop_prefix("View.")
+modifier_name = |m| m.swift.drop_prefix("${m.owner}.")
 
 ## A tag's wire word: `Between` is `between`.
 tag_word : Str -> Str
@@ -574,14 +778,17 @@ expect
 		\\}
 		\\
 
+kerning : Resolve.Modifier
+kerning = { swift: "Text.kerning(_:)", owner: "Text", method: "kerning", attr: "kerning", doc: "How far apart.", sending: WhenSent({ roc: "Kerning", host: "Kerning", least: 1, param: "kerning" }) }
+
 padding : Resolve.Modifier
-padding = { swift: "View.padding(_:)", method: "padding", attr: "padding", doc: "Each edge of an inset, in points.", sending: Always({ roc: "Edges", host: "Insets", swift: "EdgeInsets", fields: ["top", "leading", "bottom", "trailing"] }) }
+padding = { swift: "View.padding(_:)", owner: "View", method: "padding", attr: "padding", doc: "Each edge of an inset, in points.", sending: Always({ roc: "Edges", host: "Insets", swift: "EdgeInsets", fields: ["top", "leading", "bottom", "trailing"] }) }
 
 line_limit : Resolve.Modifier
-line_limit = { swift: "View.lineLimit(_:)", method: "lineLimit", attr: "lines", doc: "How many lines a text area shows.", sending: WhenSet({ roc: "LineLimit", host: "LineLimit", default: "Default", on_nil: NilOverload("Int"), param: "limit", payloads: [{ tag: "Between", shape: WholeRange({ roc: "LineBounds" }) }] }) }
+line_limit = { swift: "View.lineLimit(_:)", owner: "View", method: "lineLimit", attr: "lines", doc: "How many lines a text area shows.", sending: WhenSet({ roc: "LineLimit", host: "LineLimit", on_nil: NilOverload("Int"), param: "limit", payloads: [{ tag: "Between", shape: WholeRange({ roc: "LineBounds" }) }] }) }
 
 opacity : Resolve.Modifier
-opacity = { swift: "View.opacity(_:)", method: "opacity", attr: "opacity", doc: "How much of an element shows over what is behind it.", sending: WhenSet({ roc: "Opacity", host: "Opacity", default: "Default", on_nil: NotApplied, param: "opacity", payloads: [{ tag: "Translucent", shape: Fraction({ roc: "Percent", host: "Percent" }) }] }) }
+opacity = { swift: "View.opacity(_:)", owner: "View", method: "opacity", attr: "opacity", doc: "How much of an element shows over what is behind it.", sending: WhenSet({ roc: "Opacity", host: "Opacity", on_nil: NotApplied, param: "opacity", payloads: [{ tag: "Translucent", shape: Fraction({ roc: "Percent", host: "Percent" }) }] }) }
 
 expect
 	EmitSwift.values([], [padding, line_limit, opacity], [], [])
@@ -731,7 +938,7 @@ vertical_align_union : Resolve.Union
 vertical_align_union = { roc: "VerticalAlign", host: "VerticalAlign", swift: "VerticalAlignment", doc: "Where a horizontal stack places its children across its height.", tags: [{ tag: "Top", word: "top", swift: "top", spelling: Bare }, { tag: "Center", word: "center", swift: "center", spelling: Bare }, { tag: "FirstTextBaseline", word: "first-text-baseline", swift: "firstTextBaseline", spelling: Bare }], absent: AlwaysSent }
 
 spacing_points : Resolve.Points
-spacing_points = { roc: "Spacing", host: "Spacing", nil_tag: "Default", tag: "Points", attr: "Spacing" }
+spacing_points = { roc: "Spacing", host: "Spacing", tag: "Points", attr: "Spacing" }
 
 hstack : Resolve.Element
 hstack = {
@@ -756,7 +963,11 @@ hstack = {
 		OursHost({ field: "distribution", swift: "Distribution", parse: "read.word(\"distribution\")", doc: "How it shares its width among its children." }),
 		OursHost({ field: "frame", swift: "Frame", parse: "read.frame()", doc: "Its width and height." }),
 	],
-	body: Holds({ method: "stack", swift: "HStack(alignment:spacing:content:)", view: "HStack", params: [Field({ label: "alignment", field: "alignment", value: Value(vertical_align_union) }), Field({ label: "spacing", field: "spacing", value: Points(spacing_points) }), Builder({ label: "content", generic: "Content" })] }),
+	arguments: [],
+	method: "stack",
+	main: { swift: "HStack(alignment:spacing:content:)", view: "HStack", params: [Field({ label: "alignment", field: "alignment", value: Value(vertical_align_union) }), Field({ label: "spacing", field: "spacing", value: Points(spacing_points) }), Builder({ label: "content", generic: "Content" })] },
+	shows: Holds,
+	tells: Silent,
 }
 
 expect
@@ -838,7 +1049,7 @@ expect
 		\\
 
 role_union : Resolve.Union
-role_union = { roc: "ButtonRole", host: "Role", swift: "ButtonRole", doc: "What a button means.", tags: [{ tag: "Destructive", word: "destructive", swift: "destructive", spelling: Bare }], absent: NotApplied({ tag: "Default" }) }
+role_union = { roc: "ButtonRole", host: "Role", swift: "ButtonRole", doc: "What a button means.", tags: [{ tag: "Destructive", word: "destructive", swift: "destructive", spelling: Bare }], absent: DefaultSendsNothing }
 
 role_argument : Resolve.Argument
 role_argument = { label: "role", field: "role", value: Value(role_union) }
@@ -859,14 +1070,11 @@ button = {
 		OursHost({ field: "enabled", swift: "Enabled", parse: "read.word(\"enabled\")", doc: "Whether it can be tapped." }),
 		FromParam({ field: "role", attr: "Role", value: Value(role_union), doc: "What it means." }),
 	],
-	body: Titled({
-		method: "button",
-		sends: { label: "action", event: "click", route: "tap" },
-		calls: {
-			main: { swift: "Button(_:role:action:)", view: "Button", params: [Title("title"), Field(role_argument), Action({ label: "action", type: "@MainActor () -> Void" })] },
-			also: [{ swift: "Button(role:action:label:)", view: "Button", params: [Field(role_argument), Action({ label: "action", type: "@MainActor () -> Void" }), Builder({ label: "label", generic: "Label" })] }],
-		},
-	}),
+	arguments: [],
+	method: "button",
+	main: { swift: "Button(_:role:action:)", view: "Button", params: [Title("title"), Field(role_argument), Action({ label: "action", type: "@MainActor () -> Void" })] },
+	shows: Titled({ also: [{ swift: "Button(role:action:label:)", view: "Button", params: [Field(role_argument), Action({ label: "action", type: "@MainActor () -> Void" }), Builder({ label: "label", generic: "Label" })] }] }),
+	tells: Sends({ label: "action", type: "@MainActor () -> Void", route: "tap" }),
 }
 
 expect
@@ -891,7 +1099,7 @@ expect
 		\\extension RocElement {
 		\\    /// A `ui-button`: its props, its title, and where its `action` goes.
 		\\    static func button(_ read: inout Attributes, title: String) -> RocElement {
-		\\        .button(ButtonProps(reading: &read), title: title, tap: read.event("click"))
+		\\        .button(ButtonProps(reading: &read), title: title, tap: read.event("action"))
 		\\    }
 		\\}
 		\\
@@ -911,3 +1119,53 @@ expect
 		\\    }
 		\\}
 		\\
+
+# A view with children that sends: its reading takes its children, as the row's does.
+expect
+	element_reading({ ..hstack, tells: Sends({ label: "action", type: "@MainActor () -> Void", route: "select" }) })
+		== ["extension RocElement {\n    /// A `ui-hstack`: its props, its children, and where its `action` goes.\n    static func hstack(_ read: inout Attributes, children: [RocChild]) -> RocElement {\n        .hstack(HStackProps(reading: &read), children, select: read.event(\"action\"))\n    }\n}\n"]
+
+# Rule 15 on the host: a struct refusing below the least, read only when sent, and applied by a
+# method of the modifier's owner, `Text`.
+expect
+	EmitSwift.values([], [kerning], [], [])
+		==
+		\\/// How far apart. (SwiftUI's `Text.kerning(_:)`, as Values.roc's `Kerning` sends it: whole
+		\\/// points, at least 1.)
+		\\struct Kerning: Equatable, Sendable {
+		\\    /// At least 1.
+		\\    let points: UInt32
+		\\
+		\\    /// `points`, at least 1; nil for any other.
+		\\    init?(points: UInt32) {
+		\\        guard points >= 1 else { return nil }
+		\\        self.points = points
+		\\    }
+		\\}
+		\\
+		\\/// Each attribute a generated type is sent as, read as Values.roc writes it.
+		\\extension Attributes {
+		\\    /// `kerning`, sent only when set: a whole number of points, at least 1; `nil` without it,
+		\\    /// and a fatal error for any other word.
+		\\    mutating func kerning() -> Kerning? {
+		\\        guard let value = optional("kerning") else { return nil }
+		\\        guard let points = Self.whole(value[...]), let parsed = Kerning(points: points) else {
+		\\            wrong("kerning", value)
+		\\        }
+		\\        return parsed
+		\\    }
+		\\}
+		\\
+
+expect
+	EmitSwift.swiftui([], [kerning, line_limit], [], []).starts_with(
+		\\extension Text {
+		\\    /// SwiftUI's `kerning(_:)`: none applied when not set.
+		\\    func kerning(_ kerning: Kerning?) -> Text {
+		\\        guard let kerning else { return self }
+		\\        return self.kerning(CGFloat(kerning.points))
+		\\    }
+		\\}
+		\\
+		\\extension View {
+	)

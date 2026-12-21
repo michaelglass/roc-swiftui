@@ -1,8 +1,7 @@
 ## Generates packages/ui's SwiftUI vocabulary from SwiftUI's symbol graph (the list of names
 ## SwiftUI publishes), as a glue spec: `roc glue` runs it against anchor.roc, which it ignores,
 ## and writes the files it returns. It reads the committed, trimmed snapshot of the graph in
-## graph/ (refreshed on purpose, by `mise run ui-gen-refresh`), so a new Xcode never changes
-## the files.
+## graph/ (refreshed on purpose, by `ui-gen.sh --refresh`), so a new Xcode never changes the files.
 ##
 ## Part of the generator of packages/ui's vocabulary, which is cut down from Luke Boswell's
 ## roc-native-macos, platform/Ui.roc at 1b4142f

@@ -111,7 +111,7 @@ book_view = |book|
 				[],
 				[
 					Tree.element("ui-text", [], [Text("This app lists your contacts.")]),
-					Tree.hearing("ui-button", [], [Tree.tap("click", Ask(asker))], [Text("Allow access")]),
+					Tree.hearing("ui-button", [], [Tree.tap("action", Ask(asker))], [Text("Allow access")]),
 				],
 			)
 		Asking => said("Asking")
@@ -121,7 +121,7 @@ book_view = |book|
 				[],
 				[
 					said("No access: allow it in Settings, Privacy, Contacts"),
-					Tree.hearing("ui-button", [], [Tree.tap("click", OpenSettings)], [Text("Open Settings")]),
+					Tree.hearing("ui-button", [], [Tree.tap("action", OpenSettings)], [Text("Open Settings")]),
 				],
 			)
 		Refused(Restricted) => said("No access: this device does not allow it")
@@ -138,7 +138,7 @@ book_view = |book|
 ## The button that shows the picker, then what came of the last pick.
 file_view : File -> Tree.Node(Msg)
 file_view = |file| {
-	button = Tree.hearing("ui-button", [], [Tree.tap("click", ImportFile)], [Text("Import a file")])
+	button = Tree.hearing("ui-button", [], [Tree.tap("action", ImportFile)], [Text("Import a file")])
 	Tree.element("ui-vstack", [], [button].concat(file_said(file)))
 }
 

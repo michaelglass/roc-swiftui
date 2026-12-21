@@ -18,9 +18,9 @@ Gen := [].{
 	File : { name : Str, content : Str }
 
 	## Values.roc, Elements.roc, RocGenerated.swift and RocGeneratedSwiftUI.swift, each starting
-	## with the origin header, and ui-gen-keep.txt, the paths the spec looked up (each one's parts joined
-	## by a tab, one a line, sorted, none twice), which only `ui-gen.sh --refresh` reads, to trim
-	## the snapshot; or the first thing the graph refuses.
+	## with the origin header, and ui-gen-keep.txt, the paths the spec looked up (each one's parts
+	## joined by a tab, one a line, sorted, none twice), which only `ui-gen.sh --refresh` reads, to
+	## trim the snapshot; or the first thing the graph refuses.
 	files : List(Str), Spec.Spec -> Try(List(Gen.File), [Refused(Str)])
 	files = |texts, spec| {
 		symbols = match Graph.parse(texts) {
@@ -30,6 +30,7 @@ Gen := [].{
 		unions = Resolve.values(symbols, spec.values)?
 		modifiers = Resolve.modifiers(symbols, spec.modifiers)?
 		elements = Resolve.elements(symbols, unions, spec.elements)?
+		Resolve.names_distinct(unions, modifiers, elements)?
 		points = Resolve.points(elements)
 		Ok([
 			{ name: "Values.roc", content: "${header("#")}\nValues := [].{\n\n${EmitRoc.values(unions, modifiers, points)}}\n" },

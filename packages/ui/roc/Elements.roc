@@ -53,9 +53,123 @@ Elements := [].{
 
 	## A button titled `title`: a tap sends `msg`.
 	button : Str, Elements.ButtonProps, msg -> Tree.Node(msg)
-	button = |title, props, msg| Tree.hearing("ui-button", Ui.tree_attrs(Elements.button_attrs(props)), [Tree.tap("click", msg)], [Text(title)])
+	button = |title, props, msg| Tree.hearing("ui-button", Ui.tree_attrs(Elements.button_attrs(props)), [Tree.tap("action", msg)], [Text(title)])
 
 	## As `button`, but its `action` sends no message.
 	button_inert : Str, Elements.ButtonProps -> Tree.Node(msg)
-	button_inert = |title, props| Tree.hearing("ui-button", Ui.tree_attrs(Elements.button_attrs(props)), [Tree.inert("click")], [Text(title)])
+	button_inert = |title, props| Tree.hearing("ui-button", Ui.tree_attrs(Elements.button_attrs(props)), [Tree.inert("action")], [Text(title)])
+
+	## A text area's looks: its placeholder, lines and frame, in the plain face, the only one
+	## the host draws there. (SwiftUI's `TextField(_:text:axis:)`.)
+	TextAreaProps := {
+		placeholder : Ui.Placeholder ?? NoPlaceholder,
+		lines : Ui.LineLimit ?? Default,
+		test_id : Ui.TestId ?? Untested,
+		width : Ui.Length ?? Fill,
+		height : Ui.Length ?? AtLeast(96),
+	}
+
+	## The attributes `text_area` sends.
+	text_area_attrs : Elements.TextAreaProps -> List(Ui.Attr)
+	text_area_attrs = |p|
+		[(Design, "proportional")].concat(Ui.placeholder_attrs(p.placeholder))
+			.concat(Ui.sent(Lines, Values.line_limit_word(p.lines)))
+			.concat(Ui.test_attrs(p.test_id))
+			.concat(Ui.frame_attrs({ width: p.width, height: p.height }))
+
+	## A text area showing `value`: each edit sends the message `made` makes of the text.
+	text_area : Str, Elements.TextAreaProps, (Str -> msg) -> Tree.Node(msg)
+	text_area = |value, props, made| Tree.hearing("ui-text-area", Ui.tree_attrs([(Text, value)].concat(Elements.text_area_attrs(props))), [Tree.typed("text", made)], [])
+
+	## How a vertical stack lays out its children. (SwiftUI's
+	## `VStack(alignment:spacing:content:)`.)
+	VStackProps := {
+		spacing : Values.Spacing ?? Points(8),
+		padding : Ui.Insets ?? Zero,
+		alignment : Ui.HorizontalAlign ?? Leading,
+		distribution : Ui.Distribution ?? Gravity,
+		width : Ui.Length ?? Auto,
+		height : Ui.Length ?? Auto,
+	}
+
+	## The attributes `vstack` sends.
+	vstack_attrs : Elements.VStackProps -> List(Ui.Attr)
+	vstack_attrs = |p|
+		Ui.sent(Spacing, Values.spacing_word(p.spacing))
+			.concat([(Padding, Ui.insets_word(p.padding))])
+			.concat([(Alignment, Ui.horizontal_align_word(p.alignment))])
+			.concat([(Distribution, Ui.distribution_word(p.distribution))])
+			.concat(Ui.frame_attrs({ width: p.width, height: p.height }))
+
+	## Children one above the other, laid out by `props`.
+	vstack : Elements.VStackProps, List(Tree.Node(msg)) -> Tree.Node(msg)
+	vstack = |props, kids| Tree.element("ui-vstack", Ui.tree_attrs(Elements.vstack_attrs(props)), kids)
+
+	## A spacer's looks: none of its own; it takes what its stack has left. (SwiftUI's
+	## `Spacer(minLength:)`.)
+	SpacerProps := {}
+
+	## The attributes `spacer` sends.
+	spacer_attrs : Elements.SpacerProps -> List(Ui.Attr)
+	spacer_attrs = |_p|
+		[]
+
+	## Empty room, taking what its stack has left.
+	spacer : Elements.SpacerProps -> Tree.Node(msg)
+	spacer = |props| Tree.element("ui-spacer", Ui.tree_attrs(Elements.spacer_attrs(props)), [])
+
+	## How an SF Symbol looks: sized as a text style, its weight, its colour. (SwiftUI's
+	## `Image(systemName:)`.)
+	SymbolProps := {
+		style : Ui.TextStyle ?? Body,
+		weight : Ui.Weight ?? Default,
+		color : Ui.Color ?? Label,
+	}
+
+	## The attributes `symbol` sends.
+	symbol_attrs : Elements.SymbolProps -> List(Ui.Attr)
+	symbol_attrs = |p|
+		[(TextStyle, Values.text_style_word(p.style))]
+			.concat(Ui.sent(Weight, Values.weight_word(p.weight)))
+			.concat([(Color, Ui.color_word(p.color))])
+
+	## The SF Symbol `system_name`, as a glyph in a text style's size. VoiceOver does not read
+	## it.
+	symbol : Str, Elements.SymbolProps -> Tree.Node(msg)
+	symbol = |system_name, props| Tree.element("ui-symbol", Ui.tree_attrs([(SystemName, system_name)].concat(Elements.symbol_attrs(props))), [])
+
+	## How a vertical scroll lays out what it scrolls: the room between its children, inside its
+	## edges, and its frame. (SwiftUI's `ScrollView(_:content:)`.)
+	ScrollProps := {
+		spacing : Ui.Spacing ?? Points(8),
+		padding : Ui.Insets ?? Zero,
+		width : Ui.Length ?? Fill,
+		height : Ui.Length ?? AtLeast(80),
+	}
+
+	## The attributes `scroll` sends.
+	scroll_attrs : Elements.ScrollProps -> List(Ui.Attr)
+	scroll_attrs = |p|
+		[(OpeningHeight, "240")].concat(Ui.sent(Spacing, Values.spacing_word(p.spacing)))
+			.concat([(Padding, Ui.insets_word(p.padding))])
+			.concat(Ui.frame_attrs({ width: p.width, height: p.height }))
+
+	## Children one above the other in a vertical scroll, laid out by `props`.
+	scroll : Elements.ScrollProps, List(Tree.Node(msg)) -> Tree.Node(msg)
+	scroll = |props, kids| Tree.element("ui-scroll", Ui.tree_attrs(Elements.scroll_attrs(props)), kids)
+
+	## A switch's looks. (SwiftUI's `Toggle(_:isOn:)`.)
+	ToggleProps := {
+		test_id : Ui.TestId ?? Untested,
+	}
+
+	## The attributes `toggle` sends.
+	toggle_attrs : Elements.ToggleProps -> List(Ui.Attr)
+	toggle_attrs = |p|
+		Ui.test_attrs(p.test_id)
+
+	## A switch titled `title`, on when `value`: a flip sends the message `made` makes of the
+	## new state.
+	toggle : Str, Bool, Elements.ToggleProps, (Bool -> msg) -> Tree.Node(msg)
+	toggle = |title, value, props, made| Tree.hearing("ui-toggle", Ui.tree_attrs([(IsOn, Ui.bool_word(value))].concat(Elements.toggle_attrs(props))), [Tree.typed("is-on", |sent| made(Ui.bool_of_word(sent)))], [Text(title)])
 }

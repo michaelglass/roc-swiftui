@@ -29,6 +29,7 @@ expect_run "Ui.distribution_word called fails" 1 'x = Ui.distribution_word(Gravi
 expect_run "Ui.frame_attrs called fails" 1 '	attrs = Ui.frame_attrs({ width: Fill, height: Auto })'
 expect_run "Ui.sent called fails" 1 'x = Ui.sent(Spacing, NotSent)'
 expect_run "Ui.bool_word called fails" 1 'x = Ui.bool_word(Bool.True)'
+expect_run "Ui.bool_of_word called fails" 1 'x = Ui.bool_of_word("true")'
 expect_run "Ui.test_attrs called fails" 1 'x = Ui.test_attrs(TestId("save"))'
 expect_run "Ui.bezel_attrs_all called fails" 1 'x = Ui.bezel_attrs_all(Borderless)'
 expect_run "a helper as a value fails" 1 'pad = Ui.insets_word'

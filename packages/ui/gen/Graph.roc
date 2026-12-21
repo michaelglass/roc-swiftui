@@ -83,7 +83,8 @@ Graph := [].{
 
 # The JSON as the builtin Json reads it (`Json.parser_camel()`: `pathComponents` is
 # `path_components`; keys not named are skipped). Boundary exception: a key a symbol may lack
-# needs a default, and a 0.0 version stands for "not given"; Graph.parse turns each into a union.
+# needs a default, and a 0.0 version stands for "not given"; Graph.parse turns each into a
+# union.
 RawVersion := { major : U32, minor : U32 ?? 0 }.{
 	is_eq : _
 	parser_for : _

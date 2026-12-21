@@ -45,8 +45,8 @@ view = |model|
 		[],
 		[
 			Tree.element("ui-text", [], [Text(model.count.to_str())]),
-			Tree.hearing("ui-button", [], [Tree.tap("click", Added)], [Text("+")]),
-			Tree.hearing("ui-button", [], [Tree.tap("click", Taken)], [Text("-")]),
-			Tree.hearing("ui-text-area", [("value", model.note)], [Tree.typed("input", |text| Noted(text))], []),
+			Tree.hearing("ui-button", [], [Tree.tap("action", Added)], [Text("+")]),
+			Tree.hearing("ui-button", [], [Tree.tap("action", Taken)], [Text("-")]),
+			Tree.hearing("ui-text-area", [("text", model.note)], [Tree.typed("text", |text| Noted(text))], []),
 		],
 	)

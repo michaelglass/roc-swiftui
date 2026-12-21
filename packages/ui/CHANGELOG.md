@@ -15,13 +15,29 @@
 - feat!: generate `hstack` and `button` (`Elements`: props, attributes, builders, the host's
   parse and SwiftUI call) under SwiftUI's names: an hstack's `align` is `alignment`, sent as
   `alignment`; `FirstBaseline` is `FirstTextBaseline`, sent as `first-text-baseline`; a stack's
-  `spacing: Standard` is `Default`, which sends no attribute. A button still sends `click`.
+  `spacing: Standard` is `Default`, which sends no attribute.
+- feat!: a button's tap is SwiftUI's `action` on the wire (was `click`): its event, the host's
+  route and `Find.controls`' events all say `action`.
+- feat!: generate the text area, `vstack`, `scroll`, `spacer`, `symbol` and a new `toggle`, and
+  a text's `kerning`, under SwiftUI's names. The wire's renames, each old word to new, by
+  element (an app that reads the wire sees them):
+  - `ui-text-area`: the attribute `value` → `text`, and the event `input` → `text`;
+  - `ui-vstack`, `ui-box` and `ui-row`: the attribute `align` → `alignment` (and each props
+    field `align` → `alignment`);
+  - `ui-symbol`: the attribute `name` → `system-name`;
+  - `ui-text`: the attribute `tracking` → `kerning` (`Ui.Tracking` is `Ui.Kerning`).
+- feat!: `Ui.TextAreaProps`, `Ui.VStackProps`, `Ui.SymbolProps` and `Ui.ScrollProps` are gone:
+  each is now generated in `Elements`, which an app cannot name, so an app that annotates one
+  breaks (`Draw`'s builders take the same records).
+- feat: `Draw.toggle(title, is_on, props, made)`: a switch, sent as the attribute `is-on`, a flip
+  as the event `is-on`. Roc must accept or change the value it is sent, or the control stays
+  wrong.
 - feat: draw a screen with `Draw`'s builders: stacks, boxes, scrolls, texts (tracked, days,
   clocks, `until`), symbols, spacers, buttons, rows, text areas, number fields, segmented
   choices, charts of lines and dots, a tab bar, navigation, `more`, sheets, alerts and slots.
 - feat: give each element its props as Roc records and unions (`Ui`), each a choice the host
   draws, sent as the element's attributes.
-- feat: make the numbers the host draws only through their parsers (`Percent`, `Tracking`,
+- feat: make the numbers the host draws only through their parsers (`Percent`, `Kerning`,
   `HalfPoints`, `SquarePoints`, `LineBounds`), so a number the host cannot draw fails
   `roc check`.
 - feat: take numbers in a field of a range and a unit of the app's own (`FieldRange`, `Bounded`,

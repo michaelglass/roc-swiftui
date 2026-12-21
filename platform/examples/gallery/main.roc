@@ -1,8 +1,8 @@
 ## A gallery of `packages/ui`: every element `Draw` builds, on three tabs. Words shows texts, a
-## day, clocks, a symbol, a box and an empty slot; Controls a number field, a choice, a note,
-## buttons, a sheet and a question before clearing; Log a chart over a list of days, a page at a
-## time, each day opened on a page of its own. The example of `ui` on the tree platform, and its
-## test's fixture.
+## day, clocks, a symbol, a box and an empty slot; Controls a number field, a choice, a note, a
+## toggle, buttons, a sheet and a question before clearing; Log a chart over a list of days, a
+## page at a time, each day opened on a page of its own. The example of `ui` on the tree
+## platform, and its test's fixture.
 # readme: header
 app [program] { pf: platform "../../main.roc", tree: "../../../packages/tree/roc/main.roc", ui: "../../../packages/ui/roc/main.roc" }
 
@@ -22,6 +22,7 @@ Model : {
 	litres : Ui.Decimal([Litres]),
 	size : Size,
 	note : Str,
+	reminded : Bool,
 	shown : U64,
 	over : Over,
 }
@@ -44,6 +45,7 @@ Msg : [
 	Poured,
 	Sized(Str),
 	Noted(Str),
+	Reminded(Bool),
 	ShowSheet,
 	Dismissed,
 	Clear,
@@ -65,7 +67,7 @@ opening : FileImport.Opening(Msg)
 opening = Closed
 
 init : () -> (Model, List(Effect(Msg)))
-init = || ({ tab: Words, litres: Ui.decimal_from_dec(litres, 0.5), size: Small, note: "", shown: page_length, over: Nothing }, [])
+init = || ({ tab: Words, litres: Ui.decimal_from_dec(litres, 0.5), size: Small, note: "", reminded: Bool.True, shown: page_length, over: Nothing }, [])
 
 update : Model, Msg -> (Model, List(Effect(Msg)))
 update = |model, msg|
@@ -75,6 +77,7 @@ update = |model, msg|
 		Poured => ({ ..model, litres: poured(model.litres, model.size) }, [])
 		Sized(title) => ({ ..model, size: size_of(title) }, [])
 		Noted(note) => ({ ..model, note }, [])
+		Reminded(reminded) => ({ ..model, reminded }, [])
 		ShowSheet => ({ ..model, over: Sheet }, [])
 		Clear => ({ ..model, over: Asking }, [])
 		Cleared => ({ ..model, litres: Empty, note: "", over: Nothing }, [])
@@ -101,8 +104,8 @@ goal = Ui.Bounded.from_dec(litres, 2) ?? crash "gallery: 2 litres are in the ran
 half : Ui.Percent
 half = Ui.Percent.from_u8(50) ?? crash "gallery: 50 is not a percent"
 
-wide : Ui.Tracking
-wide = Ui.Tracking.from_points(4) ?? crash "gallery: 4 points of tracking are some"
+wide : Ui.Kerning
+wide = Ui.Kerning.from_points(4) ?? crash "gallery: 4 points of tracking are some"
 
 hairline : Ui.HalfPoints
 hairline = Ui.HalfPoints.from_halves(1) ?? crash "gallery: half a point is a width"
@@ -235,7 +238,7 @@ words =
 		),
 	)
 
-## A number field, a glass poured into it, a choice, a note and buttons; the sheet or the
+## A number field, a glass poured into it, a choice, a note, a toggle and buttons; the sheet or the
 ## question when one is up.
 controls : Model -> Tree.Node(Msg)
 controls = |model|
@@ -264,6 +267,9 @@ controls = |model|
 				|title| Sized(title),
 			),
 			Draw.text_area(model.note, { placeholder: Placeholder("A note"), lines: Between(note_lines), test_id: TestId("note") }, |note| Noted(note)),
+			# readme: toggle
+			Draw.toggle("Remind me", model.reminded, { test_id: TestId("remind") }, |on| Reminded(on)),
+			# readme: end
 			Draw.hstack(
 				{},
 				[
@@ -313,13 +319,13 @@ days_list = |shown| {
 	Draw.scroll(
 		{ padding: All(16), height: Fill },
 		Draw.vstack(
-			{ align: Fill },
+			{ alignment: Fill },
 			[
 				Draw.chart(
 					{ x_label: "Day", y_label: "Litres", scale: Fitted, height: 160, test_id: TestId("chart") },
 					[Line(points, { color: blue, shape: Smooth, series: Named("Litres") }), Dots(points, { color: blue, size: Area(dot) })],
 				),
-				Draw.vstack({ align: Fill }, Tree.keyed(log.take_first(shown), |day| day.at.to_str(), day_row)),
+				Draw.vstack({ alignment: Fill }, Tree.keyed(log.take_first(shown), |day| day.at.to_str(), day_row)),
 			].concat(more),
 		),
 	)
@@ -355,28 +361,31 @@ expect heard(on_controls, "litres", "change", Str.to_utf8("1.5")).litres == Ui.d
 expect heard(on_controls, "litres", "change", []).litres == Empty
 
 # A glass pours into the field; one the field cannot hold leaves it as it was.
-expect heard(on_controls, "pour", "click", []).litres == Ui.decimal_from_dec(litres, 0.75)
-expect heard({ ..on_controls, litres: Ui.decimal_from_dec(litres, 10) }, "pour", "click", []).litres == Ui.decimal_from_dec(litres, 10)
+expect heard(on_controls, "pour", "action", []).litres == Ui.decimal_from_dec(litres, 0.75)
+expect heard({ ..on_controls, litres: Ui.decimal_from_dec(litres, 10) }, "pour", "action", []).litres == Ui.decimal_from_dec(litres, 10)
 
 # The choice sends a title; a large glass pours half a litre.
 expect {
 	large = heard(on_controls, "size", "change", Str.to_utf8("Large"))
-	large.size == Large and heard(large, "pour", "click", []).litres == Ui.decimal_from_dec(litres, 1)
+	large.size == Large and heard(large, "pour", "action", []).litres == Ui.decimal_from_dec(litres, 1)
 }
 
 # Clearing asks first: keeping changes nothing, clearing empties the field and the note.
 expect {
-	asked = heard({ ..on_controls, note: "Hot day" }, "clear", "click", [])
+	asked = heard({ ..on_controls, note: "Hot day" }, "clear", "action", [])
 	kept = heard(asked, "clear-asked", "cancel", [])
 	cleared = heard(asked, "clear-asked", "confirm", [])
 	asked.over == Asking and kept.over == Nothing and kept.note == "Hot day" and cleared.litres == Empty and cleared.note == ""
 }
 
+# The toggle shows the model's flag, and a flip sends the new state, as the host sends it.
+expect heard(on_controls, "remind", "is-on", Str.to_utf8("false")).reminded == Bool.False
+
 # The sheet goes with its button or a swipe.
-expect heard(heard(on_controls, "show-sheet", "click", []), "done", "click", []).over == Nothing
+expect heard(heard(on_controls, "show-sheet", "action", []), "done", "action", []).over == Nothing
 
 # The inert button is a control that does nothing with its tap.
-expect Find.controls(view(on_controls)).any(|control| control.test_id == Untested and control.events == ["click"])
+expect Find.controls(view(on_controls)).any(|control| control.test_id == Untested and control.events == ["action"])
 
 # The list shows a page of days; its end, scrolled into view, shows the next; then it has no end.
 expect {
@@ -401,7 +410,7 @@ expect {
 	unheard : Tree.Node([None])
 	unheard = Tree.unheard(view(start))
 	pour = Find.path_of(view(on_controls), "pour")
-	found(view(start), "card") and Find.controls(unheard) == Find.controls(view(start)) and Tree.dispatch(Tree.unheard(view(on_controls)), pour, "click", []) == Ignored
+	found(view(start), "card") and Find.controls(unheard) == Find.controls(view(start)) and Tree.dispatch(Tree.unheard(view(on_controls)), pour, "action", []) == Ignored
 }
 
 ## Whether `node`, or a node in it, is known as `id`.

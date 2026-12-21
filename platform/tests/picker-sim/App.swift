@@ -85,7 +85,7 @@ struct ContactsWindowApp: App {
         WindowGroup {
             ScrollView {
                 if let root = screen.root {
-                    NodeView(node: root, path: []) { app.event($0, "click") }.padding()
+                    NodeView(node: root, path: []) { app.event($0, "action") }.padding()
                 }
             }
             .onOpenURL { app.open($0) }

@@ -1043,6 +1043,1185 @@
           }
         }
       ]
+    },
+    {
+      "kind": {
+        "identifier": "swift.init"
+      },
+      "identifier": {
+        "precise": "s:7SwiftUI10ScrollViewV_7contentACyxGAA4AxisO3SetV_xyXEtcfc"
+      },
+      "pathComponents": [
+        "ScrollView",
+        "init(_:content:)"
+      ],
+      "names": {
+        "title": "init(_:content:)"
+      },
+      "declarationFragments": [
+        {
+          "kind": "attribute",
+          "spelling": "@export(implementation)"
+        },
+        {
+          "kind": "text",
+          "spelling": " "
+        },
+        {
+          "kind": "attribute",
+          "spelling": "nonisolated"
+        },
+        {
+          "kind": "text",
+          "spelling": " "
+        },
+        {
+          "kind": "keyword",
+          "spelling": "init"
+        },
+        {
+          "kind": "text",
+          "spelling": "("
+        },
+        {
+          "kind": "externalParam",
+          "spelling": "_"
+        },
+        {
+          "kind": "text",
+          "spelling": " "
+        },
+        {
+          "kind": "internalParam",
+          "spelling": "axes"
+        },
+        {
+          "kind": "text",
+          "spelling": ": "
+        },
+        {
+          "kind": "typeIdentifier",
+          "spelling": "Axis"
+        },
+        {
+          "kind": "text",
+          "spelling": "."
+        },
+        {
+          "kind": "typeIdentifier",
+          "spelling": "Set"
+        },
+        {
+          "kind": "text",
+          "spelling": " = .vertical, "
+        },
+        {
+          "kind": "attribute",
+          "spelling": "@"
+        },
+        {
+          "kind": "attribute",
+          "spelling": "ContentBuilder"
+        },
+        {
+          "kind": "text",
+          "spelling": " "
+        },
+        {
+          "kind": "externalParam",
+          "spelling": "content"
+        },
+        {
+          "kind": "text",
+          "spelling": ": () -> "
+        },
+        {
+          "kind": "typeIdentifier",
+          "spelling": "Content"
+        },
+        {
+          "kind": "text",
+          "spelling": ")"
+        }
+      ],
+      "functionSignature": {
+        "parameters": [
+          {
+            "name": "axes",
+            "declarationFragments": [
+              {
+                "kind": "identifier",
+                "spelling": "axes"
+              },
+              {
+                "kind": "text",
+                "spelling": ": "
+              },
+              {
+                "kind": "typeIdentifier",
+                "spelling": "Axis"
+              },
+              {
+                "kind": "text",
+                "spelling": "."
+              },
+              {
+                "kind": "typeIdentifier",
+                "spelling": "Set"
+              }
+            ]
+          },
+          {
+            "name": "content",
+            "declarationFragments": [
+              {
+                "kind": "attribute",
+                "spelling": "@"
+              },
+              {
+                "kind": "attribute",
+                "spelling": "ContentBuilder"
+              },
+              {
+                "kind": "text",
+                "spelling": " "
+              },
+              {
+                "kind": "identifier",
+                "spelling": "content"
+              },
+              {
+                "kind": "text",
+                "spelling": ": () -> "
+              },
+              {
+                "kind": "typeIdentifier",
+                "spelling": "Content"
+              }
+            ]
+          }
+        ]
+      },
+      "availability": [
+        {
+          "domain": "iOS",
+          "introduced": {
+            "major": 13,
+            "minor": 0
+          }
+        }
+      ]
+    },
+    {
+      "kind": {
+        "identifier": "swift.init"
+      },
+      "identifier": {
+        "precise": "s:7SwiftUI9TextFieldVA2A0C0VRszrlE_4text4axisACyAEGAA18LocalizedStringKeyV_AA7BindingVySSGAA4AxisOtcfc"
+      },
+      "pathComponents": [
+        "TextField",
+        "init(_:text:axis:)"
+      ],
+      "names": {
+        "title": "init(_:text:axis:)"
+      },
+      "declarationFragments": [
+        {
+          "kind": "attribute",
+          "spelling": "nonisolated"
+        },
+        {
+          "kind": "text",
+          "spelling": " "
+        },
+        {
+          "kind": "keyword",
+          "spelling": "init"
+        },
+        {
+          "kind": "text",
+          "spelling": "("
+        },
+        {
+          "kind": "externalParam",
+          "spelling": "_"
+        },
+        {
+          "kind": "text",
+          "spelling": " "
+        },
+        {
+          "kind": "internalParam",
+          "spelling": "titleKey"
+        },
+        {
+          "kind": "text",
+          "spelling": ": "
+        },
+        {
+          "kind": "typeIdentifier",
+          "spelling": "LocalizedStringKey"
+        },
+        {
+          "kind": "text",
+          "spelling": ", "
+        },
+        {
+          "kind": "externalParam",
+          "spelling": "text"
+        },
+        {
+          "kind": "text",
+          "spelling": ": "
+        },
+        {
+          "kind": "typeIdentifier",
+          "spelling": "Binding"
+        },
+        {
+          "kind": "text",
+          "spelling": "<"
+        },
+        {
+          "kind": "typeIdentifier",
+          "spelling": "String"
+        },
+        {
+          "kind": "text",
+          "spelling": ">, "
+        },
+        {
+          "kind": "externalParam",
+          "spelling": "axis"
+        },
+        {
+          "kind": "text",
+          "spelling": ": "
+        },
+        {
+          "kind": "typeIdentifier",
+          "spelling": "Axis"
+        },
+        {
+          "kind": "text",
+          "spelling": ")"
+        }
+      ],
+      "functionSignature": {
+        "parameters": [
+          {
+            "name": "titleKey",
+            "declarationFragments": [
+              {
+                "kind": "identifier",
+                "spelling": "titleKey"
+              },
+              {
+                "kind": "text",
+                "spelling": ": "
+              },
+              {
+                "kind": "typeIdentifier",
+                "spelling": "LocalizedStringKey"
+              }
+            ]
+          },
+          {
+            "name": "text",
+            "declarationFragments": [
+              {
+                "kind": "identifier",
+                "spelling": "text"
+              },
+              {
+                "kind": "text",
+                "spelling": ": "
+              },
+              {
+                "kind": "typeIdentifier",
+                "spelling": "Binding"
+              },
+              {
+                "kind": "text",
+                "spelling": "<"
+              },
+              {
+                "kind": "typeIdentifier",
+                "spelling": "String"
+              },
+              {
+                "kind": "text",
+                "spelling": ">"
+              }
+            ]
+          },
+          {
+            "name": "axis",
+            "declarationFragments": [
+              {
+                "kind": "identifier",
+                "spelling": "axis"
+              },
+              {
+                "kind": "text",
+                "spelling": ": "
+              },
+              {
+                "kind": "typeIdentifier",
+                "spelling": "Axis"
+              }
+            ]
+          }
+        ]
+      },
+      "availability": [
+        {
+          "domain": "iOS",
+          "introduced": {
+            "major": 16,
+            "minor": 0
+          }
+        }
+      ]
+    },
+    {
+      "kind": {
+        "identifier": "swift.init"
+      },
+      "identifier": {
+        "precise": "s:7SwiftUI9TextFieldVA2A0C0VRszrlE_4text4axisACyAEG10Foundation23LocalizedStringResourceV_AA7BindingVySSGAA4AxisOtcfc"
+      },
+      "pathComponents": [
+        "TextField",
+        "init(_:text:axis:)"
+      ],
+      "names": {
+        "title": "init(_:text:axis:)"
+      },
+      "declarationFragments": [
+        {
+          "kind": "attribute",
+          "spelling": "@export(implementation)"
+        },
+        {
+          "kind": "text",
+          "spelling": " "
+        },
+        {
+          "kind": "attribute",
+          "spelling": "nonisolated"
+        },
+        {
+          "kind": "text",
+          "spelling": " "
+        },
+        {
+          "kind": "keyword",
+          "spelling": "init"
+        },
+        {
+          "kind": "text",
+          "spelling": "("
+        },
+        {
+          "kind": "externalParam",
+          "spelling": "_"
+        },
+        {
+          "kind": "text",
+          "spelling": " "
+        },
+        {
+          "kind": "internalParam",
+          "spelling": "titleResource"
+        },
+        {
+          "kind": "text",
+          "spelling": ": "
+        },
+        {
+          "kind": "typeIdentifier",
+          "spelling": "LocalizedStringResource"
+        },
+        {
+          "kind": "text",
+          "spelling": ", "
+        },
+        {
+          "kind": "externalParam",
+          "spelling": "text"
+        },
+        {
+          "kind": "text",
+          "spelling": ": "
+        },
+        {
+          "kind": "typeIdentifier",
+          "spelling": "Binding"
+        },
+        {
+          "kind": "text",
+          "spelling": "<"
+        },
+        {
+          "kind": "typeIdentifier",
+          "spelling": "String"
+        },
+        {
+          "kind": "text",
+          "spelling": ">, "
+        },
+        {
+          "kind": "externalParam",
+          "spelling": "axis"
+        },
+        {
+          "kind": "text",
+          "spelling": ": "
+        },
+        {
+          "kind": "typeIdentifier",
+          "spelling": "Axis"
+        },
+        {
+          "kind": "text",
+          "spelling": ")"
+        }
+      ],
+      "functionSignature": {
+        "parameters": [
+          {
+            "name": "titleResource",
+            "declarationFragments": [
+              {
+                "kind": "identifier",
+                "spelling": "titleResource"
+              },
+              {
+                "kind": "text",
+                "spelling": ": "
+              },
+              {
+                "kind": "typeIdentifier",
+                "spelling": "LocalizedStringResource"
+              }
+            ]
+          },
+          {
+            "name": "text",
+            "declarationFragments": [
+              {
+                "kind": "identifier",
+                "spelling": "text"
+              },
+              {
+                "kind": "text",
+                "spelling": ": "
+              },
+              {
+                "kind": "typeIdentifier",
+                "spelling": "Binding"
+              },
+              {
+                "kind": "text",
+                "spelling": "<"
+              },
+              {
+                "kind": "typeIdentifier",
+                "spelling": "String"
+              },
+              {
+                "kind": "text",
+                "spelling": ">"
+              }
+            ]
+          },
+          {
+            "name": "axis",
+            "declarationFragments": [
+              {
+                "kind": "identifier",
+                "spelling": "axis"
+              },
+              {
+                "kind": "text",
+                "spelling": ": "
+              },
+              {
+                "kind": "typeIdentifier",
+                "spelling": "Axis"
+              }
+            ]
+          }
+        ]
+      },
+      "availability": [
+        {
+          "domain": "iOS",
+          "introduced": {
+            "major": 16,
+            "minor": 0
+          }
+        }
+      ]
+    },
+    {
+      "kind": {
+        "identifier": "swift.init"
+      },
+      "identifier": {
+        "precise": "s:7SwiftUI9TextFieldVA2A0C0VRszrlE_4text4axisACyAEGqd___AA7BindingVySSGAA4AxisOtcSyRd__lufc"
+      },
+      "pathComponents": [
+        "TextField",
+        "init(_:text:axis:)"
+      ],
+      "names": {
+        "title": "init(_:text:axis:)"
+      },
+      "declarationFragments": [
+        {
+          "kind": "attribute",
+          "spelling": "nonisolated"
+        },
+        {
+          "kind": "text",
+          "spelling": " "
+        },
+        {
+          "kind": "keyword",
+          "spelling": "init"
+        },
+        {
+          "kind": "text",
+          "spelling": "<"
+        },
+        {
+          "kind": "genericParameter",
+          "spelling": "S"
+        },
+        {
+          "kind": "text",
+          "spelling": ">("
+        },
+        {
+          "kind": "externalParam",
+          "spelling": "_"
+        },
+        {
+          "kind": "text",
+          "spelling": " "
+        },
+        {
+          "kind": "internalParam",
+          "spelling": "title"
+        },
+        {
+          "kind": "text",
+          "spelling": ": "
+        },
+        {
+          "kind": "typeIdentifier",
+          "spelling": "S"
+        },
+        {
+          "kind": "text",
+          "spelling": ", "
+        },
+        {
+          "kind": "externalParam",
+          "spelling": "text"
+        },
+        {
+          "kind": "text",
+          "spelling": ": "
+        },
+        {
+          "kind": "typeIdentifier",
+          "spelling": "Binding"
+        },
+        {
+          "kind": "text",
+          "spelling": "<"
+        },
+        {
+          "kind": "typeIdentifier",
+          "spelling": "String"
+        },
+        {
+          "kind": "text",
+          "spelling": ">, "
+        },
+        {
+          "kind": "externalParam",
+          "spelling": "axis"
+        },
+        {
+          "kind": "text",
+          "spelling": ": "
+        },
+        {
+          "kind": "typeIdentifier",
+          "spelling": "Axis"
+        },
+        {
+          "kind": "text",
+          "spelling": ") "
+        },
+        {
+          "kind": "keyword",
+          "spelling": "where"
+        },
+        {
+          "kind": "text",
+          "spelling": " "
+        },
+        {
+          "kind": "typeIdentifier",
+          "spelling": "S"
+        },
+        {
+          "kind": "text",
+          "spelling": " : "
+        },
+        {
+          "kind": "typeIdentifier",
+          "spelling": "StringProtocol"
+        }
+      ],
+      "functionSignature": {
+        "parameters": [
+          {
+            "name": "title",
+            "declarationFragments": [
+              {
+                "kind": "identifier",
+                "spelling": "title"
+              },
+              {
+                "kind": "text",
+                "spelling": ": "
+              },
+              {
+                "kind": "typeIdentifier",
+                "spelling": "S"
+              }
+            ]
+          },
+          {
+            "name": "text",
+            "declarationFragments": [
+              {
+                "kind": "identifier",
+                "spelling": "text"
+              },
+              {
+                "kind": "text",
+                "spelling": ": "
+              },
+              {
+                "kind": "typeIdentifier",
+                "spelling": "Binding"
+              },
+              {
+                "kind": "text",
+                "spelling": "<"
+              },
+              {
+                "kind": "typeIdentifier",
+                "spelling": "String"
+              },
+              {
+                "kind": "text",
+                "spelling": ">"
+              }
+            ]
+          },
+          {
+            "name": "axis",
+            "declarationFragments": [
+              {
+                "kind": "identifier",
+                "spelling": "axis"
+              },
+              {
+                "kind": "text",
+                "spelling": ": "
+              },
+              {
+                "kind": "typeIdentifier",
+                "spelling": "Axis"
+              }
+            ]
+          }
+        ]
+      },
+      "availability": [
+        {
+          "domain": "iOS",
+          "introduced": {
+            "major": 16,
+            "minor": 0
+          }
+        }
+      ]
+    },
+    {
+      "kind": {
+        "identifier": "swift.init"
+      },
+      "identifier": {
+        "precise": "s:7SwiftUI6ToggleVA2A4TextVRszrlE_4isOnACyAEGAA18LocalizedStringKeyV_AA7BindingVySbGtcfc"
+      },
+      "pathComponents": [
+        "Toggle",
+        "init(_:isOn:)"
+      ],
+      "names": {
+        "title": "init(_:isOn:)"
+      },
+      "declarationFragments": [
+        {
+          "kind": "attribute",
+          "spelling": "nonisolated"
+        },
+        {
+          "kind": "text",
+          "spelling": " "
+        },
+        {
+          "kind": "keyword",
+          "spelling": "init"
+        },
+        {
+          "kind": "text",
+          "spelling": "("
+        },
+        {
+          "kind": "externalParam",
+          "spelling": "_"
+        },
+        {
+          "kind": "text",
+          "spelling": " "
+        },
+        {
+          "kind": "internalParam",
+          "spelling": "titleKey"
+        },
+        {
+          "kind": "text",
+          "spelling": ": "
+        },
+        {
+          "kind": "typeIdentifier",
+          "spelling": "LocalizedStringKey"
+        },
+        {
+          "kind": "text",
+          "spelling": ", "
+        },
+        {
+          "kind": "externalParam",
+          "spelling": "isOn"
+        },
+        {
+          "kind": "text",
+          "spelling": ": "
+        },
+        {
+          "kind": "typeIdentifier",
+          "spelling": "Binding"
+        },
+        {
+          "kind": "text",
+          "spelling": "<"
+        },
+        {
+          "kind": "typeIdentifier",
+          "spelling": "Bool"
+        },
+        {
+          "kind": "text",
+          "spelling": ">)"
+        }
+      ],
+      "functionSignature": {
+        "parameters": [
+          {
+            "name": "titleKey",
+            "declarationFragments": [
+              {
+                "kind": "identifier",
+                "spelling": "titleKey"
+              },
+              {
+                "kind": "text",
+                "spelling": ": "
+              },
+              {
+                "kind": "typeIdentifier",
+                "spelling": "LocalizedStringKey"
+              }
+            ]
+          },
+          {
+            "name": "isOn",
+            "declarationFragments": [
+              {
+                "kind": "identifier",
+                "spelling": "isOn"
+              },
+              {
+                "kind": "text",
+                "spelling": ": "
+              },
+              {
+                "kind": "typeIdentifier",
+                "spelling": "Binding"
+              },
+              {
+                "kind": "text",
+                "spelling": "<"
+              },
+              {
+                "kind": "typeIdentifier",
+                "spelling": "Bool"
+              },
+              {
+                "kind": "text",
+                "spelling": ">"
+              }
+            ]
+          }
+        ]
+      },
+      "availability": [
+        {
+          "domain": "iOS",
+          "introduced": {
+            "major": 13,
+            "minor": 0
+          }
+        }
+      ]
+    },
+    {
+      "kind": {
+        "identifier": "swift.init"
+      },
+      "identifier": {
+        "precise": "s:7SwiftUI6ToggleVA2A4TextVRszrlE_4isOnACyAEG10Foundation23LocalizedStringResourceV_AA7BindingVySbGtcfc"
+      },
+      "pathComponents": [
+        "Toggle",
+        "init(_:isOn:)"
+      ],
+      "names": {
+        "title": "init(_:isOn:)"
+      },
+      "declarationFragments": [
+        {
+          "kind": "attribute",
+          "spelling": "@export(implementation)"
+        },
+        {
+          "kind": "text",
+          "spelling": " "
+        },
+        {
+          "kind": "attribute",
+          "spelling": "nonisolated"
+        },
+        {
+          "kind": "text",
+          "spelling": " "
+        },
+        {
+          "kind": "keyword",
+          "spelling": "init"
+        },
+        {
+          "kind": "text",
+          "spelling": "("
+        },
+        {
+          "kind": "externalParam",
+          "spelling": "_"
+        },
+        {
+          "kind": "text",
+          "spelling": " "
+        },
+        {
+          "kind": "internalParam",
+          "spelling": "titleResource"
+        },
+        {
+          "kind": "text",
+          "spelling": ": "
+        },
+        {
+          "kind": "typeIdentifier",
+          "spelling": "LocalizedStringResource"
+        },
+        {
+          "kind": "text",
+          "spelling": ", "
+        },
+        {
+          "kind": "externalParam",
+          "spelling": "isOn"
+        },
+        {
+          "kind": "text",
+          "spelling": ": "
+        },
+        {
+          "kind": "typeIdentifier",
+          "spelling": "Binding"
+        },
+        {
+          "kind": "text",
+          "spelling": "<"
+        },
+        {
+          "kind": "typeIdentifier",
+          "spelling": "Bool"
+        },
+        {
+          "kind": "text",
+          "spelling": ">)"
+        }
+      ],
+      "functionSignature": {
+        "parameters": [
+          {
+            "name": "titleResource",
+            "declarationFragments": [
+              {
+                "kind": "identifier",
+                "spelling": "titleResource"
+              },
+              {
+                "kind": "text",
+                "spelling": ": "
+              },
+              {
+                "kind": "typeIdentifier",
+                "spelling": "LocalizedStringResource"
+              }
+            ]
+          },
+          {
+            "name": "isOn",
+            "declarationFragments": [
+              {
+                "kind": "identifier",
+                "spelling": "isOn"
+              },
+              {
+                "kind": "text",
+                "spelling": ": "
+              },
+              {
+                "kind": "typeIdentifier",
+                "spelling": "Binding"
+              },
+              {
+                "kind": "text",
+                "spelling": "<"
+              },
+              {
+                "kind": "typeIdentifier",
+                "spelling": "Bool"
+              },
+              {
+                "kind": "text",
+                "spelling": ">"
+              }
+            ]
+          }
+        ]
+      },
+      "availability": [
+        {
+          "domain": "iOS",
+          "introduced": {
+            "major": 16,
+            "minor": 0
+          }
+        }
+      ]
+    },
+    {
+      "kind": {
+        "identifier": "swift.init"
+      },
+      "identifier": {
+        "precise": "s:7SwiftUI6ToggleVA2A4TextVRszrlE_4isOnACyAEGqd___AA7BindingVySbGtcSyRd__lufc"
+      },
+      "pathComponents": [
+        "Toggle",
+        "init(_:isOn:)"
+      ],
+      "names": {
+        "title": "init(_:isOn:)"
+      },
+      "declarationFragments": [
+        {
+          "kind": "attribute",
+          "spelling": "nonisolated"
+        },
+        {
+          "kind": "text",
+          "spelling": " "
+        },
+        {
+          "kind": "keyword",
+          "spelling": "init"
+        },
+        {
+          "kind": "text",
+          "spelling": "<"
+        },
+        {
+          "kind": "genericParameter",
+          "spelling": "S"
+        },
+        {
+          "kind": "text",
+          "spelling": ">("
+        },
+        {
+          "kind": "externalParam",
+          "spelling": "_"
+        },
+        {
+          "kind": "text",
+          "spelling": " "
+        },
+        {
+          "kind": "internalParam",
+          "spelling": "title"
+        },
+        {
+          "kind": "text",
+          "spelling": ": "
+        },
+        {
+          "kind": "typeIdentifier",
+          "spelling": "S"
+        },
+        {
+          "kind": "text",
+          "spelling": ", "
+        },
+        {
+          "kind": "externalParam",
+          "spelling": "isOn"
+        },
+        {
+          "kind": "text",
+          "spelling": ": "
+        },
+        {
+          "kind": "typeIdentifier",
+          "spelling": "Binding"
+        },
+        {
+          "kind": "text",
+          "spelling": "<"
+        },
+        {
+          "kind": "typeIdentifier",
+          "spelling": "Bool"
+        },
+        {
+          "kind": "text",
+          "spelling": ">) "
+        },
+        {
+          "kind": "keyword",
+          "spelling": "where"
+        },
+        {
+          "kind": "text",
+          "spelling": " "
+        },
+        {
+          "kind": "typeIdentifier",
+          "spelling": "S"
+        },
+        {
+          "kind": "text",
+          "spelling": " : "
+        },
+        {
+          "kind": "typeIdentifier",
+          "spelling": "StringProtocol"
+        }
+      ],
+      "functionSignature": {
+        "parameters": [
+          {
+            "name": "title",
+            "declarationFragments": [
+              {
+                "kind": "identifier",
+                "spelling": "title"
+              },
+              {
+                "kind": "text",
+                "spelling": ": "
+              },
+              {
+                "kind": "typeIdentifier",
+                "spelling": "S"
+              }
+            ]
+          },
+          {
+            "name": "isOn",
+            "declarationFragments": [
+              {
+                "kind": "identifier",
+                "spelling": "isOn"
+              },
+              {
+                "kind": "text",
+                "spelling": ": "
+              },
+              {
+                "kind": "typeIdentifier",
+                "spelling": "Binding"
+              },
+              {
+                "kind": "text",
+                "spelling": "<"
+              },
+              {
+                "kind": "typeIdentifier",
+                "spelling": "Bool"
+              },
+              {
+                "kind": "text",
+                "spelling": ">"
+              }
+            ]
+          }
+        ]
+      },
+      "availability": [
+        {
+          "domain": "iOS",
+          "introduced": {
+            "major": 13,
+            "minor": 0
+          }
+        }
+      ]
     }
   ],
   "relationships": []

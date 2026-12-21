@@ -87,6 +87,29 @@ Values := [].{
 	edges_word : Values.Edges -> Str
 	edges_word = |value| Str.join_with([value.top, value.leading, value.bottom, value.trailing].map(|n| n.to_str()), " ")
 
+	## How many points further apart than the font sets them a text's letters stand. Only
+	## `Kerning.from_points` makes one, so none is below 1. (SwiftUI's `Text.kerning(_:)`, sent
+	## as `kerning`: whole points, at least 1.)
+	Kerning :: { points : U32 }.{
+		is_eq : _
+
+		## `points`, if at least 1.
+		from_points : U32 -> Try(Values.Kerning, [BelowLeast])
+		from_points = |points|
+			if points >= 1 {
+				Ok({ points: points })
+			} else {
+				Err(BelowLeast)
+			}
+
+		## The points.
+		to_points : Values.Kerning -> U32
+		to_points = |held| held.points
+	}
+
+	kerning_word : Values.Kerning -> Str
+	kerning_word = |value| value.to_points().to_str()
+
 	## From `min` to `max` lines. Only `LineBounds.from_bounds` makes one, so none has its min
 	## above its max (a range the host refuses). (SwiftUI's `ClosedRange<Int>`.)
 	LineBounds :: { min : U32, max : U32 }.{

@@ -77,6 +77,19 @@ struct Insets: Equatable, Sendable {
     var trailing: Double { Double(trailingPoints) }
 }
 
+/// How many points further apart than the font sets them a text's letters stand. (SwiftUI's
+/// `Text.kerning(_:)`, as Values.roc's `Kerning` sends it: whole points, at least 1.)
+struct Kerning: Equatable, Sendable {
+    /// At least 1.
+    let points: UInt32
+
+    /// `points`, at least 1; nil for any other.
+    init?(points: UInt32) {
+        guard points >= 1 else { return nil }
+        self.points = points
+    }
+}
+
 /// How many lines a text area shows. Not set is `nil`. (SwiftUI's `lineLimit(_:)`, as
 /// Values.roc's `LineLimit` sends it.)
 enum LineLimit: Equatable, Sendable {
@@ -114,6 +127,14 @@ enum Spacing: Equatable, Sendable {
     case points(UInt32)
 }
 
+/// A bound flag as Roc sends it.
+enum RocFlag: String, Sendable {
+    /// On.
+    case on = "true"
+    /// Off.
+    case off = "false"
+}
+
 /// How a horizontal stack lays out its children. (SwiftUI's
 /// `HStack(alignment:spacing:content:)`, as Elements.roc's `HStackProps` sends it, on
 /// `ui-hstack`.)
@@ -145,6 +166,72 @@ struct ButtonProps: Equatable, Sendable {
     let frame: Frame
 }
 
+/// A text area's looks: its placeholder, lines and frame, in the plain face, the only one the
+/// host draws there. (SwiftUI's `TextField(_:text:axis:)`, as Elements.roc's `TextAreaProps`
+/// sends it, on `ui-text-area`.)
+struct TextAreaProps: Equatable, Sendable {
+    /// What it shows while it is empty.
+    let placeholder: Placeholder
+    /// How many lines it shows; `nil`, as many as its frame allows.
+    let lines: LineLimit?
+    /// The name UI tests find it by.
+    let testID: TestID
+    /// Its width and height.
+    let frame: Frame
+}
+
+/// How a vertical stack lays out its children. (SwiftUI's `VStack(alignment:spacing:content:)`,
+/// as Elements.roc's `VStackProps` sends it, on `ui-vstack`.)
+struct VStackProps: Equatable, Sendable {
+    /// The room between its children; `nil`, the phone's own.
+    let spacing: Spacing?
+    /// The room inside its edges.
+    let padding: Insets
+    /// How its children line up across, or fill its width.
+    let alignment: HorizontalAlign
+    /// How it shares its height among its children.
+    let distribution: Distribution
+    /// Its width and height.
+    let frame: Frame
+}
+
+/// A spacer's looks: none of its own; it takes what its stack has left. (SwiftUI's
+/// `Spacer(minLength:)`, as Elements.roc's `SpacerProps` sends it, on `ui-spacer`.)
+struct SpacerProps: Equatable, Sendable {
+}
+
+/// How an SF Symbol looks: sized as a text style, its weight, its colour. (SwiftUI's
+/// `Image(systemName:)`, as Elements.roc's `SymbolProps` sends it, on `ui-symbol`.)
+struct SymbolProps: Equatable, Sendable {
+    /// Its `systemName`, which its builder is given (rule 16).
+    let systemName: String
+    /// The text style whose size it takes.
+    let style: TextStyle
+    /// Its weight; `nil`, the style's own.
+    let weight: Weight?
+    /// Its colour.
+    let color: RocColor
+}
+
+/// How a vertical scroll lays out what it scrolls: the room between its children, inside its
+/// edges, and its frame. (SwiftUI's `ScrollView(_:content:)`, as Elements.roc's `ScrollProps`
+/// sends it, on `ui-scroll`.)
+struct ScrollProps: Equatable, Sendable {
+    /// The room between its children; `nil`, the phone's own.
+    let spacing: Spacing?
+    /// The room inside its edges.
+    let padding: Insets
+    /// Its width and height.
+    let frame: Frame
+}
+
+/// A switch's looks. (SwiftUI's `Toggle(_:isOn:)`, as Elements.roc's `ToggleProps` sends it, on
+/// `ui-toggle`.)
+struct ToggleProps: Equatable, Sendable {
+    /// The name UI tests find it by.
+    let testID: TestID
+}
+
 /// Each attribute a generated type is sent as, read as Values.roc writes it.
 extension Attributes {
     /// The attribute `name`: its `top`, `leading`, `bottom`, `trailing`, each a whole number of
@@ -155,6 +242,16 @@ extension Attributes {
         let fields = parts.compactMap(Self.whole)
         guard parts.count == 4, fields.count == 4 else { wrong(name, value) }
         return Insets(top: fields[0], leading: fields[1], bottom: fields[2], trailing: fields[3])
+    }
+
+    /// `kerning`, sent only when set: a whole number of points, at least 1; `nil` without it,
+    /// and a fatal error for any other word.
+    mutating func kerning() -> Kerning? {
+        guard let value = optional("kerning") else { return nil }
+        guard let points = Self.whole(value[...]), let parsed = Kerning(points: points) else {
+            wrong("kerning", value)
+        }
+        return parsed
     }
 
     /// `lines`'s word: `between:…`; nil for any other.
@@ -230,9 +327,73 @@ extension ButtonProps {
     }
 }
 
+extension TextAreaProps {
+    /// Each field read from its attribute, as Elements.roc writes it.
+    init(reading read: inout Attributes) {
+        self.init(
+            placeholder: read.placeholderInProportional(), lines: read.lineLimit(), testID: read.testID(),
+            frame: read.frame())
+    }
+}
+
+extension VStackProps {
+    /// Each field read from its attribute, as Elements.roc writes it.
+    init(reading read: inout Attributes) {
+        self.init(
+            spacing: read.spacing(), padding: read.insets("padding"), alignment: read.word("alignment"),
+            distribution: read.word("distribution"), frame: read.frame())
+    }
+}
+
+extension SpacerProps {
+    /// Each field read from its attribute, as Elements.roc writes it.
+    init(reading read: inout Attributes) {
+        self.init()
+    }
+}
+
+extension SymbolProps {
+    /// Each field read from its attribute, as Elements.roc writes it.
+    init(reading read: inout Attributes) {
+        self.init(
+            systemName: read.string("system-name"), style: read.word("text-style"), weight: read.optionalWord("weight"),
+            color: read.color("color"))
+    }
+}
+
+extension ScrollProps {
+    /// Each field read from its attribute, as Elements.roc writes it.
+    init(reading read: inout Attributes) {
+        self.init(spacing: read.spacing(), padding: read.insets("padding"), frame: read.frame())
+    }
+}
+
+extension ToggleProps {
+    /// Each field read from its attribute, as Elements.roc writes it.
+    init(reading read: inout Attributes) {
+        self.init(testID: read.testID())
+    }
+}
+
 extension RocElement {
     /// A `ui-button`: its props, its title, and where its `action` goes.
     static func button(_ read: inout Attributes, title: String) -> RocElement {
-        .button(ButtonProps(reading: &read), title: title, tap: read.event("click"))
+        .button(ButtonProps(reading: &read), title: title, tap: read.event("action"))
+    }
+}
+
+extension RocElement {
+    /// A `ui-text-area`: its props, Roc's `text`, and where a change to it goes.
+    static func textArea(_ read: inout Attributes) -> RocElement {
+        .textArea(TextAreaProps(reading: &read), text: read.string("text"), change: read.event("text"))
+    }
+}
+
+extension RocElement {
+    /// A `ui-toggle`: its props, Roc's `isOn`, and where a change to it goes.
+    static func toggle(_ read: inout Attributes, title: String) -> RocElement {
+        .toggle(
+            ToggleProps(reading: &read), title: title, isOn: (read.word("is-on") as RocFlag) == .on,
+            change: read.event("is-on"))
     }
 }

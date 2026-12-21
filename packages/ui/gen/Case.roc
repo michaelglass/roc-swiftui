@@ -18,6 +18,22 @@ Case := [].{
 	swift_case : Str -> Str
 	swift_case = |name| with_first(name, lower)
 
+	## A Roc snake_case name as a Swift name: `text_area` is `textArea`.
+	camel : Str -> Str
+	camel = |name| {
+		var $out = []
+		var $up = Bool.False
+		for byte in name.to_utf8() {
+			if byte == '_' {
+				$up = Bool.True
+			} else {
+				$out = $out.append(if ($up) upper(byte) else byte)
+				$up = Bool.False
+			}
+		}
+		Str.from_utf8_lossy($out)
+	}
+
 	## A Roc type's name as a snake_case Roc name: `VerticalAlign` is `vertical_align`.
 	snake : Str -> Str
 	snake = |name| split_words(name, '_')
@@ -61,3 +77,5 @@ expect Case.word("firstTextBaseline") == "first-text-baseline"
 expect Case.swift_case("FirstBaseline") == "firstBaseline"
 expect Case.snake("VerticalAlign") == "vertical_align"
 expect Case.snake("ButtonRole") == "button_role"
+expect Case.camel("text_area") == "textArea"
+expect Case.camel("button") == "button"

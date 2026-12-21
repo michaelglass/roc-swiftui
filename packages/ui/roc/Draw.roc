@@ -20,8 +20,8 @@ Draw := [].{
 	slot = |name| element("ui-tree-slot", [(Slot, name)], [])
 
 	## Children one above the other, laid out by `props`.
-	vstack : Ui.VStackProps, List(Tree.Node(msg)) -> Tree.Node(msg)
-	vstack = |props, kids| element("ui-vstack", Ui.vstack_attrs(props), kids)
+	vstack : Elements.VStackProps, List(Tree.Node(msg)) -> Tree.Node(msg)
+	vstack = |props, kids| Elements.vstack(props, kids)
 
 	## Children side by side, laid out by `props`.
 	hstack : Elements.HStackProps, List(Tree.Node(msg)) -> Tree.Node(msg)
@@ -32,16 +32,16 @@ Draw := [].{
 	box = |props, content| element("ui-box", Ui.box_attrs(props), [content])
 
 	## `content` in a vertical scroll.
-	scroll : Ui.ScrollProps, Tree.Node(msg) -> Tree.Node(msg)
-	scroll = |props, content| element("ui-scroll", Ui.scroll_attrs(props), [content])
+	scroll : Elements.ScrollProps, Tree.Node(msg) -> Tree.Node(msg)
+	scroll = |props, content| Elements.scroll(props, [content])
 
 	## `words`, in the text's look.
 	text : Str, Ui.TextProps -> Tree.Node(msg)
 	text = |words, props| element("ui-text", Ui.text_attrs(props), [Text(words)])
 
-	## A text whose letters stand `tracking` further apart than the font sets them.
-	tracked : Str, Ui.Tracking, Ui.TextProps -> Tree.Node(msg)
-	tracked = |words, tracking, props| element("ui-text", Ui.tracked_attrs(tracking, props), [Text(words)])
+	## A text whose letters stand `kerning` further apart than the font sets them.
+	tracked : Str, Ui.Kerning, Ui.TextProps -> Tree.Node(msg)
+	tracked = |words, kerning, props| element("ui-text", Ui.tracked_attrs(kerning, props), [Text(words)])
 
 	## The day `seconds` falls on, as the phone words it.
 	day : I64, Ui.TextProps -> Tree.Node(msg)
@@ -64,13 +64,13 @@ Draw := [].{
 	until : I64, Tree.Node(msg) -> Tree.Node(msg)
 	until = |seconds, content| element("ui-until", Ui.until_attrs(seconds), [content])
 
-	## The SF Symbol `name`, as a glyph in a text style's size. VoiceOver does not read it.
-	symbol : Str, Ui.SymbolProps -> Tree.Node(msg)
-	symbol = |name, props| element("ui-symbol", Ui.symbol_attrs(name, props), [])
+	## The SF Symbol `system_name`, as a glyph in a text style's size. VoiceOver does not read it.
+	symbol : Str, Elements.SymbolProps -> Tree.Node(msg)
+	symbol = |system_name, props| Elements.symbol(system_name, props)
 
 	## Empty room, taking what its stack has left.
 	spacer : () -> Tree.Node(msg)
-	spacer = || element("ui-spacer", [], [])
+	spacer = || Elements.spacer({})
 
 	## A button titled `title`: a tap sends `msg`.
 	button : Str, Elements.ButtonProps, msg -> Tree.Node(msg)
@@ -85,8 +85,13 @@ Draw := [].{
 	row = |props, msg, kids| hearing("ui-row", Ui.row_attrs(props), [Tree.tap("select", msg)], kids)
 
 	## A text area showing `value`: each edit sends the message `made` makes of the text.
-	text_area : Str, Ui.TextAreaProps, (Str -> msg) -> Tree.Node(msg)
-	text_area = |value, props, made| hearing("ui-text-area", Ui.text_area_attrs(value, props), [Tree.typed("input", made)], [])
+	text_area : Str, Elements.TextAreaProps, (Str -> msg) -> Tree.Node(msg)
+	text_area = |value, props, made| Elements.text_area(value, props, made)
+
+	## A switch titled `title`, on when `is_on`: a flip sends the message `made` makes of the
+	## new state.
+	toggle : Str, Bool, Elements.ToggleProps, (Bool -> msg) -> Tree.Node(msg)
+	toggle = |title, is_on, props, made| Elements.toggle(title, is_on, props, made)
 
 	## A field for a number in `range`, showing `value`. The range goes with it, and the host
 	## sends only a number the range holds (or no text), so what it sends is read here against
@@ -167,3 +172,15 @@ expect Elements.button_attrs({ role: Destructive }).take_first(2) == [(Role, "de
 # Every word a button sends, in today's order: its role, enabled, its bezel's, its test id, its
 # frame.
 expect Elements.button_attrs({ role: Destructive, test_id: TestId("save") }) == [(Role, "destructive"), (Enabled, "true"), (Size, "regular"), (Icon, "none"), (TitleDisplay, "visible"), (Bezel, "borderless"), (TestId, "save"), (Width, "auto"), (Height, "auto"), (Squeeze, "standard")]
+
+# A symbol's props send its style, weight and colour; its builder sends its name first, as
+# SwiftUI's `systemName` (`system-name`).
+expect Elements.symbol_attrs({ style: Title2, weight: Bold, color: Clear }) == [(TextStyle, "title2"), (Weight, "bold"), (Color, "clear")]
+
+# A toggle's props send only its test id; its state is sent by the builder, as `is-on`.
+expect Elements.toggle_attrs({}) == []
+expect Elements.toggle_attrs({ test_id: TestId("rest") }) == [(TestId, "rest")]
+
+# A scroll's words, as the host reads them: the opening height it draws nothing with, always 240,
+# then its spacing and padding.
+expect Elements.scroll_attrs({}).take_first(3) == [(OpeningHeight, "240"), (Spacing, "8"), (Padding, "0 0 0 0")]

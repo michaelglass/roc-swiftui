@@ -69,9 +69,12 @@ sample =
 	)
 
 # Only what hears an event is a control, in order, with its test id and events.
-expect Find.controls(sample) == [{ path: [1], test_id: TestId("go"), events: ["click"] }, { path: [2], test_id: Untested, events: ["click"] }]
+expect Find.controls(sample) == [{ path: [1], test_id: TestId("go"), events: ["action"] }, { path: [2], test_id: Untested, events: ["action"] }]
 
 expect Find.path_of(sample, "go") == [1]
+
+# A toggle is a control that hears `is-on`.
+expect Find.controls(Draw.vstack({}, [Draw.toggle("Rest timer", Bool.True, { test_id: TestId("rest") }, |on| on)])) == [{ path: [0], test_id: TestId("rest"), events: ["is-on"] }]
 
 expect Find.known_as(sample, "card") == Bool.False
 

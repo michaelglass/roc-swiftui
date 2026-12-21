@@ -46,25 +46,25 @@ func main() {
                     tag: "ui-vstack", key: "", attributes: [], events: [],
                     kids: [
                         .element(tag: "ui-text", key: "", attributes: [], events: [], kids: [.text("0")]),
-                        .element(tag: "ui-button", key: "", attributes: [], events: ["click"], kids: [.text("+")]),
-                        .element(tag: "ui-button", key: "", attributes: [], events: ["click"], kids: [.text("-")]),
+                        .element(tag: "ui-button", key: "", attributes: [], events: ["action"], kids: [.text("+")]),
+                        .element(tag: "ui-button", key: "", attributes: [], events: ["action"], kids: [.text("-")]),
                         .element(
-                            tag: "ui-text-area", key: "", attributes: [("value", "")], events: ["input"], kids: []),
+                            tag: "ui-text-area", key: "", attributes: [("text", "")], events: ["text"], kids: []),
                     ]))
         ])
 
     var held = started.held
     held = checks.turned(
-        "+ sets the count to 1", Roc.programEvent(held.pointer, [1], "click", []), [.setText([0, 0], "1")])
+        "+ sets the count to 1", Roc.programEvent(held.pointer, [1], "action", []), [.setText([0, 0], "1")])
     held = checks.turned(
-        "- sets it back to 0", Roc.programEvent(held.pointer, [2], "click", []), [.setText([0, 0], "0")])
+        "- sets it back to 0", Roc.programEvent(held.pointer, [2], "action", []), [.setText([0, 0], "0")])
     held = checks.turned(
-        "typing sets the note", Roc.programEvent(held.pointer, [3], "input", Array("hi".utf8)),
-        [.setAttribute([3], name: "value", value: "hi")])
+        "typing sets the note", Roc.programEvent(held.pointer, [3], "text", Array("hi".utf8)),
+        [.setAttribute([3], name: "text", value: "hi")])
 
     // The box moved into Roc: whichever way the step went, the one to hold is the one it sent back.
     let before = held
-    switch Roc.programEvent(held.pointer, [0], "click", []) {
+    switch Roc.programEvent(held.pointer, [0], "action", []) {
     case .ignored(let back):
         held = back
         checks.check("a tap on the count is ignored, the box coming back as it went", back == before)

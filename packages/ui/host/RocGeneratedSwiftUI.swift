@@ -75,6 +75,14 @@ extension Insets {
     var swiftUI: EdgeInsets { EdgeInsets(top: top, leading: leading, bottom: bottom, trailing: trailing) }
 }
 
+extension Text {
+    /// SwiftUI's `kerning(_:)`: none applied when not set.
+    func kerning(_ kerning: Kerning?) -> Text {
+        guard let kerning else { return self }
+        return self.kerning(CGFloat(kerning.points))
+    }
+}
+
 extension View {
     /// SwiftUI's `lineLimit(_:)`: `nil` when not set, or the case's own.
     @ViewBuilder
@@ -120,5 +128,116 @@ extension ButtonProps {
     /// SwiftUI's `Button(role:action:label:)`.
     func button<Label: View>(action: @escaping @MainActor () -> Void, @ViewBuilder label: () -> Label) -> some View {
         Button(role: role?.swiftUI, action: action, label: label)
+    }
+}
+
+extension TextAreaProps {
+    /// SwiftUI's `TextField(_:text:axis:)`.
+    func field(text: Binding<String>) -> some View {
+        TextField(placeholder.text, text: text, axis: .vertical)
+    }
+}
+
+extension VStackProps {
+    /// SwiftUI's `VStack(alignment:spacing:content:)`, holding `content`.
+    func stack<Content: View>(@ViewBuilder content: () -> Content) -> some View {
+        VStack(alignment: alignment.horizontal, spacing: spacing?.swiftUI, content: content)
+    }
+}
+
+extension SpacerProps {
+    /// SwiftUI's `Spacer(minLength:)`.
+    func spacer() -> some View {
+        Spacer()
+    }
+}
+
+extension SymbolProps {
+    /// SwiftUI's `Image(systemName:)`.
+    func image() -> some View {
+        Image(systemName: systemName)
+    }
+}
+
+extension ScrollProps {
+    /// SwiftUI's `ScrollView(_:content:)`, holding `content`.
+    func scroll<Content: View>(@ViewBuilder content: () -> Content) -> some View {
+        ScrollView(content: content)
+    }
+}
+
+extension ToggleProps {
+    /// SwiftUI's `Toggle(_:isOn:)`.
+    func toggle(_ title: String, isOn: Binding<Bool>) -> some View {
+        Toggle(title, isOn: isOn)
+    }
+}
+
+/// What a bound control shows: Roc's value, or what the person set since (sent; Roc's not back yet).
+/// Roc must accept or change each value it is sent, or the control stays wrong (`Binding.roc`).
+enum RocShown<Value: Equatable & Sendable>: Equatable, Sendable {
+    /// Roc's value.
+    case rocs
+    /// What the person set.
+    case set(Value)
+}
+
+extension Binding where Value: Equatable & Sendable {
+    /// Roc's `value`, or what the person set since. SwiftUI writes a binding to say what the
+    /// control holds, not that it changed (as editing begins and ends, and twice a write), so a
+    /// write of what already shows is not sent; any other goes to `send` once.
+    ///
+    /// That relies on a rule of Roc's screens: after a change is sent, Roc's value either changes
+    /// or becomes exactly what was set. Roc must accept or change the value it is sent, or the
+    /// control stays wrong: a screen that refuses or filters a change never changes `value`, so
+    /// what the person set keeps showing.
+    @MainActor
+    static func roc(
+        _ value: Value, shown: Binding<RocShown<Value>>, send: @escaping @MainActor (Value) -> Void
+    ) -> Binding<Value> {
+        func showing() -> Value {
+            switch shown.wrappedValue {
+            case .rocs: value
+            case .set(let set): set
+            }
+        }
+        return Binding(
+            get: { showing() },
+            set: { new in
+                guard new != showing() else { return }
+                shown.wrappedValue = .set(new)
+                send(new)
+            })
+    }
+}
+
+/// A `ui-text-area` bound to Roc's value: what the person set shows until Roc's next value.
+/// Roc must accept or change each value it is sent, or the control stays wrong.
+struct TextAreaBound: View {
+    let props: TextAreaProps
+    let value: String
+    let send: @MainActor (String) -> Void
+    @State private var shown: RocShown<String> = .rocs
+
+    var body: some View {
+        props.field(text: .roc(value, shown: $shown, send: send))
+            // Roc's value wins once it arrives.
+            .onChange(of: value) { shown = .rocs }
+    }
+}
+
+/// A `ui-toggle` bound to Roc's value: what the person set shows until Roc's next value.
+/// Roc must accept or change each value it is sent, or the control stays wrong.
+struct ToggleBound: View {
+    let props: ToggleProps
+    let title: String
+    let value: Bool
+    let send: @MainActor (Bool) -> Void
+    @State private var shown: RocShown<Bool> = .rocs
+
+    var body: some View {
+        props.toggle(title, isOn: .roc(value, shown: $shown, send: send))
+            // Roc's value wins once it arrives.
+            .onChange(of: value) { shown = .rocs }
     }
 }

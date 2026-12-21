@@ -25,10 +25,10 @@ Resolve := [].{
 		## One line of doc, ours.
 		doc : Str,
 
-		## Its members, in the union's order, after `absent`'s tag.
+		## Its members, in the union's order, after `Default` when it may be left not set.
 		tags : List(Resolve.Tag),
 
-		## Whether it may be left not set, and the tag that says so.
+		## Whether it may be left not set.
 		absent : Spec.Absent,
 	}
 
@@ -51,6 +51,9 @@ Resolve := [].{
 		## SwiftUI's name for it: `View.lineLimit(_:)`.
 		swift : Str,
 
+		## The type it is a method of, the path's first part: `View`, or `Text`.
+		owner : Str,
+
 		## Its method's name: `lineLimit`.
 		method : Str,
 
@@ -60,22 +63,27 @@ Resolve := [].{
 		## One line of doc, ours.
 		doc : Str,
 
-		## Sent always, as one struct of whole points; or only when set.
-		sending : [Always(Resolve.Fields), WhenSet(Resolve.WhenSet)],
+		## Sent always, as a struct of whole points (rule 1); only when set, as a union; or only
+		## when an app sends it, as whole points at least some (rule 15).
+		sending : [Always(Resolve.Fields), WhenSet(Resolve.WhenSet), WhenSent(Resolve.WholePoints)],
 	}
+
+	## Whole points, at least `least` (SwiftUI's `CGFloat`), sent only when an app sends them and
+	## otherwise not applied: `roc` in Roc, `host` on the host; `param`, SwiftUI's name for the
+	## parameter.
+	WholePoints : { roc : Str, host : Str, least : U32, param : Str }
 
 	## A struct of whole points (SwiftUI's `swift`, made by an initializer whose parameters are
 	## the fields, each a `CGFloat`): `Edges` in Roc, `Insets` on the host.
 	Fields : { roc : Str, host : Str, swift : Str, fields : List(Str) }
 
-	## A modifier sent only when set: its union (`roc`, `host`), whose first tag, `default`, is
+	## A modifier sent only when set: its union (`roc`, `host`), whose first tag, `Default`, is
 	## not set and sends no attribute; what the host does then (`NilOverload`: calls SwiftUI's
 	## overload taking an optional of this type with `nil`; `NotApplied`: applies nothing); the
 	## name of its parameter in SwiftUI; and its other tags, in order.
 	WhenSet : {
 		roc : Str,
 		host : Str,
-		default : Str,
 		on_nil : [NilOverload(Str), NotApplied],
 		param : Str,
 		payloads : List(Resolve.Payload),
@@ -120,29 +128,49 @@ Resolve := [].{
 		## Its props' fields on the host, in order.
 		host_fields : List(Resolve.HostField),
 
-		## What it holds, and how the host calls SwiftUI.
-		body : [Holds(Resolve.Holds), Titled(Resolve.Titled)],
+		## The `String` parameters its builder is given, in order (rule 16).
+		arguments : List(Resolve.Given),
+
+		## The props' method calling SwiftUI's view, overloaded where a titled view calls several
+		## initializers.
+		method : Str,
+
+		## Its chosen initializer as the host calls it.
+		main : Resolve.Call,
+
+		## What it shows: children (`main`'s `content` builder), a title (`main`'s `Title`) and the
+		## other initializers its host calls too, or neither.
+		shows : [Holds, Titled({ also : List(Resolve.Call) }), Bare],
+
+		## What it tells Roc: nothing, a message from its closure, or a binding's value and its change.
+		tells : Resolve.Tells,
 	}
 
-	## A view with children: the props' method `method` calling SwiftUI's `swift` (on `view`)
-	## with its parameters in order, each a props field the method reads, or the children.
-	Holds : { method : Str, swift : Str, view : Str, params : List([Field(Resolve.Argument), Builder(Resolve.Builder)]) }
+	## What an element tells Roc, resolved against its chosen initializer: nothing, a message
+	## from its closure, or a binding's value and its change.
+	Tells : [Silent, Sends(Resolve.Sends), Binds(Resolve.Binds)]
 
-	## A titled view that sends one event: the props' method `method`, overloaded, one for each of
-	## `calls`, its chosen initializer (`main`, which takes the title) and the spec's `also`.
-	Titled : { method : Str, sends : Resolve.Sends, calls : { main : Resolve.Call, also : List(Resolve.Call) } }
+	## A binding (rule 14): its label (the wire word is `Case.word(label)`, the AttrName tag
+	## `Case.tag(label)`) and its value's type.
+	Binds : { label : Str, value : Spec.Bound }
 
-	## The event a titled view sends: its closure's label, the wire's event, and the label of the
-	## route in the host's element case.
-	Sends : { label : Str, event : Str, route : Str }
+	## The closure an element sends Roc a message from: its label (the event is the label's
+	## word), its type in SwiftUI, and the label of the route in the host's element case.
+	Sends : { label : Str, type : Str, route : Str }
 
-	## A SwiftUI initializer a titled view's props method calls: its name, its view, and its
-	## parameters in order (one it leaves out keeps SwiftUI's default).
+	## A SwiftUI initializer a props method calls: its name, its view, and its parameters in
+	## order (one it leaves out keeps SwiftUI's default).
 	Call : { swift : Str, view : Str, params : List(Resolve.CallParam) }
 
-	## A parameter of a titled view's call: a props field; the title (its internal name), a
-	## `String`; the closure the event sends, of its type in SwiftUI; or a view builder.
-	CallParam : [Field(Resolve.Argument), Title(Str), Action({ label : Str, type : Str }), Builder(Resolve.Builder)]
+	## A parameter of a call: a props field; the title (its internal name), a `String`; the
+	## closure the event sends, of its type in SwiftUI; a view builder; the binding; a parameter
+	## our fields fill, by its Swift expression (rule 13); or a `String` the builder is given, read
+	## from the props (rule 16).
+	CallParam : [Field(Resolve.Argument), Title(Str), Action({ label : Str, type : Str }), Builder(Resolve.Builder), Bound(Resolve.Binds), Fed({ label : [Unlabelled, Labelled(Str)], swift : Str }), Given({ label : Str })]
+
+	## A `String` parameter with no default the builder is given (rule 16): its label, which the
+	## host's props hold it under, and the attribute it is sent as (an `AttrName` tag).
+	Given : { label : Str, attr : Str }
 
 	## A closure building a view, `label: () -> Label`: its label, and the view's generic name.
 	Builder : { label : Str, generic : Str }
@@ -156,9 +184,9 @@ Resolve := [].{
 	## A parameter's type in Roc and on the host: one of the spec's values, or whole points.
 	ParamValue : [Value(Resolve.Union), Points(Resolve.Points)]
 
-	## A `CGFloat?` held as a union, sent as the attribute `attr` (an `AttrName` tag): `nil_tag` is
+	## A `CGFloat?` held as a union, sent as the attribute `attr` (an `AttrName` tag): `Default` is
 	## `nil`, sending no attribute; `tag` holds whole points, sent bare.
-	Points : { roc : Str, host : Str, nil_tag : Str, tag : Str, attr : Str }
+	Points : { roc : Str, host : Str, tag : Str, attr : Str }
 
 	## A field on the host: a parameter's (read from its attribute `attr` as its value says), or
 	## one of ours.
@@ -178,7 +206,6 @@ Resolve := [].{
 		for entry in entries {
 			$resolved = $resolved.append(element(symbols, unions, entry)?)
 		}
-		points_distinct(unions, $resolved)?
 		Ok($resolved)
 	}
 
@@ -199,27 +226,71 @@ Resolve := [].{
 		$all
 	}
 
+	## Refused when two generated things would share a name: in Roc, each union's, modifier's,
+	## payload's (`Percent`, `LineBounds`), points union's and props' type name, and each builder
+	## (a titled element's `_inert` one too); on the host, each enum's, struct's and props' name,
+	## and each `Attributes` reader a modifier, payload or points union adds (`percent`,
+	## `lineLimit`, `spacing`); on the wire, each element's tag and each modifier's attribute. A
+	## points union two elements hold alike is one name.
+	names_distinct : List(Resolve.Union), List(Resolve.Modifier), List(Resolve.Element) -> Try({}, [Refused(Str)])
+	names_distinct = |unions, resolved_modifiers, resolved_elements| {
+		roc_names =
+			unions.map(|u| own(u.roc, "value of ${u.swift}"))
+				.concat(resolved_modifiers.join_map(roc_made))
+				.concat(resolved_elements.join_map(|e| held_points(e).map(|(p, maker)| { name: p.roc, maker, made: Points(p) })))
+				.concat(resolved_elements.join_map(builders))
+		host_names =
+			unions.map(|u| own(u.host, "value of ${u.swift}"))
+				.concat(resolved_modifiers.join_map(host_made))
+				.concat(
+					resolved_elements.join_map(
+						|e|
+							held_points(e).join_map(
+								|(p, maker)| [
+									{ name: p.host, maker, made: Points(p) },
+									{ name: Case.swift_case(p.host), maker: "reader of ${maker}", made: Points(p) },
+								],
+							),
+					),
+				)
+				.concat(resolved_elements.map(|e| own(e.props, "props of ${e.swift}")))
+				.concat(resolved_elements.join_map(bound_view))
+		wire_words =
+			resolved_elements.map(|e| own(e.tag, "element of ${e.swift}"))
+				.concat(resolved_modifiers.map(|m| own(m.attr, "modifier of ${m.swift}")))
+		once(roc_names)?
+		once(host_names)?
+		once(wire_words)
+	}
+
+	## A binding element's view on the host: its props' name less `Props`, then `Bound`.
+	bound_name : Resolve.Element -> Str
+	bound_name = |e| "${e.props.drop_suffix("Props")}Bound"
+
 	## Every path the spec looks up, whether or not the graph has it: each value's owner and
-	## each member under it, each modifier and the initializer of each `Fields`, and each
+	## each member under it, each modifier and the initializer of each `Always`, and each
 	## element's initializer. The snapshot keeps the symbols at these paths and no others.
 	paths : Spec.Spec -> List(List(Str))
 	paths = |spec| {
 		of_values = spec.values.join_map(|entry| [entry.swift].concat(entry.members.map(|name| entry.swift.append(name))))
 		of_modifiers = spec.modifiers.join_map(
 			|entry|
-				[entry.swift].concat(
-					entry.overloads.join_map(
-						|o|
-							match o.shape {
-								Fields({ from, .. }) => [from]
-								NilOnly | Fraction(_) | WholeRange(_) => []
-							},
-					),
-				),
+				match entry.sending {
+					Always({ from, .. }) => [entry.swift, from]
+					WhenSent(_) | WhenSet(_) => [entry.swift]
+				},
 		)
-		of_values.concat(of_modifiers).concat(spec.elements.join_map(|entry| [entry.swift.path].concat(entry.also.map(|i| i.path))))
+		of_values.concat(of_modifiers).concat(spec.elements.join_map(|entry| [entry.swift.path].concat(also_paths(entry.shows))))
 	}
 }
+
+## The paths of a titled element's other initializers.
+also_paths : Spec.Shows -> List(List(Str))
+also_paths = |shows|
+	match shows {
+		Titled({ also }) => also.map(|i| i.path)
+		Holds | Bare => []
+	}
 
 ## The iOS version nothing generated may come after.
 floor : { major : U32, minor : U32 }
@@ -262,8 +333,8 @@ value = |symbols, entry| {
 		$tags = $tags.append({ tag: Case.tag(name), word: Case.word(name), swift: name, spelling })
 	}
 	match entry.absent {
-		NotApplied({ tag }) if $tags.any(|t| t.tag == tag) => return Err(Refused("${swift} has a member ${tag}, its not-set tag"))
-		_ => {}
+		DefaultSendsNothing if $tags.any(|t| t.tag == Spec.not_set) => return Err(Refused("${swift} has a member ${Spec.not_set}, its not-set tag"))
+		DefaultSendsNothing | AlwaysSent => {}
 	}
 	Ok({ roc: entry.roc, host: entry.host, swift, doc: entry.doc, tags: $tags, absent: entry.absent })
 }
@@ -294,6 +365,11 @@ version = |v| "${v.major.to_str()}.${v.minor.to_str()}"
 
 modifier : List(Graph.Symbol), Spec.Modifier -> Try(Resolve.Modifier, [Refused(Str)])
 modifier = |symbols, entry| {
+	# The type it is a method of: the path's first part.
+	owner = match entry.swift {
+		[first, ..] => first
+		[] => return Err(Refused("a modifier has no path"))
+	}
 	swift = Str.join_with(entry.swift, ".")
 	if entry.doc.is_empty() {
 		return Err(Refused("${swift} has no doc"))
@@ -304,81 +380,91 @@ modifier = |symbols, entry| {
 	for s in Graph.at(symbols, entry.swift) {
 		match (usable(swift, s), s.kind) {
 			(Ok(_), Method([param])) => {
-				$callable = $callable.append((s.name, param))
+				$callable = $callable.append((s.name, param, s.declaration))
 			}
 			_ => {}
 		}
 	}
 	method = match $callable {
-		[(name, _), ..] => name
+		[(name, _, _), ..] => name
 		[] => return Err(Refused("SwiftUI has no ${swift} the host may call"))
 	}
-	callable = $callable.map(|(_, param)| param)
-	tags_distinct(swift, entry)?
-	var $chosen = []
-	for o in entry.overloads {
-		param = match callable.keep_if(|p| spelled(p.type) == o.takes) {
-			[one, ..] => one
-			[] => return Err(Refused("${swift} has no overload taking ${o.takes}; it takes ${Str.join_with(callable.map(|p| spelled(p.type)), ", ")}"))
+	callable = $callable.map(|(_, param, _)| param)
+	sending = match entry.sending {
+		Always(a) => {
+			param = taking(swift, callable, a.takes)?
+			Always(fields(symbols, "${swift} taking ${a.takes}", { roc: a.roc, host: a.host, from: a.from }, param.type)?)
 		}
-		$chosen = $chosen.append((o, param, shape(symbols, "${swift} taking ${o.takes}", o, param.type)?))
-	}
-	sending = match entry.absent {
-		AlwaysSent =>
-			match $chosen {
-				[(_, _, Fields(fields))] if fields.roc == entry.roc and fields.host == entry.host => Always(fields)
-				_ => return Err(Refused("${swift} is always sent, so it takes one Fields overload, named ${entry.roc} and ${entry.host}"))
+		WhenSent(w) => {
+			param = taking(swift, callable, w.takes)?
+			name = "${swift} taking ${w.takes}"
+			if param.type != Plain("CGFloat") {
+				return Err(Refused("${name}: WhenSent needs CGFloat"))
 			}
-		NotApplied({ tag }) => {
-			var $nils = []
+			# The host applies it as a method of the owner returning the owner, as `Text.kerning(_:)`
+			# returns `Text`; a `View` modifier returns `some View`, which that method cannot.
+			returns = match $callable.keep_if(|(_, p, _)| spelled(p.type) == w.takes) {
+				[(_, _, declaration), ..] => declaration.ends_with("-> ${owner}")
+				[] => Bool.False
+			}
+			if !returns {
+				return Err(Refused("${name}: WhenSent needs a method returning ${owner}"))
+			}
+			WhenSent({ roc: w.roc, host: w.host, least: w.least, param: param.name })
+		}
+		WhenSet(w) => {
+			tags_distinct(swift, w)?
+			on_nil = match w.on_default {
+				NotApplied => NotApplied
+				NilOverload({ takes }) =>
+					match taking(swift, callable, takes)?.type {
+						Optional(inner) => NilOverload(inner)
+						Plain(_) | Generic(_) => return Err(Refused("${swift} taking ${takes}: NilOverload needs an optional"))
+					}
+			}
 			var $payloads = []
-			for (o, p, sh) in $chosen {
-				match sh {
-					Nil(inner) => {
-						$nils = $nils.append((o.tag, inner))
-					}
-					Fields(_) => return Err(Refused("${swift}: Fields is only for a modifier always sent"))
-					Fraction(names) => {
-						$payloads = $payloads.append(({ tag: o.tag, shape: Fraction(names) }, p.name))
-					}
-					WholeRange(names) => {
-						$payloads = $payloads.append(({ tag: o.tag, shape: WholeRange(names) }, p.name))
-					}
-				}
-			}
-			on_nil = match $nils {
-				[] => NotApplied
-				[(nil_tag, inner)] if nil_tag == tag => NilOverload(inner)
-				_ => return Err(Refused("${swift}: its one NilOnly overload is its not-set tag, ${tag}"))
+			for o in w.overloads {
+				param = taking(swift, callable, o.takes)?
+				payload_shape(swift, o, param.type)?
+				$payloads = $payloads.append(({ tag: o.tag, shape: o.shape }, param.name))
 			}
 			# SwiftUI's name for the parameter, from the first overload with a payload.
 			param = match $payloads {
 				[(_, name), ..] => name
 				[] => return Err(Refused("${swift} has no overload but its not-set one"))
 			}
-			WhenSet({ roc: entry.roc, host: entry.host, default: tag, on_nil, param, payloads: $payloads.map(|(payload, _)| payload) })
+			WhenSet({ roc: w.roc, host: w.host, on_nil, param, payloads: $payloads.map(|(payload, _)| payload) })
 		}
 	}
-	Ok({ swift, method, attr: entry.attr, doc: entry.doc, sending })
+	Ok({ swift, owner, method, attr: entry.attr, doc: entry.doc, sending })
 }
 
-## Refused when two overloads share a tag or a type, or when one that is not `NilOnly` has the
-## not-set tag (each would emit a union with one tag twice).
-tags_distinct : Str, Spec.Modifier -> Try({}, [Refused(Str)])
-tags_distinct = |swift, entry| {
+## The parameter of the overload taking `takes`, as Swift spells it.
+taking : Str, List(Graph.Param), Str -> Try(Graph.Param, [Refused(Str)])
+taking = |swift, callable, takes|
+	match callable.keep_if(|p| spelled(p.type) == takes) {
+		[one, ..] => Ok(one)
+		[] => Err(Refused("${swift} has no overload taking ${takes}; it takes ${Str.join_with(callable.map(|p| spelled(p.type)), ", ")}"))
+	}
+
+## Refused when two overloads share a tag or a type (`on_default`'s among them), or when one
+## with a payload is tagged `Default` (each would emit a union with one tag twice).
+tags_distinct : Str, Spec.WhenSet -> Try({}, [Refused(Str)])
+tags_distinct = |swift, w| {
 	var $tags = []
-	var $takes = []
-	for o in entry.overloads {
+	var $takes = match w.on_default {
+		NilOverload({ takes }) => [takes]
+		NotApplied => []
+	}
+	for o in w.overloads {
+		if o.tag == Spec.not_set {
+			return Err(Refused("${swift} has an overload ${Spec.not_set}, its not-set tag"))
+		}
 		if $tags.contains(o.tag) {
 			return Err(Refused("${swift} names the tag ${o.tag} twice"))
 		}
 		if $takes.contains(o.takes) {
 			return Err(Refused("${swift} names the overload taking ${o.takes} twice"))
-		}
-		match (entry.absent, o.shape) {
-			(_, NilOnly) | (AlwaysSent, _) => {}
-			(NotApplied({ tag }), _) if o.tag == tag => return Err(Refused("${swift} has an overload ${tag}, its not-set tag"))
-			(NotApplied(_), _) => {}
 		}
 		$tags = $tags.append(o.tag)
 		$takes = $takes.append(o.takes)
@@ -386,43 +472,47 @@ tags_distinct = |swift, entry| {
 	Ok({})
 }
 
-## An overload's shape checked against the type its parameter takes.
-shape : List(Graph.Symbol), Str, Spec.Overload, Graph.Type -> Try([Nil(Str), Fields(Resolve.Fields), Fraction({ roc : Str, host : Str }), WholeRange({ roc : Str })], [Refused(Str)])
-shape = |symbols, name, o, type|
+## A payload overload's shape checked against the type its parameter takes.
+payload_shape : Str, Spec.Overload, Graph.Type -> Try({}, [Refused(Str)])
+payload_shape = |swift, o, type| {
+	name = "${swift} taking ${o.takes}"
 	match (o.shape, type) {
-		(NilOnly, Optional(inner)) => Ok(Nil(inner))
-		(NilOnly, _) => Err(Refused("${name}: NilOnly needs an optional"))
-		(Fraction(names), Plain("Double")) => Ok(Fraction(names))
+		(Fraction(_), Plain("Double")) => Ok({})
 		(Fraction(_), _) => Err(Refused("${name}: Fraction needs Double"))
-		(WholeRange(names), Plain("ClosedRange<Int>")) => Ok(WholeRange(names))
+		(WholeRange(_), Plain("ClosedRange<Int>")) => Ok({})
 		(WholeRange(_), _) => Err(Refused("${name}: WholeRange needs ClosedRange<Int>"))
-		(Fields({ roc, host, from }), _) => {
-			owner = Str.join_with(from.drop_last(1), ".")
-			if type != Plain(owner) {
-				return Err(Refused("${name}: Fields needs ${owner}"))
+	}
+}
+
+## An always-sent modifier's struct, checked against the type its parameter takes: made by the
+## initializer at `from`, whose parameters are each a labelled `CGFloat`.
+fields : List(Graph.Symbol), Str, { roc : Str, host : Str, from : List(Str) }, Graph.Type -> Try(Resolve.Fields, [Refused(Str)])
+fields = |symbols, name, a, type| {
+	owner = Str.join_with(a.from.drop_last(1), ".")
+	if type != Plain(owner) {
+		return Err(Refused("${name}: Always needs ${owner}"))
+	}
+	init_name = Str.join_with(a.from, ".")
+	params = match Graph.at(symbols, a.from) {
+		[one] =>
+			match (usable(init_name, one)?, one.kind) {
+				(_, Init(ps)) => ps
+				_ => return Err(Refused("${init_name} is not an initializer"))
 			}
-			init_name = Str.join_with(from, ".")
-			params = match Graph.at(symbols, from) {
-				[one] =>
-					match (usable(init_name, one)?, one.kind) {
-						(_, Init(ps)) => ps
-						_ => return Err(Refused("${init_name} is not an initializer"))
-					}
-				[] => return Err(Refused("SwiftUI has no ${init_name}"))
-				_ => return Err(Refused("${init_name} names more than one symbol"))
+		[] => return Err(Refused("SwiftUI has no ${init_name}"))
+		_ => return Err(Refused("${init_name} names more than one symbol"))
+	}
+	var $fields = []
+	for p in params {
+		match (p.label, p.type) {
+			(Labelled(label), Plain("CGFloat")) => {
+				$fields = $fields.append(label)
 			}
-			var $fields = []
-			for p in params {
-				match (p.label, p.type) {
-					(Labelled(label), Plain("CGFloat")) => {
-						$fields = $fields.append(label)
-					}
-					_ => return Err(Refused("${init_name}: each parameter is a labelled CGFloat"))
-				}
-			}
-			Ok(Fields({ roc, host, swift: owner, fields: $fields }))
+			_ => return Err(Refused("${init_name}: each parameter is a labelled CGFloat"))
 		}
 	}
+	Ok({ roc: a.roc, host: a.host, swift: owner, fields: $fields })
+}
 
 element : List(Graph.Symbol), List(Resolve.Union), Spec.Element -> Try(Resolve.Element, [Refused(Str)])
 element = |symbols, unions, entry| {
@@ -431,8 +521,8 @@ element = |symbols, unions, entry| {
 	if entry.doc.is_empty() or entry.builder_doc.is_empty() {
 		return Err(Refused("${init_name} has no doc"))
 	}
-	if entry.call.is_empty() {
-		return Err(Refused("${init_name} names no call"))
+	if entry.method.is_empty() {
+		return Err(Refused("${init_name} names no method"))
 	}
 	var $fields = []
 	var $by_label = []
@@ -453,7 +543,7 @@ element = |symbols, unions, entry| {
 			}
 		}
 	}
-	fields = $fields
+	resolved_fields = $fields
 	by_label = $by_label
 	var $host_fields = []
 	for h in entry.host_fields {
@@ -462,7 +552,7 @@ element = |symbols, unions, entry| {
 		}
 		match h {
 			FromParam({ field, doc }) => {
-				found = fields.keep_oks(
+				found = resolved_fields.keep_oks(
 					|f|
 						match f {
 							Param(p) if p.field == field => Ok(p)
@@ -482,13 +572,37 @@ element = |symbols, unions, entry| {
 		}
 	}
 	fields_complete(init_name, entry)?
-	body = match (entry.body, entry.events, entry.also) {
-		(Children, [], []) => Holds(holds(main, entry.call, by_label)?)
-		(Children, [_, ..], _) => return Err(Refused("${init_name}: a view with children sends no events yet"))
-		(Children, [], [_, ..]) => return Err(Refused("${init_name}: a view with children has one initializer; only a titled view's host calls others"))
-		(Title, [Sends(sends)], also) => Titled(titled(symbols, main, entry.call, by_label, sends, also)?)
-		(Title, _, _) => return Err(Refused("${init_name}: a titled view sends one event"))
+	for a in entry.arguments {
+		match main.params.keep_if(|p| p.label == Labelled(a.label)) {
+			[p] if p.type != Plain("String") => return Err(Refused("${init_name}'s ${a.label} is ${spelled(p.type)}, not String"))
+			[p] if p.default != Required => return Err(Refused("${init_name}'s ${a.label} has a default in SwiftUI, so it is a props field, not an argument"))
+			[_] => {}
+			_ => return Err(Refused("${init_name} has no parameter labelled ${a.label}"))
+		}
 	}
+	given = entry.arguments.map(|a| a.label)
+	match entry.shows {
+		Holds if !main.params.any(|p| p.label == Labelled("content") and builder_of(p).is_ok()) =>
+			return Err(Refused("${init_name} has no content closure for its children"))
+		Holds | Titled(_) | Bare => {}
+	}
+	told = resolve_tells(main, entry.tells)?
+	(first, shows) =
+		match entry.shows {
+			Holds =>
+				match told {
+					Binds(_) => return Err(Refused("${init_name}: a view with children binds nothing yet; no element needs one"))
+					Silent | Sends(_) => (call_params(main, by_label, entry.fed, given, InHolds, told, main.name)?, Holds)
+				}
+			Titled({ also }) => {
+				call = call_params(main, by_label, entry.fed, given, TitledMain, told, main.name)?
+				if !call.params.any(is_title) {
+					return Err(Refused(not_a_title(init_name)))
+				}
+				(call, Titled({ also: titled_also(symbols, main, by_label, entry.fed, given, told, also)? }))
+			}
+			Bare => (call_params(main, by_label, entry.fed, given, InBare, told, main.name)?, Bare)
+		}
 	Ok({
 		swift: main.swift,
 		tag: entry.tag,
@@ -496,9 +610,13 @@ element = |symbols, unions, entry| {
 		props: entry.props,
 		doc: entry.doc,
 		builder_doc: entry.builder_doc,
-		fields,
+		fields: resolved_fields,
 		host_fields: $host_fields,
-		body,
+		arguments: entry.arguments,
+		method: entry.method,
+		main: first,
+		shows,
+		tells: told,
 	})
 }
 
@@ -542,38 +660,11 @@ first_type = |symbol|
 		_ => Err(NoFirst)
 	}
 
-## A view with children: the props' method `method` calling the initializer, each parameter a
-## props field, a view builder (the children are its `content`), or left to SwiftUI's default.
-holds : Chosen, Str, List(Resolve.Argument) -> Try(Resolve.Holds, [Refused(Str)])
-holds = |main, method, by_label| {
-	if !main.params.any(|p| p.label == Labelled("content") and builder_of(p).is_ok()) {
-		return Err(Refused("${main.name} has no content closure for its children"))
-	}
-	var $params = []
-	for p in main.params {
-		match common(main.name, by_label, p)? {
-			Field(a) => {
-				$params = $params.append(Field(a))
-			}
-			Builder(b) => {
-				$params = $params.append(Builder(b))
-			}
-			Left => {}
-		}
-	}
-	Ok({ method, swift: main.swift, view: main.view, params: $params })
-}
-
-## A titled view's calls, a props method `method` each (overloaded): its chosen initializer,
-## which takes the title, then each of `also`, each taking every props field and the closure
-## `sends` names, of one type; refused when one initializer is named twice (each would be one more props method
-## of the same signature).
-titled : List(Graph.Symbol), Chosen, Str, List(Resolve.Argument), Resolve.Sends, List(Spec.Init) -> Try(Resolve.Titled, [Refused(Str)])
-titled = |symbols, main, method, by_label, sends, also| {
-	first = called(main, by_label, sends.label)?
-	if !first.call.params.any(is_title) {
-		return Err(Refused(not_a_title(main.name)))
-	}
+## A titled view's other initializers, each as its host calls it: each taking every props field
+## and the closure `told` resolved on `main`, of the same type; refused when one initializer is
+## named twice (each would be one more props method of the same signature).
+titled_also : List(Graph.Symbol), Chosen, List(Resolve.Argument), List(Spec.Fed), List(Str), Resolve.Tells, List(Spec.Init) -> Try(List(Resolve.Call), [Refused(Str)])
+titled_also = |symbols, main, by_label, fed, given, told, also| {
 	var $also = []
 	var $seen = [main.usr]
 	for other_init in also {
@@ -582,61 +673,187 @@ titled = |symbols, main, method, by_label, sends, also| {
 			return Err(Refused("${main.name} calls ${other.name} twice; each also names an initializer of its own"))
 		}
 		$seen = $seen.append(other.usr)
-		next = called(other, by_label, sends.label)?
-		if next.action != first.action {
-			return Err(Refused("${other.name}'s ${sends.label} is ${next.action}, not ${first.action} as ${main.name}'s is"))
-		}
-		$also = $also.append(next.call)
+		$also = $also.append(call_params(other, by_label, fed, given, TitledAlso, told, main.name)?)
 	}
-	Ok({ method, sends, calls: { main: first.call, also: $also } })
+	Ok($also)
 }
 
-## An initializer of a titled view as its host calls it, and the type of its closure `label`:
-## each parameter the closure, the title (unlabelled, `S: StringProtocol`), a props field, a view
-## builder, or left to SwiftUI's default. Refused when it lacks the closure or a props field's
-## parameter, takes words that are not `S: StringProtocol`, or takes two titles (the element
-## holds one text child).
-called : Chosen, List(Resolve.Argument), Str -> Try({ call : Resolve.Call, action : Str }, [Refused(Str)])
-called = |c, by_label, label| {
-	action = match c.params.keep_if(|p| p.label == Labelled(label)) {
-		[p] =>
-			match p.type {
-				Plain(type) if is_action(type) => type
-				_ => return Err(Refused("${c.name}'s ${label} is ${spelled(p.type)}, not a closure of no arguments"))
+## What an element tells, resolved against its chosen initializer: `Sends`'s label must name a
+## closure of no arguments there, whose type it keeps.
+resolve_tells : Chosen, Spec.Tells -> Try(Resolve.Tells, [Refused(Str)])
+resolve_tells = |c, tells|
+	match tells {
+		Silent => Ok(Silent)
+		Sends({ label, route }) =>
+			match c.params.keep_if(|p| p.label == Labelled(label)) {
+				[p] =>
+					match p.type {
+						Plain(type) if is_action(type) => Ok(Sends({ label, type, route }))
+						_ => Err(Refused("${c.name}'s ${label} is ${spelled(p.type)}, not a closure of no arguments"))
+					}
+				_ => Err(Refused("${c.name} has no parameter labelled ${label}"))
 			}
-		_ => return Err(Refused("${c.name} has no parameter labelled ${label}"))
+		Binds(b) => binding_param(c, b).map_ok(|_| Binds(b))
+	}
+
+## Refused unless the initializer has one parameter labelled `b.label`, a `Binding<T>` of `b`'s
+## value's type.
+binding_param : Chosen, Resolve.Binds -> Try({}, [Refused(Str)])
+binding_param = |c, b|
+	match c.params.keep_if(|p| p.label == Labelled(b.label)) {
+		[p] if p.type == Plain(binding_of(b.value)) => Ok({})
+		[p] => Err(Refused("${c.name}'s ${b.label} is ${spelled(p.type)}, not ${binding_of(b.value)}"))
+		_ => Err(Refused("${c.name} has no parameter labelled ${b.label}"))
+	}
+
+## A bound value's type in SwiftUI.
+binding_of : Spec.Bound -> Str
+binding_of = |bound|
+	match bound {
+		Text => "Binding<String>"
+		Flag => "Binding<Bool>"
+	}
+
+## Where an initializer's call stands: a view with children's (`InHolds`), a titled view's
+## chosen initializer (`TitledMain`, whose title is its one child, so it takes no view builder)
+## or one of its others (`TitledAlso`, which may build its label instead), or a bare view's
+## (`InBare`).
+Place : [InHolds, TitledMain, TitledAlso, InBare]
+
+## Each parameter of an initializer as its host call passes it: the closure `told` names is its
+## `Action`, of the type `told` holds (resolved on `against`), and the binding it names its
+## `Bound`; an unlabelled `S: StringProtocol` is a titled view's `Title`; a props field is its
+## `Field`; a parameter our fields fill is `Fed`; a `String` the builder is given (`given`,
+## rule 16) is `Given`; a view builder is a `Builder`; any other is left to SwiftUI's default.
+## Refused when it lacks `told`'s closure or takes it of another type, takes no `String` the
+## builder is given, the props hold a field it takes no parameter for, a titled view's takes two
+## titles or words that are not `S: StringProtocol`, a view not titled takes a title, a titled
+## view's chosen initializer or a bare view's takes a builder, or a parameter the spec leaves
+## out has no default.
+call_params : Chosen, List(Resolve.Argument), List(Spec.Fed), List(Str), Place, Resolve.Tells, Str -> Try(Resolve.Call, [Refused(Str)])
+call_params = |c, by_label, fed, given, place, told, against| {
+	match told {
+		Silent => {}
+		Sends(s) =>
+			match c.params.keep_if(|p| p.label == Labelled(s.label)) {
+				[p] if p.type == Plain(s.type) => {}
+				[p] => return Err(Refused("${c.name}'s ${s.label} is ${spelled(p.type)}, not ${s.type} as ${against}'s is"))
+				_ => return Err(Refused("${c.name} has no parameter labelled ${s.label}"))
+			}
+		Binds(b) => binding_param(c, b)?
 	}
 	for a in by_label {
 		if !c.params.any(|p| p.label == Labelled(a.label)) {
 			return Err(Refused("${c.name} takes no ${a.label}, which the props hold"))
 		}
 	}
+	for label in given {
+		if !c.params.any(|p| p.label == Labelled(label) and p.type == Plain("String")) {
+			return Err(Refused("${c.name} takes no String ${label}, which the builder is given"))
+		}
+	}
+	titled = match place {
+		TitledMain | TitledAlso => Bool.True
+		InHolds | InBare => Bool.False
+	}
+	fed_params = fed_checked(c, by_label, fed, given, titled, told)?
 	var $params = []
 	for p in c.params {
-		match (p.label, p.type) {
-			(Labelled(l), _) if l == label => {
-				$params = $params.append(Action({ label, type: action }))
+		match (told_of(told, p), fed_params.keep_if(|f| f.param == p).first(), p.label, p.type) {
+			(Ok(param), _, _, _) => {
+				$params = $params.append(param)
 			}
-			(Unlabelled, Generic(g)) if g.conforms == "StringProtocol" => {
+			(Err(_), Err(_), Labelled(label), _) if given.contains(label) => {
+				$params = $params.append(Given({ label: label }))
+			}
+			(Err(_), Ok(f), _, _) => {
+				$params = $params.append(Fed({ label: p.label, swift: f.swift }))
+			}
+			(Err(_), Err(_), Unlabelled, Generic(g)) if g.conforms == "StringProtocol" => {
+				if !titled {
+					return Err(Refused("${c.name}: a view not titled takes no title; its ${p.name} is fed or refused"))
+				}
 				if $params.any(is_title) {
 					return Err(Refused("${c.name} takes two titles; a titled view holds one text child"))
 				}
 				$params = $params.append(Title(p.name))
 			}
-			(Unlabelled, _) => return Err(Refused(not_a_title(c.name)))
+			(Err(_), Err(_), Unlabelled, _) if titled => return Err(Refused(not_a_title(c.name)))
 			_ =>
 				match common(c.name, by_label, p)? {
 					Field(a) => {
 						$params = $params.append(Field(a))
 					}
-					Builder(b) => {
-						$params = $params.append(Builder(b))
-					}
+					Builder(b) =>
+						match place {
+							InHolds | TitledAlso => {
+								$params = $params.append(Builder(b))
+							}
+							TitledMain => return Err(Refused("${c.name}: a titled view's title is its one child, so it takes no ${b.label} builder"))
+							InBare => return Err(Refused("${c.name}: a bare view takes no ${b.label} builder"))
+						}
 					Left => {}
 				}
 		}
 	}
-	Ok({ call: { swift: c.swift, view: c.view, params: $params }, action })
+	Ok({ swift: c.swift, view: c.view, params: $params })
+}
+
+## The closure or binding `told` names, as its call's parameter, when `p` is it.
+told_of : Resolve.Tells, Graph.Param -> Try(Resolve.CallParam, [NotTold])
+told_of = |told, p|
+	match told {
+		Sends(s) if p.label == Labelled(s.label) => Ok(Action({ label: s.label, type: s.type }))
+		Binds(b) if p.label == Labelled(b.label) => Ok(Bound(b))
+		Sends(_) | Binds(_) | Silent => Err(NotTold)
+	}
+
+## Whether `f` fills `p`: a labelled parameter by its label, an unlabelled one by its internal
+## name.
+feeds : Spec.Fed, Graph.Param -> Bool
+feeds = |f, p|
+	match p.label {
+		Labelled(label) => label == f.param
+		Unlabelled => p.name == f.param
+	}
+
+## Each fed parameter, as the one parameter of the initializer it fills, with its expression.
+## Refused when one is named twice, is none of the initializer's or names two of them (a label
+## and another's internal name), or is filled otherwise: a props field, the closure or binding
+## `told` names, a titled view's title, or a view builder.
+fed_checked : Chosen, List(Resolve.Argument), List(Spec.Fed), List(Str), Bool, Resolve.Tells -> Try(List({ param : Graph.Param, swift : Str }), [Refused(Str)])
+fed_checked = |c, by_label, fed, given, titled, told| {
+	var $seen = []
+	var $found = []
+	for f in fed {
+		if $seen.contains(f.param) {
+			return Err(Refused("${c.name} feeds ${f.param} twice"))
+		}
+		$seen = $seen.append(f.param)
+		p = match c.params.keep_if(|one| feeds(f, one)) {
+			[one] => one
+			[] => return Err(Refused("${c.name} has no parameter ${f.param} to feed"))
+			[_, _, ..] => return Err(Refused("${c.name}'s ${f.param} names two parameters; feed one"))
+		}
+		if builder_of(p).is_ok() {
+			return Err(Refused("${c.name}'s ${f.param} is a view builder, not fed"))
+		}
+		if by_label.any(|a| Labelled(a.label) == p.label) {
+			return Err(Refused("${c.name}'s ${f.param} is a props field, not fed"))
+		}
+		if given.any(|label| Labelled(label) == p.label) {
+			return Err(Refused("${c.name}'s ${f.param} is an argument, not fed"))
+		}
+		if told_of(told, p).is_ok() {
+			return Err(Refused("${c.name}'s ${f.param} is what it tells Roc, not fed"))
+		}
+		match (p.label, p.type) {
+			(Unlabelled, Generic(g)) if titled and g.conforms == "StringProtocol" => return Err(Refused("${c.name}'s ${f.param} is its title, not fed"))
+			_ => {}
+		}
+		$found = $found.append({ param: p, swift: f.swift })
+	}
+	Ok($found)
 }
 
 ## A closure of no arguments returning `Void`, after any of the attributes `@MainActor` and
@@ -652,7 +869,7 @@ is_title : Resolve.CallParam -> Bool
 is_title = |p|
 	match p {
 		Title(_) => Bool.True
-		Field(_) | Action(_) | Builder(_) => Bool.False
+		Field(_) | Action(_) | Builder(_) | Bound(_) | Fed(_) | Given(_) => Bool.False
 	}
 
 ## Rule 11's refusal.
@@ -660,8 +877,8 @@ not_a_title : Str -> Str
 not_a_title = |name| "${name} for a title takes S: StringProtocol; Roc's strings are not localization keys"
 
 ## A parameter as a props field (by its label, of the type the field holds), a view builder
-## (`label: () -> Label`), or left to SwiftUI's default; refused when the spec leaves out one with
-## no default, or when a props field's parameter takes another type.
+## (`label: () -> Label`), or left to SwiftUI's default; refused when the spec leaves out one
+## with no default, or when a props field's parameter takes another type.
 common : Str, List(Resolve.Argument), Graph.Param -> Try([Field(Resolve.Argument), Builder(Resolve.Builder), Left], [Refused(Str)])
 common = |name, by_label, p|
 	match (p.label, by_label.keep_if(|a| Labelled(a.label) == p.label), builder_of(p)) {
@@ -688,9 +905,16 @@ builder_of = |p|
 is_name : Str -> Bool
 is_name = |text| !text.is_empty() and text.to_utf8().all(|b| (b >= 'A' and b <= 'Z') or (b >= 'a' and b <= 'z') or (b >= '0' and b <= '9'))
 
+## The names an element's builder gives its own parameters (EmitRoc's `builder`): its title,
+## its bound value, its props, its message (`msg`, or `made` of a new value) and its children.
+builder_names : List(Str)
+builder_names = ["title", "value", "props", "msg", "made", "kids"]
+
 ## Refused when an element's fields are named twice or are not all on the host: a field (a
-## `Param`'s or one of ours) twice, a parameter twice or as an event too, a host field twice, or
-## a `Param` field the host does not read (Roc would send an attribute the host stops on).
+## `Param`'s or one of ours) twice, a parameter twice or as an event too, a host field twice, an
+## argument (rule 16) twice, as a field, as a host field, under an attribute already sent, or
+## under a name its builder already uses, or a `Param` field the host does not read (Roc would
+## send an attribute the host stops on).
 fields_complete : Str, Spec.Element -> Try({}, [Refused(Str)])
 fields_complete = |init_name, entry| {
 	var $names = []
@@ -711,11 +935,10 @@ fields_complete = |init_name, entry| {
 		}
 		$names = $names.append(name)
 	}
-	for e in entry.events {
-		match e {
-			Sends({ label, .. }) if $labels.contains(label) => return Err(Refused("${init_name}'s ${label} is both a field and an event"))
-			Sends(_) => {}
-		}
+	match entry.tells {
+		Sends({ label, .. }) if $labels.contains(label) => return Err(Refused("${init_name}'s ${label} is both a field and an event"))
+		Binds({ label, .. }) if $labels.contains(label) => return Err(Refused("${init_name}'s ${label} is both a field and a binding"))
+		Sends(_) | Binds(_) | Silent => {}
 	}
 	var $host_names = []
 	for h in entry.host_fields {
@@ -724,6 +947,36 @@ fields_complete = |init_name, entry| {
 			return Err(Refused("${init_name} names the host field ${name} twice"))
 		}
 		$host_names = $host_names.append(name)
+	}
+	# Rule 16: each argument is a builder parameter, a host field and an attribute of its own.
+	# (An `Ours` field's attributes are spliced Roc, so only a `Param`'s attribute is known.)
+	var $given = []
+	var $attrs = entry.fields.keep_oks(
+		|f|
+			match f {
+				Param({ attr, .. }) => Ok(attr)
+				Ours(_) => Err(Spliced)
+			},
+	)
+	for a in entry.arguments {
+		if $labels.contains(a.label) {
+			return Err(Refused("${init_name}'s ${a.label} is both a field and an argument"))
+		}
+		if $given.contains(a.label) {
+			return Err(Refused("${init_name} names the argument ${a.label} twice"))
+		}
+		if $host_names.contains(a.label) {
+			return Err(Refused("${init_name}'s ${a.label} is both a host field and an argument"))
+		}
+		if $attrs.contains(a.attr) {
+			return Err(Refused("${init_name} sends the attribute ${a.attr} twice"))
+		}
+		builder_name = Case.snake(a.label)
+		if builder_names.contains(builder_name) {
+			return Err(Refused("${init_name}'s argument ${a.label} is the builder's ${builder_name}, a name it already uses"))
+		}
+		$given = $given.append(a.label)
+		$attrs = $attrs.append(a.attr)
 	}
 	read = entry.host_fields.keep_oks(
 		|h|
@@ -769,13 +1022,13 @@ param_value = |init_name, unions, label, attr, type, held|
 				Err(Refused("${init_name}'s ${label} is ${spelled(type)}, not ${spelled(wanted)}"))
 			}
 		}
-		OptionalPoints({ roc, host, nil_tag, tag }) =>
+		OptionalPoints({ roc, host, tag }) =>
 			if type != Optional("CGFloat") {
 				Err(Refused("${init_name}'s ${label} is ${spelled(type)}, not CGFloat?"))
-			} else if nil_tag == tag {
-				Err(Refused("${init_name}'s ${label}: its not-set tag and its points' are both ${tag}"))
+			} else if tag == Spec.not_set {
+				Err(Refused("${init_name}'s ${label}: its points' tag is ${Spec.not_set}, its not-set tag"))
 			} else {
-				Ok(Points({ roc, host, nil_tag, tag, attr }))
+				Ok(Points({ roc, host, tag, attr }))
 			}
 	}
 
@@ -785,12 +1038,12 @@ type_of_value : Resolve.ParamValue -> Graph.Type
 type_of_value = |held|
 	match held {
 		Value({ swift, absent: AlwaysSent, .. }) => Plain(swift)
-		Value({ swift, absent: NotApplied(_), .. }) => Optional(swift)
+		Value({ swift, absent: DefaultSendsNothing, .. }) => Optional(swift)
 		Points(_) => Optional("CGFloat")
 	}
 
 ## A field's default as its union's tag: ours as written, or SwiftUI's, the member its default
-## names (`.center` is `Center`; `nil` is the not-set tag).
+## names (`.center` is `Center`; `nil` is `Default`).
 default_tag : Str, Str, [Required, DefaultsTo(Str)], Resolve.ParamValue, Spec.Default -> Try(Str, [Refused(Str)])
 default_tag = |init_name, label, swiftui, held, default|
 	match (default, swiftui) {
@@ -798,8 +1051,7 @@ default_tag = |init_name, label, swiftui, held, default|
 		(SwiftUIs, Required) => Err(Refused("${init_name}'s ${label} has no default in SwiftUI"))
 		(SwiftUIs, DefaultsTo(text)) =>
 			match (held, text) {
-				(Points(p), "nil") => Ok(p.nil_tag)
-				(Value({ absent: NotApplied({ tag }), .. }), "nil") => Ok(tag)
+				(Points(_), "nil") | (Value({ absent: DefaultSendsNothing, .. }), "nil") => Ok(Spec.not_set)
 				(Value(u), _) =>
 					match u.tags.keep_if(|t| ".${t.swift}" == text) {
 						[t] => Ok(t.tag)
@@ -809,13 +1061,95 @@ default_tag = |init_name, label, swiftui, held, default|
 			}
 	}
 
-## Refused when a points union's name is a value's, or names two different unions.
-points_distinct : List(Resolve.Union), List(Resolve.Element) -> Try({}, [Refused(Str)])
-points_distinct = |unions, resolved| {
-	all = Resolve.points(resolved)
-	for p in all {
-		if unions.any(|u| u.roc == p.roc) or all.keep_if(|q| q.roc == p.roc).len() > 1 {
-			return Err(Refused("${p.roc} names two types"))
+## A generated name, what made it, and whether another entry may make it too: `Points`, a
+## points union, which two elements holding it alike make once; or `Own`, made by one only.
+Named : { name : Str, maker : Str, made : [Points(Resolve.Points), Own] }
+
+own : Str, Str -> Named
+own = |name, maker| { name, maker, made: Own }
+
+## The points unions an element's fields hold, each with its maker: `points of
+## HStack(alignment:spacing:content:)'s spacing`.
+held_points : Resolve.Element -> List((Resolve.Points, Str))
+held_points = |e|
+	e.fields.keep_oks(
+		|f|
+			match f {
+				Param({ field, value: Points(p), .. }) => Ok((p, "points of ${e.swift}'s ${field}"))
+				Param({ value: Value(_), .. }) | Ours(_) => Err(NotPoints)
+			},
+	)
+
+## A binding element's view on the host, holding what the person set: `FieldBound` for
+## `FieldProps`.
+bound_view : Resolve.Element -> List(Named)
+bound_view = |e|
+	match e.tells {
+		Binds(_) => [own(Resolve.bound_name(e), "bound view of ${e.swift}")]
+		Silent | Sends(_) => []
+	}
+
+## An element's builders in Roc: its own, and, when it sends a message, its `_inert` twin.
+builders : Resolve.Element -> List(Named)
+builders = |e| {
+	maker = "builder of ${e.swift}"
+	match e.tells {
+		Silent | Binds(_) => [own(e.builder, maker)]
+		Sends(_) => [own(e.builder, maker), own("${e.builder}_inert", maker)]
+	}
+}
+
+## The names a modifier makes in Roc, each with its maker: its type, and each payload's.
+roc_made : Resolve.Modifier -> List(Named)
+roc_made = |m|
+	match m.sending {
+		Always(f) => [own(f.roc, "modifier of ${m.swift}")]
+		WhenSent(w) => [own(w.roc, "modifier of ${m.swift}")]
+		WhenSet(set) =>
+			[own(set.roc, "modifier of ${m.swift}")].concat(
+				set.payloads.map(
+					|p|
+						match p.shape {
+							Fraction({ roc, .. }) | WholeRange({ roc }) => own(roc, "payload of ${m.swift}")
+						},
+				),
+			)
+	}
+
+## The names a modifier makes on the host, each with its maker: its type and its `Attributes`
+## reader, and each payload's struct and reader (a whole range is SwiftUI's own, read inline).
+host_made : Resolve.Modifier -> List(Named)
+host_made = |m|
+	match m.sending {
+		Always(f) => [own(f.host, "modifier of ${m.swift}"), own(Case.swift_case(f.host), "reader of ${m.swift}")]
+		WhenSent(w) => [own(w.host, "modifier of ${m.swift}"), own(m.method, "reader of ${m.swift}")]
+		WhenSet(set) =>
+			[own(set.host, "modifier of ${m.swift}"), own(m.method, "reader of ${m.swift}")].concat(
+				set.payloads.join_map(
+					|p|
+						match p.shape {
+							Fraction({ host, .. }) => [own(host, "payload of ${m.swift}"), own(Case.swift_case(host), "payload reader of ${m.swift}")]
+							WholeRange(_) => []
+						},
+				),
+			)
+	}
+
+## Refused at the first name made twice, naming both makers; a points union held alike by two
+## elements is made once.
+once : List(Named) -> Try({}, [Refused(Str)])
+once = |named| {
+	var $seen = []
+	for n in named {
+		match $seen.keep_if(|earlier| earlier.name == n.name) {
+			[first, ..] =>
+				match (first.made, n.made) {
+					(Points(a), Points(b)) if a == b => {}
+					_ => return Err(Refused("${n.name} is generated twice: ${first.maker}, ${n.maker}"))
+				}
+			[] => {
+				$seen = $seen.append(n)
+			}
 		}
 	}
 	Ok({})

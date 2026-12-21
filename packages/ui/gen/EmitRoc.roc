@@ -8,6 +8,7 @@
 import Case
 import Doc
 import Resolve
+import Spec
 
 EmitRoc := [].{
 
@@ -47,22 +48,23 @@ union = |u| {
 				"Str",
 				u.tags.map(|t| "\t\t\t${t.tag} => \"${t.word}\"\n"),
 			)
-			NotApplied({ tag }) => (
-				"${u.doc} (SwiftUI's `${u.swift}`: `${tag}` is `nil`, sent as no attribute.)",
-				[tag].concat(u.tags.map(|t| t.tag)),
+			DefaultSendsNothing => (
+				"${u.doc} (SwiftUI's `${u.swift}`: `${Spec.not_set}` is `nil`, sent as no attribute.)",
+				[Spec.not_set].concat(u.tags.map(|t| t.tag)),
 				"Values.Sent",
-				["\t\t\t${tag} => NotSent\n"].concat(u.tags.map(|t| "\t\t\t${t.tag} => Sent(\"${t.word}\")\n")),
+				["\t\t\t${Spec.not_set} => NotSent\n"].concat(u.tags.map(|t| "\t\t\t${t.tag} => Sent(\"${t.word}\")\n")),
 			)
 		}
 	"${Doc.lines("\t", "##", doc)}\t${u.roc} : [${Str.join_with(tags, ", ")}]\n\n\t${word} : Values.${u.roc} -> ${returns}\n\t${word} = |value|\n\t\tmatch value {\n${Str.join_with(arms, "")}\t\t}\n"
 }
 
-## A modifier's blocks: an always-sent one's struct and its word; or a set-only one's payload
-## types, then its union and its word.
+## A modifier's blocks: an always-sent one's struct or whole points, and its word; or a set-only
+## one's payload types, then its union and its word.
 modifier : Resolve.Modifier -> List(Str)
 modifier = |m|
 	match m.sending {
 		Always(fields) => [edges(m, fields)]
+		WhenSent(w) => [whole_points(m, w)]
 		WhenSet(set) => set.payloads.map(|p| payload_type(p.shape)).append(when_set(m, set))
 	}
 
@@ -75,6 +77,36 @@ edges = |m, f| {
 	reads = Str.join_with(f.fields.map(|name| "value.${name}"), ", ")
 	doc = Doc.lines("\t", "##", "${m.doc} (SwiftUI's `${f.swift}`, sent as `${m.attr}`: each field whole points.)")
 	"${doc}\t${f.roc} := { ${fields} }\n\n\t${word} : Values.${f.roc} -> Str\n\t${word} = |value| Str.join_with([${reads}].map(|n| n.to_str()), \" \")\n"
+}
+
+## Rule 15, whole points at least `least`: an opaque `U32`, made only by its `from_points`,
+## and its word, the bare digits.
+whole_points : Resolve.Modifier, Resolve.WholePoints -> Str
+whole_points = |m, w| {
+	least = w.least.to_str()
+	word = "${Case.snake(w.roc)}_word"
+	doc = Doc.lines("\t", "##", "${m.doc} Only `${w.roc}.from_points` makes one, so none is below ${least}. (SwiftUI's `${m.swift}`, sent as `${m.attr}`: whole points, at least ${least}.)")
+	Str.join_with(
+		[
+			"${doc}\t${w.roc} :: { points : U32 }.{\n",
+			"\t\tis_eq : _\n\n",
+			"\t\t## `points`, if at least ${least}.\n",
+			"\t\tfrom_points : U32 -> Try(Values.${w.roc}, [BelowLeast])\n",
+			"\t\tfrom_points = |points|\n",
+			"\t\t\tif points >= ${least} {\n",
+			"\t\t\t\tOk({ points: points })\n",
+			"\t\t\t} else {\n",
+			"\t\t\t\tErr(BelowLeast)\n",
+			"\t\t\t}\n\n",
+			"\t\t## The points.\n",
+			"\t\tto_points : Values.${w.roc} -> U32\n",
+			"\t\tto_points = |held| held.points\n",
+			"\t}\n\n",
+			"\t${word} : Values.${w.roc} -> Str\n",
+			"\t${word} = |value| value.to_points().to_str()\n",
+		],
+		"",
+	)
 }
 
 ## A payload's type: rule 2's percent, or a range of whole lines.
@@ -139,9 +171,8 @@ when_set = |m, set| {
 		NotApplied => "none applied"
 	}
 	sent_union(
-		"${m.doc} (SwiftUI's `${m.swift.drop_prefix("View.")}`: `${set.default}` is ${nil}, sent as no `${m.attr}`.)",
+		"${m.doc} (SwiftUI's `${m.swift.drop_prefix("View.")}`: `${Spec.not_set}` is ${nil}, sent as no `${m.attr}`.)",
 		set.roc,
-		set.default,
 		set.payloads.map(|p| { tag: "${p.tag}(Values.${payload_roc(p.shape)})", pattern: "${p.tag}(${binding(p.shape)})", word: "\"${Case.word(Case.swift_case(p.tag))}:${payload_word(p.shape)}\"" }),
 	)
 }
@@ -151,20 +182,19 @@ when_set = |m, set| {
 points_union : Resolve.Points -> Str
 points_union = |p|
 	sent_union(
-		"Whole points, or not set. (SwiftUI's `CGFloat?`: `${p.nil_tag}` is `nil`, sent as no attribute; `${p.tag}` sends its points bare.)",
+		"Whole points, or not set. (SwiftUI's `CGFloat?`: `${Spec.not_set}` is `nil`, sent as no attribute; `${p.tag}` sends its points bare.)",
 		p.roc,
-		p.nil_tag,
 		[{ tag: "${p.tag}(U32)", pattern: "${p.tag}(points)", word: "points.to_str()" }],
 	)
 
-## A union whose first tag, `default`, is not set, and its word: `NotSent` for `default`, else
+## A union whose first tag, `Default`, is not set, and its word: `NotSent` for `Default`, else
 ## `Sent` with each tag's word (a Roc expression over the names its pattern binds).
-sent_union : Str, Str, Str, List({ tag : Str, pattern : Str, word : Str }) -> Str
-sent_union = |doc, roc, default, tags| {
+sent_union : Str, Str, List({ tag : Str, pattern : Str, word : Str }) -> Str
+sent_union = |doc, roc, tags| {
 	word = "${Case.snake(roc)}_word"
-	declared = Str.join_with([default].concat(tags.map(|t| t.tag)), ", ")
+	declared = Str.join_with([Spec.not_set].concat(tags.map(|t| t.tag)), ", ")
 	arms = Str.join_with(tags.map(|t| "\t\t\t${t.pattern} => Sent(${t.word})\n"), "")
-	"${Doc.lines("\t", "##", doc)}\t${roc} : [${declared}]\n\n\t${word} : Values.${roc} -> Values.Sent\n\t${word} = |value|\n\t\tmatch value {\n\t\t\t${default} => NotSent\n${arms}\t\t}\n"
+	"${Doc.lines("\t", "##", doc)}\t${roc} : [${declared}]\n\n\t${word} : Values.${roc} -> Values.Sent\n\t${word} = |value|\n\t\tmatch value {\n\t\t\t${Spec.not_set} => NotSent\n${arms}\t\t}\n"
 }
 
 ## An element's props: each field, its type and its default.
@@ -183,21 +213,73 @@ attrs = |e| {
 		[] => "[]"
 		[first, .. as rest] => Str.join_with([first].concat(rest.map(|a| "\n\t\t\t.concat(${a})")), "")
 	}
-	"\t## The attributes `${e.builder}` sends.\n\t${name} : Elements.${e.props} -> List(Ui.Attr)\n\t${name} = |p|\n\t\t${body}\n"
+	# A props of no field sends nothing, and names no `p`.
+	param = if (body == "[]") "_p" else "p"
+	"\t## The attributes `${e.builder}` sends.\n\t${name} : Elements.${e.props} -> List(Ui.Attr)\n\t${name} = |${param}|\n\t\t${body}\n"
 }
 
-## An element's builder: its tag, its attributes, and its children (rule 9) or its title as a
-## text child (rule 11); a titled one's tap sends `msg`, and its inert twin's sends nothing
-## (rule 10).
+## An element's builder, its parameters by part: its title (`Titled`), its arguments (each a
+## `Str` by its label in snake_case, rule 16), its bound value (`Binds`), its props, the message
+## its closure or binding sends (`msg`, or `made` of a new value), its children (`Holds`, rule
+## 9). It draws its tag, its attributes (its arguments' first, then a binding's value, rule 14,
+## then its props'), its listeners (a tap on its closure's word, rule 10; a change on its
+## binding's) and its children or title as a text child (rule 11). One that sends has an inert
+## twin, `_inert`, whose closure sends nothing.
 builder : Resolve.Element -> Str
 builder = |e| {
-	tree_attrs = "Ui.tree_attrs(Elements.${e.builder}_attrs(props))"
-	match e.body {
-		Holds(_) => "${Doc.lines("\t", "##", e.builder_doc)}\t${e.builder} : Elements.${e.props}, List(Tree.Node(msg)) -> Tree.Node(msg)\n\t${e.builder} = |props, kids| Tree.element(\"${e.tag}\", ${tree_attrs}, kids)\n"
-		Titled({ sends, .. }) => {
-			heard = "${Doc.lines("\t", "##", e.builder_doc)}\t${e.builder} : Str, Elements.${e.props}, msg -> Tree.Node(msg)\n\t${e.builder} = |title, props, msg| Tree.hearing(\"${e.tag}\", ${tree_attrs}, [Tree.tap(\"${sends.event}\", msg)], [Text(title)])\n"
-			inert = "${Doc.lines("\t", "##", "As `${e.builder}`, but its `${sends.label}` sends no message.")}\t${e.builder}_inert : Str, Elements.${e.props} -> Tree.Node(msg)\n\t${e.builder}_inert = |title, props| Tree.hearing(\"${e.tag}\", ${tree_attrs}, [Tree.inert(\"${sends.event}\")], [Text(title)])\n"
+	props_attrs = "Elements.${e.builder}_attrs(props)"
+	(title_type, title_name, children) =
+		match e.shows {
+			Holds => ([], [], "kids")
+			Titled(_) => (["Str"], ["title"], "[Text(title)]")
+			Bare => ([], [], "[]")
+		}
+	(kids_type, kids_name) =
+		match e.shows {
+			Holds => (["List(Tree.Node(msg))"], ["kids"])
+			Titled(_) | Bare => ([], [])
+		}
+	# Rule 16: each argument a `Str`, by its label in snake_case, sent before the props'
+	# attributes.
+	given = e.arguments.map(|a| (Case.snake(a.label), a.attr))
+	signature = |bound, told| {
+		types = title_type.concat(given.map(|_| "Str")).concat(bound.map(|(t, _)| t)).concat(["Elements.${e.props}"]).concat(told.map(|(t, _)| t)).concat(kids_type)
+		names = title_name.concat(given.map(|(n, _)| n)).concat(bound.map(|(_, n)| n)).concat(["props"]).concat(told.map(|(_, n)| n)).concat(kids_name)
+		(Str.join_with(types, ", "), Str.join_with(names, ", "))
+	}
+	# The attributes: what it is given and its bound value (as pairs), then its props'.
+	sent_attrs = |pairs|
+		if pairs.is_empty() {
+			"Ui.tree_attrs(${props_attrs})"
+		} else {
+			"Ui.tree_attrs([${Str.join_with(pairs, ", ")}].concat(${props_attrs}))"
+		}
+	given_pairs = given.map(|(n, attr)| "(${attr}, ${n})")
+	doc = Doc.lines("\t", "##", e.builder_doc)
+	match e.tells {
+		Silent => {
+			(types, names) = signature([], [])
+			"${doc}\t${e.builder} : ${types} -> Tree.Node(msg)\n\t${e.builder} = |${names}| Tree.element(\"${e.tag}\", ${sent_attrs(given_pairs)}, ${children})\n"
+		}
+		Sends(sends) => {
+			word = Case.word(sends.label)
+			(types, names) = signature([], [("msg", "msg")])
+			(inert_types, inert_names) = signature([], [])
+			tree_attrs = sent_attrs(given_pairs)
+			heard = "${doc}\t${e.builder} : ${types} -> Tree.Node(msg)\n\t${e.builder} = |${names}| Tree.hearing(\"${e.tag}\", ${tree_attrs}, [Tree.tap(\"${word}\", msg)], ${children})\n"
+			inert = "${Doc.lines("\t", "##", "As `${e.builder}`, but its `${sends.label}` sends no message.")}\t${e.builder}_inert : ${inert_types} -> Tree.Node(msg)\n\t${e.builder}_inert = |${inert_names}| Tree.hearing(\"${e.tag}\", ${tree_attrs}, [Tree.inert(\"${word}\")], ${children})\n"
 			"${heard}\n${inert}"
+		}
+		Binds(b) => {
+			word = Case.word(b.label)
+			(value_type, value_word, heard) =
+				match b.value {
+					Text => ("Str", "value", "made")
+					Flag => ("Bool", "Ui.bool_word(value)", "|sent| made(Ui.bool_of_word(sent))")
+				}
+			(types, names) = signature([(value_type, "value")], [("(${value_type} -> msg)", "made")])
+			bound_attrs = sent_attrs(given_pairs.append("(${Case.tag(b.label)}, ${value_word})"))
+			"${doc}\t${e.builder} : ${types} -> Tree.Node(msg)\n\t${e.builder} = |${names}| Tree.hearing(\"${e.tag}\", ${bound_attrs}, [Tree.typed(\"${word}\", ${heard})], ${children})\n"
 		}
 	}
 }
@@ -230,7 +312,7 @@ field_attrs = |f|
 		Param({ field, attr, value: Value(u), .. }) =>
 			match u.absent {
 				AlwaysSent => "[(${attr}, Values.${Case.snake(u.roc)}_word(p.${field}))]"
-				NotApplied(_) => "Ui.sent(${attr}, Values.${Case.snake(u.roc)}_word(p.${field}))"
+				DefaultSendsNothing => "Ui.sent(${attr}, Values.${Case.snake(u.roc)}_word(p.${field}))"
 			}
 		Param({ field, attr, value: Points(pts), .. }) => "Ui.sent(${attr}, Values.${Case.snake(pts.roc)}_word(p.${field}))"
 		Ours({ attrs: text, .. }) => text
@@ -309,7 +391,7 @@ expect
 		\\
 
 expect
-	union({ ..weight_union, absent: NotApplied({ tag: "Default" }) })
+	union({ ..weight_union, absent: DefaultSendsNothing })
 		==
 		\\	## A weight. (SwiftUI's `Font.Weight`: `Default` is `nil`, sent as no attribute.)
 		\\	Weight : [Default, Semibold, Bold, Heavy]
@@ -325,13 +407,16 @@ expect
 		\\
 
 line_limit : Resolve.Modifier
-line_limit = { swift: "View.lineLimit(_:)", method: "lineLimit", attr: "lines", doc: "How many lines a text area shows.", sending: WhenSet({ roc: "LineLimit", host: "LineLimit", default: "Default", on_nil: NilOverload("Int"), param: "limit", payloads: [{ tag: "Between", shape: WholeRange({ roc: "LineBounds" }) }] }) }
+line_limit = { swift: "View.lineLimit(_:)", owner: "View", method: "lineLimit", attr: "lines", doc: "How many lines a text area shows.", sending: WhenSet({ roc: "LineLimit", host: "LineLimit", on_nil: NilOverload("Int"), param: "limit", payloads: [{ tag: "Between", shape: WholeRange({ roc: "LineBounds" }) }] }) }
 
 opacity : Resolve.Modifier
-opacity = { swift: "View.opacity(_:)", method: "opacity", attr: "opacity", doc: "How much of an element shows over what is behind it.", sending: WhenSet({ roc: "Opacity", host: "Opacity", default: "Default", on_nil: NotApplied, param: "opacity", payloads: [{ tag: "Translucent", shape: Fraction({ roc: "Percent", host: "Percent" }) }] }) }
+opacity = { swift: "View.opacity(_:)", owner: "View", method: "opacity", attr: "opacity", doc: "How much of an element shows over what is behind it.", sending: WhenSet({ roc: "Opacity", host: "Opacity", on_nil: NotApplied, param: "opacity", payloads: [{ tag: "Translucent", shape: Fraction({ roc: "Percent", host: "Percent" }) }] }) }
+
+kerning : Resolve.Modifier
+kerning = { swift: "Text.kerning(_:)", owner: "Text", method: "kerning", attr: "kerning", doc: "How far apart.", sending: WhenSent({ roc: "Kerning", host: "Kerning", least: 1, param: "kerning" }) }
 
 padding : Resolve.Modifier
-padding = { swift: "View.padding(_:)", method: "padding", attr: "padding", doc: "Each edge of an inset, in points.", sending: Always({ roc: "Edges", host: "Insets", swift: "EdgeInsets", fields: ["top", "leading", "bottom", "trailing"] }) }
+padding = { swift: "View.padding(_:)", owner: "View", method: "padding", attr: "padding", doc: "Each edge of an inset, in points.", sending: Always({ roc: "Edges", host: "Insets", swift: "EdgeInsets", fields: ["top", "leading", "bottom", "trailing"] }) }
 
 expect
 	Str.join_with(modifier(line_limit), "\n")
@@ -423,7 +508,7 @@ vertical_align_union : Resolve.Union
 vertical_align_union = { roc: "VerticalAlign", host: "VerticalAlign", swift: "VerticalAlignment", doc: "Where a horizontal stack places its children across its height.", tags: [{ tag: "Top", word: "top", swift: "top", spelling: Bare }, { tag: "Center", word: "center", swift: "center", spelling: Bare }, { tag: "FirstTextBaseline", word: "first-text-baseline", swift: "firstTextBaseline", spelling: Bare }], absent: AlwaysSent }
 
 spacing_points : Resolve.Points
-spacing_points = { roc: "Spacing", host: "Spacing", nil_tag: "Default", tag: "Points", attr: "Spacing" }
+spacing_points = { roc: "Spacing", host: "Spacing", tag: "Points", attr: "Spacing" }
 
 hstack : Resolve.Element
 hstack = {
@@ -448,7 +533,11 @@ hstack = {
 		OursHost({ field: "distribution", swift: "Distribution", parse: "read.word(\"distribution\")", doc: "How it shares its width among its children." }),
 		OursHost({ field: "frame", swift: "Frame", parse: "read.frame()", doc: "Its width and height." }),
 	],
-	body: Holds({ method: "stack", swift: "HStack(alignment:spacing:content:)", view: "HStack", params: [Field({ label: "alignment", field: "alignment", value: Value(vertical_align_union) }), Field({ label: "spacing", field: "spacing", value: Points(spacing_points) }), Builder({ label: "content", generic: "Content" })] }),
+	arguments: [],
+	method: "stack",
+	main: { swift: "HStack(alignment:spacing:content:)", view: "HStack", params: [Field({ label: "alignment", field: "alignment", value: Value(vertical_align_union) }), Field({ label: "spacing", field: "spacing", value: Points(spacing_points) }), Builder({ label: "content", generic: "Content" })] },
+	shows: Holds,
+	tells: Silent,
 }
 
 expect
@@ -501,7 +590,7 @@ expect
 		\\
 
 role_union : Resolve.Union
-role_union = { roc: "ButtonRole", host: "Role", swift: "ButtonRole", doc: "What a button means.", tags: [{ tag: "Destructive", word: "destructive", swift: "destructive", spelling: Bare }], absent: NotApplied({ tag: "Default" }) }
+role_union = { roc: "ButtonRole", host: "Role", swift: "ButtonRole", doc: "What a button means.", tags: [{ tag: "Destructive", word: "destructive", swift: "destructive", spelling: Bare }], absent: DefaultSendsNothing }
 
 role_argument : Resolve.Argument
 role_argument = { label: "role", field: "role", value: Value(role_union) }
@@ -524,14 +613,11 @@ button = {
 		FromParam({ field: "role", attr: "Role", value: Value(role_union), doc: "What it means." }),
 		OursHost({ field: "testID", swift: "TestID", parse: "read.testID()", doc: "The name UI tests find it by." }),
 	],
-	body: Titled({
-		method: "button",
-		sends: { label: "action", event: "click", route: "tap" },
-		calls: {
-			main: { swift: "Button(_:role:action:)", view: "Button", params: [Title("title"), Field(role_argument), Action({ label: "action", type: "@MainActor () -> Void" })] },
-			also: [{ swift: "Button(role:action:label:)", view: "Button", params: [Field(role_argument), Action({ label: "action", type: "@MainActor () -> Void" }), Builder({ label: "label", generic: "Label" })] }],
-		},
-	}),
+	arguments: [],
+	method: "button",
+	main: { swift: "Button(_:role:action:)", view: "Button", params: [Title("title"), Field(role_argument), Action({ label: "action", type: "@MainActor () -> Void" })] },
+	shows: Titled({ also: [{ swift: "Button(role:action:label:)", view: "Button", params: [Field(role_argument), Action({ label: "action", type: "@MainActor () -> Void" }), Builder({ label: "label", generic: "Label" })] }] }),
+	tells: Sends({ label: "action", type: "@MainActor () -> Void", route: "tap" }),
 }
 
 expect
@@ -558,10 +644,49 @@ expect
 		\\
 		\\	## A button titled `title`: a tap sends `msg`.
 		\\	button : Str, Elements.ButtonProps, msg -> Tree.Node(msg)
-		\\	button = |title, props, msg| Tree.hearing("ui-button", Ui.tree_attrs(Elements.button_attrs(props)), [Tree.tap("click", msg)], [Text(title)])
+		\\	button = |title, props, msg| Tree.hearing("ui-button", Ui.tree_attrs(Elements.button_attrs(props)), [Tree.tap("action", msg)], [Text(title)])
 		\\
 		\\	## As `button`, but its `action` sends no message.
 		\\	button_inert : Str, Elements.ButtonProps -> Tree.Node(msg)
-		\\	button_inert = |title, props| Tree.hearing("ui-button", Ui.tree_attrs(Elements.button_attrs(props)), [Tree.inert("click")], [Text(title)])
+		\\	button_inert = |title, props| Tree.hearing("ui-button", Ui.tree_attrs(Elements.button_attrs(props)), [Tree.inert("action")], [Text(title)])
 		\\}
 		\\
+
+# Children and a closure (a row's shape): props, then the message, then the kids.
+expect
+	builder({ ..hstack, tells: Sends({ label: "action", type: "@MainActor () -> Void", route: "select" }) })
+		.contains("\thstack : Elements.HStackProps, msg, List(Tree.Node(msg)) -> Tree.Node(msg)\n\thstack = |props, msg, kids| Tree.hearing(\"ui-hstack\", Ui.tree_attrs(Elements.hstack_attrs(props)), [Tree.tap(\"action\", msg)], kids)\n")
+
+# Bare and silent: props only, and no children.
+expect
+	builder({ ..hstack, shows: Bare })
+		.contains("\thstack : Elements.HStackProps -> Tree.Node(msg)\n\thstack = |props| Tree.element(\"ui-hstack\", Ui.tree_attrs(Elements.hstack_attrs(props)), [])\n")
+
+# Rule 15: whole points at least one, made only by `from_points`, sent as the bare digits.
+expect
+	modifier(kerning)
+		==
+		[
+			\\	## How far apart. Only `Kerning.from_points` makes one, so none is below 1. (SwiftUI's
+			\\	## `Text.kerning(_:)`, sent as `kerning`: whole points, at least 1.)
+			\\	Kerning :: { points : U32 }.{
+			\\		is_eq : _
+			\\
+			\\		## `points`, if at least 1.
+			\\		from_points : U32 -> Try(Values.Kerning, [BelowLeast])
+			\\		from_points = |points|
+			\\			if points >= 1 {
+			\\				Ok({ points: points })
+			\\			} else {
+			\\				Err(BelowLeast)
+			\\			}
+			\\
+			\\		## The points.
+			\\		to_points : Values.Kerning -> U32
+			\\		to_points = |held| held.points
+			\\	}
+			\\
+			\\	kerning_word : Values.Kerning -> Str
+			\\	kerning_word = |value| value.to_points().to_str()
+			\\
+		]

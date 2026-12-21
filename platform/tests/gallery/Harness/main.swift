@@ -45,7 +45,8 @@ func elements(_ child: RocChild) -> [RocElement] {
         case .navigation(let root, let pushed, _): [root] + pushed
         case .sheet(_, let content, _), .until(_, let content): [content]
         case .tabBar(_, let above, let tabs): [above] + tabs.all.flatMap(\.content)
-        case .text, .button, .textArea, .segmented, .spacer, .more, .alert, .day, .symbol, .clock, .decimalField,
+        case .text, .button, .textArea, .toggle, .segmented, .spacer, .more, .alert, .day, .symbol, .clock,
+            .decimalField,
             .chart:
             []
         }
@@ -61,6 +62,7 @@ func route(_ root: RocChild, _ id: String, _ event: String) -> Route? {
         case .decimalField(let props, _, _, let change) where props.testID == known: return change
         case .segmented(let props, let change) where props.testID == known: return change
         case .textArea(let props, _, let input) where props.testID == known: return input
+        case .toggle(let props, _, _, let change) where props.testID == known: return change
         case .row(let props, _, let select) where props.testID == known: return select
         case .alert(let props, let confirm, let cancel) where props.testID == known:
             return event == "confirm" ? confirm : cancel
@@ -111,20 +113,28 @@ func run() async {
             "a number typed in the field turns Roc's model",
             texts(screen.root()).contains { $0.hasPrefix("1.5 of 2.0 litres") }, "\(texts(screen.root()))")
         send("size", "change", Array("Large".utf8))
-        send("pour", "click", tapPayload)
+        send("pour", "action", tapPayload)
         check(
             "a large glass pours half a litre", texts(screen.root()).contains { $0.hasPrefix("2.0 of 2.0 litres") },
             "\(texts(screen.root()))")
-        send("clear", "click", tapPayload)
+        send("clear", "action", tapPayload)
         let asked = elements(screen.root()).contains { if case .alert = $0 { true } else { false } }
         send("clear-asked", "confirm", tapPayload)
         check(
             "clearing asks, then empties the field",
             asked && texts(screen.root()).contains { $0.hasPrefix("Nothing yet") }, "\(texts(screen.root()))")
-        send("show-sheet", "click", tapPayload)
+        let reminded = {
+            elements(screen.root()).compactMap { if case .toggle(_, _, let isOn, _) = $0 { isOn } else { nil } }
+        }
+        let before = reminded()
+        send("remind", "is-on", Array("false".utf8))
+        check(
+            "the toggle shows Roc's flag, and a flip turns it", before == [true] && reminded() == [false],
+            "\(before), then \(reminded())")
+        send("show-sheet", "action", tapPayload)
         let sheets = { elements(screen.root()).filter { if case .sheet = $0 { true } else { false } }.count }
         let up = sheets()
-        send("done", "click", tapPayload)
+        send("done", "action", tapPayload)
         check("the sheet comes up, and goes with its button", up == 1 && sheets() == 0, "\(up), then \(sheets())")
 
         let rows = { elements(screen.root()).filter { if case .row = $0 { true } else { false } }.count }

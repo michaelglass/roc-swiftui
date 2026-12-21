@@ -156,6 +156,15 @@ kept trimmed in `gen/graph/`, by `gen/UiGen.roc`, which `mise run ui-gen` runs.
 `mise run ui-gen-check` (in check) fails if they are stale, and `mise run ui-gen-refresh` reads
 Xcode's whole list again.
 
+What is generated:
+- **Elements:** `hstack`, `vstack`, `scroll`, `spacer`, `symbol`, `button`, `text_area` and
+  `toggle`, each with its props, attributes, builder, the host's parse and SwiftUI's call.
+- **Modifiers:** `padding`, `lineLimit`, `opacity`, and a text's `kerning`.
+- **Values:** `Weight`, `TextStyle`, `BoxAlign`, `ButtonRole`, `Detent` and `VerticalAlign`.
+
+The text, the segmented control, the sheet and the alert stay hand-written, as do the box, the
+row and every element only a phone has.
+
 An element, modifier or value is added in `gen/Spec.roc`, under SwiftUI's own names. The
 generator refuses one that SwiftUI lacks, adds after iOS 18 or has deprecated. What SwiftUI's
 list cannot say is a rule: a range (opacity as a whole percent from 1 to 99), what "not set"
@@ -168,6 +177,17 @@ Draw.box(
 	{ fill: pale, border: Line({ color: blue, width: hairline }), radius: Points(12), spoken: Spoken("A box read as one sentence"), test_id: TestId("card"), opacity: Translucent(half) },
 	Draw.text("A long line that shrinks to fit rather than wrap onto the next", { overflow: Shrink(half) }),
 ),
+```
+
+A control SwiftUI binds (`Toggle(_:isOn:)`, `TextField`'s `text`) is a binding in Roc: the value
+it shows and a message made of a new one, both under SwiftUI's label (the attribute `is-on`
+holds the value, and the event `is-on` carries a change). The host sends each change once, and
+shows what the person set until Roc's next value. So Roc must accept or change the value it is
+sent: a screen that refuses or filters a change never changes its value, and the control stays
+wrong. The gallery's toggle keeps the flip it hears:
+<!-- snippet: platform/examples/gallery/main.roc#toggle -->
+```roc
+Draw.toggle("Remind me", model.reminded, { test_id: TestId("remind") }, |on| Reminded(on)),
 ```
 
 ## Tests

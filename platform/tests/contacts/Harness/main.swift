@@ -161,7 +161,7 @@ func run() async {
             (contacts.asks, contacts.reads) == (0, 0)
                 && shown.texts == ["This app lists your contacts.", "Allow access"] + importButton,
             "shows \(shown.texts)")
-        app.event([0, 1], "click")
+        app.event([0, 1], "action")
         await app.idle()
         check(
             "the tap asks once, and once granted the list is read",
@@ -170,7 +170,7 @@ func run() async {
     do {
         let contacts = FakeAddressBook(.notDetermined, prompt: .answered(.denied))
         let (app, shown) = await launched(contacts)
-        app.event([0, 1], "click")
+        app.event([0, 1], "action")
         await app.idle()
         check(
             "the person says no: asked once, never read",
@@ -208,7 +208,7 @@ func run() async {
         let contacts = FakeAddressBook(.denied)
         let (app, shown) = await launched(contacts)
         let before = settings.opens
-        app.event([0, 1], "click")
+        app.event([0, 1], "action")
         await app.idle()
         check(
             "denied: the button opens Settings once, and nothing else changes",
@@ -223,7 +223,7 @@ func run() async {
             services: Services(addressBook: contacts, settings: settings, fileImport: FakeFileImport()), roc: roc,
             info: info, draw: Shown().apply)
         await app?.idle()
-        app?.event([0, 1], "click")
+        app?.event([0, 1], "action")
         while contacts.asks == 0 { await Task.yield() }
         app = nil
         check(
@@ -238,7 +238,7 @@ func run() async {
             services: Services(addressBook: FakeAddressBook(.denied), settings: settings, fileImport: files),
             roc: roc, info: info, draw: Shown().apply)
         await app?.idle()
-        app?.event([1, 0], "click")
+        app?.event([1, 0], "action")
         while files.picks == 0 { await Task.yield() }
         app = nil
         check(
@@ -317,7 +317,7 @@ func filesImported() async {
         let files = FakeFileImport(.answered(outcome))
         let (app, shown) = await launched(FakeAddressBook(.denied), files: files)
         check("a launch asks for no file", files.picks == 0)
-        app.event([1, 0], "click")
+        app.event([1, 0], "action")
         await app.idle()
         check(
             "the import button picks once, and the outcome shows: \(said)",
