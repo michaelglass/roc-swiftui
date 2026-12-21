@@ -3,17 +3,17 @@
 A Roc platform for any iOS app drawn as a tree ([`packages/tree`](../packages/tree/README.md)).
 The app gives a model, its messages, a view and the native services it uses. The host draws each
 tree, sends taps and keystrokes back, and does the effects the app asks for: for now the
-address book (with each contact's birthday and postal addresses), the app's page in Settings, and
-a file the person picks.
+address book (with each contact's birthday and postal addresses), the app's page in Settings,
+a file the person picks, and what the app keeps between launches.
 
 - `main.roc`: the platform. `Effect.roc` holds the effects, `Service.roc` the services,
-  `AddressBook.roc` the address book's types, `FileImport.roc` a picked file's, and `FakeHost.roc`
-  a host for the app's own tests.
+  `AddressBook.roc` the address book's types, `FileImport.roc` a picked file's,
+  `Storage.roc` a load's and a save's, and `FakeHost.roc` a host for the app's own tests.
 - `host/`: the Swift host. `TreeApp` starts the app, applies its patches and does its effects;
-  each service is a protocol (`AddressBookService`, `SettingsService`, `FileImportService`) with a
-  live one for iOS. `Bridging.h` is the Swift host's bridging header.
+  each service is a protocol (`AddressBookService`, `SettingsService`, `FileImportService`,
+  `StorageService`) with a live one for iOS. `Bridging.h` is the Swift host's bridging header.
 - `examples/`: `counter`, the smallest app; `contacts`, a list behind iOS's permission prompt,
-  with birthdays and addresses, and a file imported; `gallery`, every element of
+  with birthdays and addresses, and a file imported; `kept`, a count kept between launches; `gallery`, every element of
   [`packages/ui`](../packages/ui/README.md). The contacts and gallery examples' `ios/build.sh`
   builds each for the iOS simulator. The counter uses only `packages/tree`, which has no
   vocabulary of its own, so it writes its tags (`ui-text`, `ui-button`) by hand; an app with
@@ -52,8 +52,9 @@ init = || ({ count: 0, note: "" }, [])
 ```
 2. **Declare every service the app uses.** At launch the host checks that the app's
    `Info.plist` holds the words iOS shows for each (`NSContactsUsageDescription` for the address
-   book) and stops, naming the key, if not. `Settings` and `FileImport` need no key (opening
-   Settings asks nothing, and picking a file is the permission), and are declared all the same. An
+   book) and stops, naming the key, if not. `Settings`, `FileImport` and `Storage` need no
+   key (opening Settings and keeping the app's own files ask nothing, and picking a file is the
+   permission), and are declared all the same. An
    effect of an undeclared service stops the app.
 <!-- snippet: platform/examples/contacts/main.roc#services -->
 ```roc
@@ -134,9 +135,34 @@ born_on = |birthday| {
 	}
 }
 ```
-7. **Test the app with `FakeHost`**, which answers each effect as the host would, until none is
+7. **Keep what must survive a relaunch** with `Effect.save`, bytes under a name, and read it back
+   with `Effect.load`. A load answers `NothingSaved`, `Loaded(bytes)` or `Unreadable(why)`; a save,
+   `Saved` or `Unsaved(why)`, which leaves what was there. Do not save over an `Unreadable`: it may
+   yet be read another time. The host does them one at a time in the order asked, so a save after
+   each tap ends with the newest. They are files in the app's Application Support, which iOS backs
+   up, and deletes with the app:
+<!-- snippet: platform/examples/kept/main.roc#storage -->
+```roc
+init : () -> (Model, List(Effect(Msg)))
+init = || (Loading, [Effect.load("count", |loaded| Loaded(loaded))])
+
+update : Model, Msg -> (Model, List(Effect(Msg)))
+update = |model, msg|
+	match (model, msg) {
+		(_, Loaded(NothingSaved)) => (Counting({ count: 0, kept: Kept }), [])
+		(_, Loaded(Loaded(bytes))) => (counted(bytes), [])
+		(_, Loaded(Unreadable(why))) => (Unreadable(why), [])
+		(Counting({ count, .. }), Added) => {
+			next = count + 1
+			(Counting({ count: next, kept: Keeping }), [Effect.save({ name: "count", bytes: next.to_str().to_utf8() }, |saved| Saved({ count: next, saved }))])
+		}
+		(Counting({ count, .. }), Saved({ count: asked, saved })) if asked == count => (Counting({ count, kept: kept_of(saved) }), [])
+		_ => (model, [])
+	}
+```
+8. **Test the app with `FakeHost`**, which answers each effect as the host would, until none is
    left. A test gives only the answers its app asks for (`FakeHost.Answer`: `Status` for access,
-   `Fetched` for a read, in the host's words, `Imported` for a picked file), and the fake stops,
+   `Fetched` for a read, in the host's words, `Imported` for a picked file, `Loaded`, `Saved`), and the fake stops,
    naming the kind, on a question it has no answer for, or on two answers of one kind.
    `FakeHost.opened` gives the messages a file opened into the app makes. Name it only inside
    `expect`s:
@@ -145,7 +171,7 @@ born_on = |birthday| {
 # Granted: checked at launch, then read, listed whole.
 expect FakeHost.settled(init(), program, [Status(Full), Fetched(Read({ reach: All, cards: [ada] }))]).book == Listed({ reach: All, contacts: [AddressBook.contact_of(ada)] })
 ```
-8. **Define Roc's runtime symbols** (`roc_alloc`, `roc_realloc`, `roc_dealloc`, `roc_dbg`,
+9. **Define Roc's runtime symbols** (`roc_alloc`, `roc_realloc`, `roc_dealloc`, `roc_dbg`,
    `roc_expect_failed`, `roc_crashed`): compile `packages/tree/runtime/Runtime.c` with clang and the
    glue on its include path, or a file of the app's own, and use `host/Bridging.h` as the
    bridging header. A failed `expect` is reported and the app goes on; a `crash` stops it.
@@ -153,7 +179,7 @@ expect FakeHost.settled(init(), program, [Status(Full), Fetched(Read({ reach: Al
 ```sh
 clang -c -target "$target" -isysroot "$sdk" -Wall -Wextra -Werror -I "$work" "$tree/runtime/Runtime.c" -o "$work/Runtime.o"
 ```
-9. **Start the app on iOS with `TreeApp`**, handing it every service, the thread Roc runs on,
+10. **Start the app on iOS with `TreeApp`**, handing it every service, the thread Roc runs on,
    the app's `Info.plist` and what draws each turn's patches (here into `packages/ui`'s
    `RocTree`). `LiveFileImport` shows its picker over a view controller it asks for when a file
    is asked for: `overForegroundScene()` takes the frontmost one of the scene in the foreground.
@@ -163,7 +189,7 @@ _app = State(
     initialValue: TreeApp(
         services: Services(
             addressBook: LiveAddressBook(), settings: LiveSettings(),
-            fileImport: LiveFileImport.overForegroundScene()),
+            fileImport: LiveFileImport.overForegroundScene(), storage: LiveStorage()),
         roc: RocThread(stackSize: 8 << 20),
         // A boundary: Bundle's Info.plist is a property list, there for every app bundle.
         info: Bundle.main.infoDictionary ?? [:], draw: screen.apply))
@@ -173,7 +199,8 @@ _app = State(
 
 - `mise run platform-test`: each example's Roc tests and its Swift harness (launch, each answer as
   a turn, taps and typing, birthdays and addresses read from iOS's own `CNContact` and parsed,
-  a file imported through a fake picker, and no leaks), an answer of the wrong kind or given
+  a file imported through a fake picker, a count saved and loaded through real files, and no
+  leaks), an answer of the wrong kind or given
   twice refused by the compiler, and the contacts and gallery examples built for the iOS
   simulator.
 - `mise run leave-unforged`: no example makes its own permission.

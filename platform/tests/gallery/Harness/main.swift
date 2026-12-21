@@ -84,7 +84,9 @@ func run() async {
     do {
         let files = FakeFileImport()
         let app = TreeApp(
-            services: Services(addressBook: FakeAddressBook(.denied), settings: FakeSettings(), fileImport: files),
+            services: Services(
+                addressBook: FakeAddressBook(.denied), settings: FakeSettings(), fileImport: files,
+                storage: FakeStorage()),
             roc: roc, info: [:], draw: screen.apply)
         await app.idle()
         app.open(URL(filePath: "/tmp/ada.vcf"))

@@ -5,6 +5,7 @@
 import AddressBook
 import FileImport
 import Service
+import Storage
 
 Effect(msg) := [
 	## How the person has answered for the contacts so far. Shows no prompt.
@@ -23,6 +24,12 @@ Effect(msg) := [
 	## iOS's document picker, for one file the person picks. Needs no value from an earlier answer:
 	## picking is the permission.
 	ImportFile(FileImport.Outcome -> msg),
+
+	## What was last saved under a name.
+	Load({ name : Str, done : Storage.Loaded -> msg }),
+
+	## Bytes kept under a name, over what was there.
+	Save({ name : Str, bytes : List(U8), done : Storage.Saved -> msg }),
 ].{
 
 	## How the person has answered for the contacts so far; `done` makes the answer's message.
@@ -45,6 +52,14 @@ Effect(msg) := [
 	import_file : (FileImport.Outcome -> msg) -> Effect(msg)
 	import_file = |done| ImportFile(done)
 
+	## What was last saved under `name`; `done` makes the answer's message.
+	load : Str, (Storage.Loaded -> msg) -> Effect(msg)
+	load = |name, done| Load({ name, done })
+
+	## `bytes` kept under `name`, over what was there; `done` makes the answer's message.
+	save : { name : Str, bytes : List(U8) }, (Storage.Saved -> msg) -> Effect(msg)
+	save = |{ name, bytes }, done| Save({ name, bytes, done })
+
 	## The service an effect uses.
 	service : Effect(msg) -> Service
 	service = |effect|
@@ -52,5 +67,6 @@ Effect(msg) := [
 			CheckContacts(_) | AskContacts(_) | ReadContacts(_) => AddressBook
 			OpenSettings => Settings
 			ImportFile(_) => FileImport
+			Load(_) | Save(_) => Storage
 		}
 }

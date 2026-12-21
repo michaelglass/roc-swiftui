@@ -101,8 +101,9 @@ func launched(
 ) async -> (TreeApp, Shown) {
     let shown = Shown()
     let app = TreeApp(
-        services: Services(addressBook: contacts, settings: settings, fileImport: files), roc: roc, info: info,
-        draw: shown.apply)
+        services: Services(
+            addressBook: contacts, settings: settings, fileImport: files, storage: FakeStorage()),
+        roc: roc, info: info, draw: shown.apply)
     await app.idle()
     return (app, shown)
 }
@@ -110,14 +111,14 @@ func launched(
 @MainActor
 func run() async {
     check(
-        "the address book's words are its Info.plist key, found only as words; Settings and file import need none",
-        Service.missingUsage([.addressBook, .settings, .fileImport], in: info).isEmpty
+        "the address book's words are its Info.plist key, found only as words; the rest need none",
+        Service.missingUsage([.addressBook, .settings, .fileImport, .storage], in: info).isEmpty
             && Service.missingUsage([.addressBook], in: [:]) == ["NSContactsUsageDescription"]
             && Service.missingUsage([.addressBook], in: ["NSContactsUsageDescription": ""])
                 == ["NSContactsUsageDescription"]
             && Service.missingUsage([.addressBook], in: ["NSContactsUsageDescription": 1])
                 == ["NSContactsUsageDescription"]
-            && Service.missingUsage([.settings, .fileImport], in: [:]).isEmpty)
+            && Service.missingUsage([.settings, .fileImport, .storage], in: [:]).isEmpty)
     do {
         let contacts = FakeAddressBook(.full, reading: .contacts([ada, nameless]))
         let (_, shown) = await launched(contacts)
@@ -220,8 +221,9 @@ func run() async {
         let before = contacts_live_blocks()
         let contacts = FakeAddressBook(.notDetermined, prompt: .leftUp)
         var app: TreeApp? = TreeApp(
-            services: Services(addressBook: contacts, settings: settings, fileImport: FakeFileImport()), roc: roc,
-            info: info, draw: Shown().apply)
+            services: Services(
+                addressBook: contacts, settings: settings, fileImport: FakeFileImport(), storage: FakeStorage()),
+            roc: roc, info: info, draw: Shown().apply)
         await app?.idle()
         app?.event([0, 1], "action")
         while contacts.asks == 0 { await Task.yield() }
@@ -235,7 +237,8 @@ func run() async {
         let before = contacts_live_blocks()
         let files = FakeFileImport(.leftUp)
         var app: TreeApp? = TreeApp(
-            services: Services(addressBook: FakeAddressBook(.denied), settings: settings, fileImport: files),
+            services: Services(
+                addressBook: FakeAddressBook(.denied), settings: settings, fileImport: files, storage: FakeStorage()),
             roc: roc, info: info, draw: Shown().apply)
         await app?.idle()
         app?.event([1, 0], "action")

@@ -17,6 +17,8 @@ struct Services {
     let settings: any SettingsService
     /// A file the person picks.
     let fileImport: any FileImportService
+    /// What the app keeps between launches.
+    let storage: any StorageService
 }
 
 /// The app, started. Only a started app exists; it owns Roc's model and drops it when it goes.
@@ -37,6 +39,9 @@ final class TreeApp {
     /// The task doing each effect in flight, by the same carrier: cancelled if the app goes first,
     /// so a picker left up closes rather than read a file no one will hear.
     private var tasks: [ObjectIdentifier: Task<Void, Never>] = [:]
+    /// The last load or save asked for: the next waits for it, so they are done one at a time, in
+    /// the order Roc asked, and an older save never lands over a newer one.
+    private var lastStored: Task<Void, Never>?
     private var idlers: [CheckedContinuation<Void, Never>] = []
 
     /// Starts the app on `roc`, a thread with the stack the app's deepest turn needs: its first
@@ -163,20 +168,38 @@ final class TreeApp {
                     let outcome = await services.fileImport.pick()
                     return { app, work in app.answered(work, outcome) }
                 }
+            case .load(let name, let work):
+                let before = lastStored
+                lastStored = answering(InFlight(work), dropped: { Roc.storageLoadedDrop($0) }) { [services] in
+                    await before?.value
+                    let loaded = await services.storage.load(name)
+                    return { app, work in app.answered(work, loaded) }
+                }
+            case .save(let bytes, let name, let work):
+                // Done though the app goes first (`StorageService.save` outlives its cancelled
+                // task): what the person did is kept.
+                let before = lastStored
+                lastStored = answering(InFlight(work), dropped: { Roc.storageSavedDrop($0) }) { [services] in
+                    await before?.value
+                    let saved = await services.storage.save(bytes, as: name)
+                    return { app, work in app.answered(work, saved) }
+                }
             }
         }
     }
 
     /// Asks a service on a task of its own, `work` riding with it. Once the service answers, the
     /// answer's turn is taken on the model as it then stands: answers arriving in any order each
-    /// turn the latest model. If the app goes first, it drops `work` with `drop`.
+    /// turn the latest model. If the app goes first, it drops `work` with `drop`. Returns the task,
+    /// done once the answer's turn is taken.
+    @discardableResult
     private func answering<Work: ~Copyable>(
         _ work: InFlight<Work>, dropped drop: @escaping (consuming Work) -> Void,
         _ ask: @escaping @MainActor () async -> @MainActor (TreeApp, consuming Work) -> Void
-    ) {
+    ) -> Task<Void, Never> {
         let carrier = ObjectIdentifier(work)
         inFlight[carrier] = { [roc] in roc.run(work.take(), drop) }
-        tasks[carrier] = Task { @MainActor [weak self] in
+        let task = Task { @MainActor [weak self] in
             let answer = await ask()
             // The app went while the service worked: it dropped the box as it went.
             guard let self else { return }
@@ -185,6 +208,8 @@ final class TreeApp {
             answer(self, work.take())
             settled()
         }
+        tasks[carrier] = task
+        return task
     }
 
     /// Resumes whoever waits in `idle`, once nothing is in flight.
@@ -213,6 +238,18 @@ final class TreeApp {
     private func answered(_ work: consuming ImportWork, _ outcome: FileImport.Outcome) {
         let pointer = held.pointer
         took(roc.run(work) { Roc.fileImported(pointer, $0, outcome) })
+    }
+
+    /// A load's answer.
+    private func answered(_ work: consuming LoadWork, _ loaded: Storage.Loaded) {
+        let pointer = held.pointer
+        took(roc.run(work) { Roc.storageLoaded(pointer, $0, loaded) })
+    }
+
+    /// A save's answer.
+    private func answered(_ work: consuming SaveWork, _ saved: Storage.Saved) {
+        let pointer = held.pointer
+        took(roc.run(work) { Roc.storageSaved(pointer, $0, saved) })
     }
 }
 

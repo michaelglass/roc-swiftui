@@ -12,6 +12,8 @@ extension Service {
         case .settings: []
         // Picking a file is the permission: the picker asks nothing of its own.
         case .fileImport: []
+        // The app's own files ask nothing of the person.
+        case .storage: []
         }
     }
 

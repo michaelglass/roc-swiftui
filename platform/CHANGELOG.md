@@ -35,6 +35,11 @@
   from the types taken (ignoring case, and by conformance), or declare one by extension only; the
   host's app hands `TreeApp.open(url)` each URL iOS opens it with. Test it with
   `FakeHost.opened`.
+- feat: keep bytes under a name between launches (`Effect.save`, `Effect.load`, service `Storage`):
+  a load answers `Storage.Loaded` (`NothingSaved`, `Loaded(bytes)` or `Unreadable(why)`), a save
+  `Storage.Saved` (`Saved` or `Unsaved(why)`). A save is whole or not at all, and saves and loads are
+  done in the order asked. `Services` takes a `storage` (`LiveStorage`, files in Application
+  Support). Test it with `FakeHost`'s `Loaded` and `Saved` answers.
 - feat: declare the native services an app uses (`Service`); the host stops at launch, naming
   the key, when the app's `Info.plist` lacks the words iOS shows for one, and an effect of an
   undeclared service stops the app.

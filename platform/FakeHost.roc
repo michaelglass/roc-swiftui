@@ -1,5 +1,5 @@
 ## A host in Roc for an app's tests: it answers each effect as the test says (`Answer`: access, a
-## read in the host's words, a file's outcome; a test gives only the answers its app asks for), so an app's update can be driven through its effects with no
+## read in the host's words, a file's outcome, a load, a save; a test gives only the answers its app asks for), so an app's update can be driven through its effects with no
 ## Swift. It makes the permission only a host's answer gives (an `Asker`, a `Reader`), so it is the
 ## platform's and the tests' only: a type with no values, so nothing can call it as a method, and
 ## `platform/scripts/leave-unforged.sh` keeps app code outside an `expect` from naming it.
@@ -7,13 +7,14 @@ import AddressBook
 import Effect
 import FileImport
 import Service
+import Storage
 
 FakeHost := [].{
 
 	## An answer a test gives the fake host, for every effect of its kind: access (to a check or
-	## a prompt), a read, a picked file's outcome. A test gives only the kinds its app asks for;
+	## a prompt), a read, a picked file's outcome, a load, a save. A test gives only the kinds its app asks for;
 	## a second of a kind stops the test, naming the kind.
-	Answer := [Status(AddressBook.Status), Fetched(AddressBook.Fetched), Imported(FileImport.Outcome)]
+	Answer := [Status(AddressBook.Status), Fetched(AddressBook.Fetched), Imported(FileImport.Outcome), Loaded(Storage.Loaded), Saved(Storage.Saved)]
 
 	## Tests and the platform only (`platform/scripts/leave-unforged.sh`): the messages a host
 	## would send back for `effect`, answering every question as `answers` say: one for a
@@ -30,6 +31,8 @@ FakeHost := [].{
 			ReadContacts({ done, .. }) => [done(AddressBook.read_of(FakeHost.fetched_in(answers)))]
 			OpenSettings => []
 			ImportFile(done) => [done(FakeHost.imported_in(answers))]
+			Load({ done, .. }) => [done(FakeHost.loaded_in(answers))]
+			Save({ done, .. }) => [done(FakeHost.saved_in(answers))]
 		}
 	}
 
@@ -87,6 +90,35 @@ FakeHost := [].{
 			[outcome] => outcome
 			[] => crash "the app imports a file, and the test gives the fake host no Imported answer"
 			_ => crash "the test gives the fake host more than one Imported answer: give one"
+		}
+
+	## Tests and the platform only (`platform/scripts/leave-unforged.sh`): the load `answers` give.
+	loaded_in : List(FakeHost.Answer) -> Storage.Loaded
+	loaded_in = |answers|
+		match answers.keep_oks(
+			|answer| match answer {
+				Loaded(loaded) => Ok(loaded)
+				_ => Err(OtherKind)
+			},
+		) {
+			[loaded] => loaded
+			[] => crash "the app loads what it saved, and the test gives the fake host no Loaded answer"
+			_ => crash "the test gives the fake host more than one Loaded answer: give one"
+		}
+
+	## Tests and the platform only (`platform/scripts/leave-unforged.sh`): the save's outcome
+	## `answers` give.
+	saved_in : List(FakeHost.Answer) -> Storage.Saved
+	saved_in = |answers|
+		match answers.keep_oks(
+			|answer| match answer {
+				Saved(saved) => Ok(saved)
+				_ => Err(OtherKind)
+			},
+		) {
+			[saved] => saved
+			[] => crash "the app saves, and the test gives the fake host no Saved answer"
+			_ => crash "the test gives the fake host more than one Saved answer: give one"
 		}
 
 	## Tests and the platform only (`platform/scripts/leave-unforged.sh`): the messages a host

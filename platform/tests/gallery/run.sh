@@ -21,10 +21,10 @@ echo "ok the gallery's Roc tests"
 "$roc" glue "$root/glue/SwiftGlue.roc" "$work" "$platform/main.roc" > /dev/null
 clang -c -Wall -Wextra -Werror "$fakes/Runtime.c" -o "$work/Runtime.o"
 clang -c -Wall -Wextra -Werror -I "$work" "$tree/host/TreeDiff.c" -o "$work/TreeDiff.o"
-host=("$work/RocGlue.swift" "$tree/host/TreePatch.swift" "$tree/host/RocThread.swift" "$platform/host/TreeApp.swift" "$platform/host/AddressBookService.swift" "$platform/host/SettingsService.swift" "$platform/host/FileImportService.swift" "$platform/host/ServiceUsage.swift")
+host=("$work/RocGlue.swift" "$tree/host/TreePatch.swift" "$tree/host/RocThread.swift" "$platform/host/TreeApp.swift" "$platform/host/AddressBookService.swift" "$platform/host/SettingsService.swift" "$platform/host/FileImportService.swift" "$platform/host/StorageService.swift" "$platform/host/ServiceUsage.swift")
 swiftc -swift-version 6 -warnings-as-errors -D DEBUG -import-objc-header "$fakes/Bridging.h" \
     -I "$work" -I "$tree/host" "${host[@]}" "$ui/host/RocTree.swift" "$ui/host/RocElement.swift" "$ui/host/RocGenerated.swift" \
-    "$example/ios/GallerySlot.swift" "$fakes/FakeAddressBook.swift" "$fakes/FakeSettings.swift" "$fakes/FakeFileImport.swift" "$here/Harness/main.swift" \
+    "$example/ios/GallerySlot.swift" "$fakes/FakeAddressBook.swift" "$fakes/FakeSettings.swift" "$fakes/FakeFileImport.swift" "$fakes/FakeStorage.swift" "$here/Harness/main.swift" \
     "$work/Runtime.o" "$work/TreeDiff.o" "$work/app.a" -o "$work/gallery-test" 2> "$work/swiftc.log" || {
     cat "$work/swiftc.log" >&2
     exit 1
