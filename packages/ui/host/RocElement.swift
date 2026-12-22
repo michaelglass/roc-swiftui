@@ -48,7 +48,7 @@ indirect enum RocElement: Equatable, Sendable {
     /// The end of a list mounted a page at a time: `shown` when it is scrolled into view.
     case more(shown: Route)
     /// A card swiped away to one side, each going to its route.
-    case swipe(SwipeProps, RocChild, left: Route, right: Route)
+    case swipe(SwipeProps, RocChild, left: Route, right: Route, down: SwipeDown)
     /// A page slid up over the others, holding `content`.
     case sheet(SheetProps, RocChild, dismiss: Route)
     /// A question asked before something that cannot be undone, as the phone's alert.
@@ -630,6 +630,14 @@ struct SwipeProps: Equatable, Sendable {
     let testID: TestID
 }
 
+/// What a drag down does to a swiped card (`ui-swipe`'s `down`).
+enum SwipeDown: Equatable, Sendable {
+    /// It is the scroll's around the card.
+    case scrolls
+    /// It takes the card off the bottom, which goes to the route; VoiceOver calls it `name`.
+    case leaves(name: String, Route)
+}
+
 /// A segmented control's looks (`ui-segmented`).
 struct SegmentedProps: Equatable, Sendable {
     /// Capsules (each choice with what VoiceOver says for it, in the colours Roc sent), or the
@@ -941,7 +949,8 @@ extension RocTree {
         case "ui-swipe":
             shown = .swipe(
                 SwipeProps(left: read.string("left"), right: read.string("right"), testID: read.testID()),
-                child(in: element), left: read.event("left"), right: read.event("right"))
+                child(in: element), left: read.event("left"), right: read.event("right"),
+                down: read.optional("down").map { .leaves(name: $0, read.event("down")) } ?? .scrolls)
         case "ui-sheet":
             shown = .sheet(
                 SheetProps(detent: read.word("detent"), fill: read.color("fill"), padding: read.insets("padding")),

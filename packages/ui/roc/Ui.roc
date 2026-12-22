@@ -456,6 +456,7 @@ Ui := [].{
 		Design,
 		Detent,
 		Distribution,
+		Down,
 		Enabled,
 		Fill,
 		FontSize,
@@ -524,6 +525,7 @@ Ui := [].{
 				Design => "design"
 				Detent => "detent"
 				Distribution => "distribution"
+				Down => "down"
 				Enabled => "enabled"
 				Fill => "fill"
 				FontSize => "font-size"

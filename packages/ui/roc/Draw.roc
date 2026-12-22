@@ -124,9 +124,22 @@ Draw := [].{
 	## A card the person swipes away to one side, `left` or `right`, which each send their message.
 	## The host moves it with the finger; Roc hears only a swipe, far or fast enough, once it is
 	## let go, and draws what stands there next. VoiceOver offers each side as an action, by its
-	## name in `props`. A drag up or down scrolls what the card is in.
-	swipe : Ui.SwipeProps, { left : msg, right : msg }, Tree.Node(msg) -> Tree.Node(msg)
-	swipe = |props, on, content| hearing("ui-swipe", Ui.swipe_attrs(props), [Tree.tap("left", on.left), Tree.tap("right", on.right)], [content])
+	## name in `props`. A drag up or down scrolls what the card is in, unless `down` is a side too:
+	## then a drag down takes the card with it, unless a scroll it is in or holds was not at its top
+	## when the finger came down.
+	swipe : Ui.SwipeProps, Draw.Swiped(msg), Tree.Node(msg) -> Tree.Node(msg)
+	swipe = |props, on, content| {
+		(attrs, down) =
+			match on.down {
+				Scrolls => ([], [])
+				Leaves({ name, says }) => ([(Down, name)], [Tree.tap("down", says)])
+			}
+		hearing("ui-swipe", Ui.swipe_attrs(props).concat(attrs), [Tree.tap("left", on.left), Tree.tap("right", on.right)].concat(down), [content])
+	}
+
+	## What a swiped card says, by the side it leaves to. `down` is a side only when it `Leaves`,
+	## with its name for VoiceOver.
+	Swiped(msg) := { left : msg, right : msg, down : [Scrolls, Leaves({ name : Str, says : msg })] ?? Scrolls }
 
 	## A page slid up over the others, holding `content`: `dismiss` when the person swipes it away.
 	sheet : Ui.SheetProps, msg, Tree.Node(msg) -> Tree.Node(msg)

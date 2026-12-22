@@ -43,7 +43,7 @@ func elements(_ child: RocChild) -> [RocElement] {
         case .vstack(_, let kids), .hstack(_, let kids), .box(_, let kids), .scroll(_, let kids): kids
         case .row(_, let kids, _): kids
         case .navigation(let root, let pushed, _): [root] + pushed
-        case .sheet(_, let content, _), .until(_, let content), .swipe(_, let content, _, _): [content]
+        case .sheet(_, let content, _), .until(_, let content), .swipe(_, let content, _, _, _): [content]
         case .tabBar(_, let above, let tabs): [above] + tabs.all.flatMap(\.content)
         case .text, .button, .textArea, .toggle, .segmented, .spacer, .more, .alert, .day, .symbol, .clock,
             .decimalField,
@@ -64,7 +64,7 @@ func route(_ root: RocChild, _ id: String, _ event: String) -> Route? {
         case .textArea(let props, _, let input) where props.testID == known: return input
         case .toggle(let props, _, _, let change) where props.testID == known: return change
         case .row(let props, _, let select) where props.testID == known: return select
-        case .swipe(let props, _, let left, let right) where props.testID == known:
+        case .swipe(let props, _, let left, let right, _) where props.testID == known:
             return event == "left" ? left : right
         case .alert(let props, let confirm, let cancel) where props.testID == known:
             return event == "confirm" ? confirm : cancel
@@ -162,6 +162,11 @@ func run() async {
         check(
             "a swipe is a third across or a flick past half, and not one flicked back",
             wrong.isEmpty && SwipeSide.released(moved: 50, predicted: 50, width: 0) == nil, "\(wrong)")
+        let down: [(CGFloat, CGFloat, Bool)] = [
+            (100, 100, true), (99, 149, false), (30, 150, true), (200, -10, false), (-200, -200, false),
+        ]
+        let wrongDown = down.filter { SwipeSide.leaves(moved: $0.0, predicted: $0.1, width: 300) != $0.2 }
+        check("a swipe down is as far or as fast, and never up", wrongDown.isEmpty, "\(wrongDown)")
 
         let days = elements(screen.root()).compactMap { if case .row(_, _, let select) = $0 { select } else { nil } }
         if let first = days.first, let path = screen.path(first) { app.event(path, first.event, tapPayload) }

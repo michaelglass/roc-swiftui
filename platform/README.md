@@ -280,6 +280,8 @@ _app = State(
   `simctl openurl` is read and shown. Not part of `mise run check`.
 - `mise run platform-swipe-sim`: the gallery on a new simulator, its card swiped, dragged short and
   scrolled past by an XCUITest. Not part of `mise run check`.
+- `mise run platform-swipe-down-sim`: a card swiped down (`tests/swipe-down-sim`) on a new simulator,
+  also over words that scroll.
 - `mise run platform-reminders-sim`: notifications at typed times (`tests/reminders-sim`) on a new simulator: iOS's prompt allowed, a
   banner seen with the app open and one from the Home Screen, and a set replaced before it showed.
   About five minutes. Not part of `mise run check`.

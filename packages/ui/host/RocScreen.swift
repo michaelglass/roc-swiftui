@@ -187,8 +187,8 @@ private struct RocElementView: View {
                     if visible { event(shown, []) }
                 }
                 .accessibilityHidden(true)
-        case .swipe(let props, let content, let left, let right):
-            RocSwipe(props: props) { side in
+        case .swipe(let props, let content, let left, let right, let down):
+            RocSwipe(props: props, down: Falls(down, event: event)) { side in
                 event(side == .left ? left : right, [])
             } content: {
                 RocElementView(child: content, event: event)

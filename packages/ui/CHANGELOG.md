@@ -34,7 +34,8 @@
   wrong.
 - feat: `Draw.swipe(props, { left, right }, content)`: a card swiped away to one side. It follows
   the finger without a turn of Roc's, springs back from a short drag, lets the page scroll, and
-  offers VoiceOver each side as an action.
+  offers VoiceOver each side as an action. With `down: Leaves({ name, says })` in the handlers, a
+  drag down takes the card too, from the top of any scroll it is in or holds.
 - feat: draw a screen with `Draw`'s builders: stacks, boxes, scrolls, texts (tracked, days,
   clocks, `until`), symbols, spacers, buttons, rows, text areas, number fields, segmented
   choices, charts of lines and dots, a tab bar, navigation, `more`, sheets, alerts and slots.

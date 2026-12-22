@@ -164,6 +164,9 @@ Draw.swipe(
 ),
 ```
 
+Down is a way off too when the handlers say `down: Leaves({ name, says })`. A scroll the card is in
+or holds keeps the drag unless it was at its top when the finger came down.
+
 ## Generated from SwiftUI
 
 Four files are generated, not written by hand, and are not edited: `roc/Values.roc` (the value
