@@ -30,17 +30,17 @@ FakeHost := [].{
 	answered = |effect, program, answers| {
 		Service.declared(Effect.service(effect), program.services)
 		match effect {
-			CheckContacts(done) => [done(AddressBook.access_of(FakeHost.status_in(answers)))]
-			AskContacts({ done, .. }) => [done(AddressBook.access_of(FakeHost.status_in(answers)))]
-			ReadContacts({ done, .. }) => [done(AddressBook.read_of(FakeHost.fetched_in(answers)))]
+			CheckContacts(done) => [done(AddressBook.access_of(status_in(answers)))]
+			AskContacts({ done, .. }) => [done(AddressBook.access_of(status_in(answers)))]
+			ReadContacts({ done, .. }) => [done(AddressBook.read_of(fetched_in(answers)))]
 			OpenSettings => []
-			ImportFile(done) => [done(FakeHost.imported_in(answers))]
-			Load({ done, .. }) => [done(FakeHost.loaded_in(answers))]
-			Save({ done, .. }) => [done(FakeHost.saved_in(answers))]
-			Today(done) => [done(FakeHost.date_in(answers))]
-			CheckNotifications(done) => [done(Notifications.allowed_of(FakeHost.notification_status_in(answers)))]
-			AskNotifications({ done, .. }) => [done(Notifications.allowed_of(FakeHost.notification_status_in(answers)))]
-			ScheduleNotifications({ done, .. }) => [done(Notifications.scheduled_of(FakeHost.notification_outcome_in(answers)))]
+			ImportFile(done) => [done(imported_in(answers))]
+			Load({ done, .. }) => [done(loaded_in(answers))]
+			Save({ done, .. }) => [done(saved_in(answers))]
+			Today(done) => [done(date_in(answers))]
+			CheckNotifications(done) => [done(Notifications.allowed_of(notification_status_in(answers)))]
+			AskNotifications({ done, .. }) => [done(Notifications.allowed_of(notification_status_in(answers)))]
+			ScheduleNotifications({ done, .. }) => [done(Notifications.scheduled_of(notification_outcome_in(answers)))]
 		}
 	}
 
@@ -54,115 +54,6 @@ FakeHost := [].{
 			model,
 			|so_far, effect|
 				FakeHost.answered(effect, program, answers).fold(so_far, |before, msg| FakeHost.settled((program.update)(before, msg), program, answers)),
-		)
-
-	## Tests and the platform only (`platform/scripts/leave-unforged.sh`): the access `answers`
-	## give, for a check or a prompt.
-	status_in : List(FakeHost.Answer) -> AddressBook.Status
-	status_in = |answers|
-		only(
-			answers.keep_oks(
-				|answer| match answer {
-					Status(status) => Ok(status)
-					_ => Err(OtherKind)
-				},
-			),
-			{ kind: "Status", question: "the app asks about access" },
-		)
-
-	## Tests and the platform only (`platform/scripts/leave-unforged.sh`): the read `answers` give.
-	fetched_in : List(FakeHost.Answer) -> AddressBook.Fetched
-	fetched_in = |answers|
-		only(
-			answers.keep_oks(
-				|answer| match answer {
-					Fetched(fetched) => Ok(fetched)
-					_ => Err(OtherKind)
-				},
-			),
-			{ kind: "Fetched", question: "the app reads the contacts" },
-		)
-
-	## Tests and the platform only (`platform/scripts/leave-unforged.sh`): the picked file's
-	## outcome `answers` give.
-	imported_in : List(FakeHost.Answer) -> FileImport.Outcome
-	imported_in = |answers|
-		only(
-			answers.keep_oks(
-				|answer| match answer {
-					Imported(outcome) => Ok(outcome)
-					_ => Err(OtherKind)
-				},
-			),
-			{ kind: "Imported", question: "the app imports a file" },
-		)
-
-	## Tests and the platform only (`platform/scripts/leave-unforged.sh`): the load `answers` give.
-	loaded_in : List(FakeHost.Answer) -> Storage.Loaded
-	loaded_in = |answers|
-		only(
-			answers.keep_oks(
-				|answer| match answer {
-					Loaded(loaded) => Ok(loaded)
-					_ => Err(OtherKind)
-				},
-			),
-			{ kind: "Loaded", question: "the app loads what it saved" },
-		)
-
-	## Tests and the platform only (`platform/scripts/leave-unforged.sh`): the save's outcome
-	## `answers` give.
-	saved_in : List(FakeHost.Answer) -> Storage.Saved
-	saved_in = |answers|
-		only(
-			answers.keep_oks(
-				|answer| match answer {
-					Saved(saved) => Ok(saved)
-					_ => Err(OtherKind)
-				},
-			),
-			{ kind: "Saved", question: "the app saves" },
-		)
-
-	## Tests and the platform only (`platform/scripts/leave-unforged.sh`): today, as `answers` give it.
-	date_in : List(FakeHost.Answer) -> Dates.Date
-	date_in = |answers|
-		only(
-			answers.keep_oks(
-				|answer| match answer {
-					Date(date) => Ok(date)
-					_ => Err(OtherKind)
-				},
-			),
-			{ kind: "Date", question: "the app asks today's date" },
-		)
-
-	## Tests and the platform only (`platform/scripts/leave-unforged.sh`): access to
-	## notifications, as `answers` give it, for a check or a prompt.
-	notification_status_in : List(FakeHost.Answer) -> Notifications.Status
-	notification_status_in = |answers|
-		only(
-			answers.keep_oks(
-				|answer| match answer {
-					NotificationStatus(status) => Ok(status)
-					_ => Err(OtherKind)
-				},
-			),
-			{ kind: "NotificationStatus", question: "the app asks about notifications" },
-		)
-
-	## Tests and the platform only (`platform/scripts/leave-unforged.sh`): what came of
-	## scheduling, as `answers` give it.
-	notification_outcome_in : List(FakeHost.Answer) -> Notifications.Outcome
-	notification_outcome_in = |answers|
-		only(
-			answers.keep_oks(
-				|answer| match answer {
-					NotificationOutcome(outcome) => Ok(outcome)
-					_ => Err(OtherKind)
-				},
-			),
-			{ kind: "NotificationOutcome", question: "the app schedules notifications" },
 		)
 
 	## Tests and the platform only (`platform/scripts/leave-unforged.sh`): the messages a host
@@ -184,6 +75,102 @@ FakeHost := [].{
 			Takes({ opened: heard_as, .. }) => [heard_as(file)]
 		}
 }
+
+status_in : List(FakeHost.Answer) -> AddressBook.Status
+status_in = |answers|
+	only(
+		answers.keep_oks(
+			|answer| match answer {
+				Status(status) => Ok(status)
+				_ => Err(OtherKind)
+			},
+		),
+		{ kind: "Status", question: "the app asks about access" },
+	)
+
+fetched_in : List(FakeHost.Answer) -> AddressBook.Fetched
+fetched_in = |answers|
+	only(
+		answers.keep_oks(
+			|answer| match answer {
+				Fetched(fetched) => Ok(fetched)
+				_ => Err(OtherKind)
+			},
+		),
+		{ kind: "Fetched", question: "the app reads the contacts" },
+	)
+
+imported_in : List(FakeHost.Answer) -> FileImport.Outcome
+imported_in = |answers|
+	only(
+		answers.keep_oks(
+			|answer| match answer {
+				Imported(outcome) => Ok(outcome)
+				_ => Err(OtherKind)
+			},
+		),
+		{ kind: "Imported", question: "the app imports a file" },
+	)
+
+loaded_in : List(FakeHost.Answer) -> Storage.Loaded
+loaded_in = |answers|
+	only(
+		answers.keep_oks(
+			|answer| match answer {
+				Loaded(loaded) => Ok(loaded)
+				_ => Err(OtherKind)
+			},
+		),
+		{ kind: "Loaded", question: "the app loads what it saved" },
+	)
+
+saved_in : List(FakeHost.Answer) -> Storage.Saved
+saved_in = |answers|
+	only(
+		answers.keep_oks(
+			|answer| match answer {
+				Saved(saved) => Ok(saved)
+				_ => Err(OtherKind)
+			},
+		),
+		{ kind: "Saved", question: "the app saves" },
+	)
+
+date_in : List(FakeHost.Answer) -> Dates.Date
+date_in = |answers|
+	only(
+		answers.keep_oks(
+			|answer| match answer {
+				Date(date) => Ok(date)
+				_ => Err(OtherKind)
+			},
+		),
+		{ kind: "Date", question: "the app asks today's date" },
+	)
+
+notification_status_in : List(FakeHost.Answer) -> Notifications.Status
+notification_status_in = |answers|
+	only(
+		answers.keep_oks(
+			|answer| match answer {
+				NotificationStatus(status) => Ok(status)
+				_ => Err(OtherKind)
+			},
+		),
+		{ kind: "NotificationStatus", question: "the app asks about notifications" },
+	)
+
+notification_outcome_in : List(FakeHost.Answer) -> Notifications.Outcome
+notification_outcome_in = |answers|
+	only(
+		answers.keep_oks(
+			|answer| match answer {
+				NotificationOutcome(outcome) => Ok(outcome)
+				_ => Err(OtherKind)
+			},
+		),
+		{ kind: "NotificationOutcome", question: "the app schedules notifications" },
+	)
 
 ## The one answer of its kind a test gave; stops, naming the kind, when there is none for the
 ## app's question, or more than one.
