@@ -16,5 +16,7 @@ if sim_test "$@" > "$work/test.log" 2>&1; then
 else
     echo "FAIL the swiped card:"
     tr -s ' ' < "$work/test.log" | grep -aE "error:|Test Case .* (passed|failed)" | cut -c1-400 | head -30
+    # No test ran: the log's end says why.
+    grep -aqE "Test Case .* (passed|failed)" "$work/test.log" || tail -30 "$work/test.log" | cut -c1-400
     exit 1
 fi

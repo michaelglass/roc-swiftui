@@ -1,5 +1,5 @@
 # Sourced by the tests that run an example on an iOS simulator made for the run (picker-sim,
-# reminders-sim, swipe-sim), after `set -euo pipefail` and with $here, the test's folder. It never
+# reminders-sim, swipe-sim, swipe-down-sim), after `set -euo pipefail` and with $here, the test's folder. It never
 # touches a simulator it did not make, and deletes that one at the end.
 platform="$(cd "$here/../.." && pwd)"
 root="$(cd "$platform/.." && pwd)"
@@ -35,7 +35,13 @@ sim_project() {
 # meanwhile and is up when this returns.
 sim_build() {
     device=$(xcrun simctl create "Tree platform $1" "iPhone Air")
-    xcrun simctl boot "$device"
+    # A busy Mac can be too slow to start one ("launchd failed to respond"); it is up a try later.
+    local tries=1
+    until xcrun simctl boot "$device"; do
+        if [ "$tries" -ge 5 ]; then exit 1; fi
+        tries=$((tries + 1))
+        sleep 20
+    done
     build=(-project "$work/project/$1.xcodeproj" -scheme "$1" -destination "id=$device" -derivedDataPath "$work/derived")
     xcodebuild build-for-testing "${build[@]}" > "$work/build.log" 2>&1 || {
         grep -E "error|warning: .*\.swift" "$work/build.log" >&2 || tail -40 "$work/build.log" >&2
