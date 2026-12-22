@@ -9,7 +9,7 @@
 - feat: check, ask for and read the address book (`Effect.check_contacts`, `ask_contacts`,
   `read_contacts`), with permission only an answer gives (`AddressBook.Asker`,
   `AddressBook.Reader`), and limited access said apart from full (`AddressBook.Reach`).
-- feat: read each contact's birthday (`AddressBook.Birthday`: a real date, its `Month` and `Day`
+- feat: read each contact's birthday (`AddressBook.Birthday`: a real date, its `Dates.Month` and `Dates.Day`
   in range, its year `Known` or `Unknown`, Feb 29 with no year or in a leap year) and postal
   addresses (`AddressBook.PostalAddress`, every field iOS keeps, state included, as iOS gives
   them, with a typed `AddressBook.Label`: `Home`, `Work`, `School`, `Other`, `Custom` or
@@ -40,7 +40,7 @@
   answer gives (`Notifications.Asker`, `Notifications.Scheduler`). Each set takes the place of the one
   before; the answer counts those that wait, those already past, and those beyond the 64 iOS holds.
   `Dates.Time` is a time of day. No Info.plist key. `Services` takes a `notifications`
-  (`LiveNotifications`), so every host must hand one over.
+  (`LiveNotifications`).
 - feat: keep bytes under a name between launches (`Effect.save`, `Effect.load`, service `Storage`):
   a load answers `Storage.Loaded` (`NothingSaved`, `Loaded(bytes)` or `Unreadable(why)`), a save
   `Storage.Saved` (`Saved` or `Unsaved(why)`). A save is whole or not at all, and saves and loads are
@@ -58,7 +58,8 @@
 - feat: test an app's effects in Roc with `FakeHost.answered` and `FakeHost.settled`, given only
   the answers the app asks for (`FakeHost.Answer`: `Status`, `Fetched`, `Imported`); a question
   with no answer given stops the test, naming the kind.
-- feat: host the app in Swift with `TreeApp`, given every service (`Services`); tests hand fakes.
+- feat: host the app in Swift with `TreeApp`, given every service (`Services`; `Services.live()` is
+  the phone's own); tests hand fakes. The host makes only the services the app declares.
 - feat: bridge the Swift host with `host/Bridging.h`.
 - test: drive the live document picker with an XCUITest, and open a vCard into the app, on a
   simulator made for the run (`mise run platform-picker-sim`, not in check).

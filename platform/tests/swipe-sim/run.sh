@@ -9,7 +9,7 @@ set -euo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"
 source "$here/../sim.sh"
 
-sim_project gallery SwipeUITests.swift
+sim_project examples/gallery/main.roc SwipeUITests.swift
 sim_build GalleryWindow
 if sim_test "$@" > "$work/test.log" 2>&1; then
     grep -aE "Test Case .* passed" "$work/test.log" | sed -E 's/.*SwipeUITests ([A-Za-z]+)\].*/ok a finger on the card: \1/'

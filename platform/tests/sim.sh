@@ -14,18 +14,20 @@ cleanup() {
 }
 trap cleanup EXIT
 
-# `sim_project example file…`: the example's archive and glue, and an Xcode project of them from
-# the test's project.yml and its own `file`s.
+# `sim_project app file…`: the archive and glue of `app` (its main.roc, from platform/), and an Xcode
+# project of them from the test's project.yml, what they all share (sim.yml) and its own `file`s.
 sim_project() {
-    local example=$1 tree="$root/packages/tree" roc="${ROC:-$root/scripts/roc.sh}" file
+    local app=$1 tree="$root/packages/tree" roc="${ROC:-$root/scripts/roc.sh}" file
     shift
-    "$roc" build --opt=dev --target=arm64mac --output="$work/mac.a" "$platform/examples/$example/main.roc" > /dev/null
+    "$roc" build --opt=dev --target=arm64mac --output="$work/mac.a" "$platform/$app" > /dev/null
     "$tree/scripts/ios-archive.sh" "$work/mac.a" "$work/app.a" > /dev/null
     "$roc" glue "$root/glue/SwiftGlue.roc" "$work" "$platform/main.roc" > /dev/null
     cp "$tree/runtime/Runtime.c" "$work/Runtime.c"
     mkdir "$work/project"
     for file in "$@"; do cp "$here/$file" "$work/project/"; done
-    sed -e "s|WORK|$work|g" -e "s|ROOT|$root|g" "$here/project.yml" > "$work/project/project.yml"
+    for file in "$here/project.yml" "$platform/tests/sim.yml"; do
+        sed -e "s|WORK|$work|g" -e "s|ROOT|$root|g" "$file" > "$work/project/$(basename "$file")"
+    done
     xcodegen generate --spec "$work/project/project.yml" --quiet
 }
 

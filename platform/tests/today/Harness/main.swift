@@ -25,9 +25,7 @@ func run() async {
         let dates = FakeDates()
         let shown = Shown()
         let app = TreeApp(
-            services: Services(
-                addressBook: FakeAddressBook(.denied), settings: FakeSettings(), fileImport: FakeFileImport(),
-                storage: FakeStorage(), dates: dates, notifications: FakeNotifications()),
+            services: .fake(dates: dates),
             roc: roc, info: [:], draw: shown.apply)
         // SwiftUI says a scene is active as it launches: no return.
         app.scene(.active)

@@ -15,7 +15,7 @@ here="$(cd "$(dirname "$0")" && pwd)"
 source "$here/../sim.sh"
 
 bundle=example.tree-platform.contacts-window
-sim_project contacts App.swift Info.plist PickerUITests.swift
+sim_project examples/contacts/main.roc App.swift Info.plist PickerUITests.swift
 sim_build ContactsWindow
 xcrun simctl install "$device" "$work/derived/Build/Products/Debug-iphonesimulator/ContactsWindow.app"
 documents="$(xcrun simctl get_app_container "$device" "$bundle" data)/Documents"

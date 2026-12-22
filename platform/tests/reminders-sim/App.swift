@@ -1,24 +1,8 @@
-// The reminders example in a window, for its UI test (run.sh): the generic platform's host with the
-// live services, and what Roc shows drawn as plain texts, with a button for each event the test
-// sends.
+// The app of typed times (main.roc) in a window, for its UI test (run.sh): the generic platform's
+// host with the live services.
 import SwiftUI
 
-/// The screen as the patches leave it; SwiftUI redraws on each turn.
-@MainActor
-@Observable
-final class Screen {
-    @ObservationIgnored private let shown = Shown()
-    /// Every text, in order.
-    private(set) var texts: [String] = []
-
-    /// Applies one turn's patches.
-    func apply(_ bytes: [UInt8]) {
-        shown.apply(bytes)
-        texts = shown.texts
-    }
-}
-
-/// The reminders example in a window.
+/// The app in a window.
 @main
 struct RemindersWindowApp: App {
     @State private var screen: Screen
@@ -31,29 +15,29 @@ struct RemindersWindowApp: App {
         _screen = State(initialValue: screen)
         _app = State(
             initialValue: TreeApp(
-                services: Services(
-                    addressBook: LiveAddressBook(), settings: LiveSettings(),
-                    fileImport: LiveFileImport.overForegroundScene(), storage: LiveStorage(),
-                    dates: LiveDates(), notifications: LiveNotifications()),
-                roc: RocThread(stackSize: 8 << 20),
+                services: .live(), roc: RocThread(stackSize: 8 << 20),
                 // A boundary: Bundle's Info.plist is a property list, there for every app bundle.
                 info: Bundle.main.infoDictionary ?? [:], draw: screen.apply))
     }
 
-    /// The one window: what Roc shows, and the test's buttons.
+    /// The one window: what Roc shows, with the times the test types.
     var body: some Scene {
         WindowGroup {
-            VStack(spacing: 24) {
-                Text(screen.texts.first ?? "")
-                Button("Allow") { app.event([1], "action") }
-                Button("Next two minutes") { app.event([1], "text", Array(Self.times([1, 2]).utf8)) }
-                Button("Tomorrow") { app.event([1], "text", Array(Self.times([24 * 60]).utf8)) }
+            VStack {
+                if let root = screen.root {
+                    NodeView(node: root, path: [], typing: Self.typing) { app.event($0, $1, $2) }
+                }
             }
             .onChange(of: phase) { app.scene(phase) }
         }
     }
 
-    /// The times `minutes` from now, as the example reads them typed.
+    private static let typing = [
+        Typing(label: "Next two minutes") { times([1, 2]) },
+        Typing(label: "Tomorrow") { times([24 * 60]) },
+    ]
+
+    /// The times `minutes` from now, as the app reads them typed.
     private static func times(_ minutes: [Int]) -> String {
         let format = DateFormatter()
         format.locale = Locale(identifier: "en_US_POSIX")

@@ -20,6 +20,7 @@ run = [
     "scripts/roc.sh check platform/examples/kept/main.roc",
     "scripts/roc.sh check platform/examples/today/main.roc",
     "scripts/roc.sh check platform/examples/reminders/main.roc",
+    "scripts/roc.sh check platform/tests/reminders-sim/main.roc",
     "scripts/roc.sh check platform/examples/gallery/main.roc",
     "scripts/roc.sh check packages/ui/roc/main.roc",
     "scripts/roc.sh check packages/ui/gen/Gen.roc",
@@ -30,6 +31,7 @@ description = "Run the Roc expects and the glue spec's"
 run = [
     "scripts/roc.sh test packages/tree/roc/main.roc",
     "scripts/roc.sh test packages/ui/roc/main.roc",
+    "scripts/roc.sh test platform/tests/reminders-sim/main.roc",
     "scripts/roc.sh test packages/ui/gen/GenTest.roc",
     "scripts/roc.sh test glue/SwiftGlue.roc",
 ]
@@ -103,7 +105,7 @@ description = "The gallery's swiped card driven by an XCUITest: swipes, a short 
 run = "platform/tests/swipe-sim/run.sh"
 
 [tasks.platform-reminders-sim]
-description = "The reminders example's notifications seen as banners by an XCUITest, on a simulator made for the run (about five minutes; not in check; run it under a lock that keeps other simulator runs out)"
+description = "Notifications seen as banners by an XCUITest, on a simulator made for the run (about five minutes; not in check; run it under a lock that keeps other simulator runs out)"
 run = "platform/tests/reminders-sim/run.sh"
 
 [tasks.swift-lint]

@@ -23,17 +23,21 @@ let roc = RocThread(stackSize: 8 << 20)
 func start(_ notifications: FakeNotifications) -> (TreeApp, Shown) {
     let shown = Shown()
     let app = TreeApp(
-        services: Services(
-            addressBook: FakeAddressBook(.denied), settings: FakeSettings(), fileImport: FakeFileImport(),
-            storage: FakeStorage(), dates: FakeDates(), notifications: notifications),
+        services: .fake(notifications: notifications),
         roc: roc, info: [:], draw: shown.apply)
     return (app, shown)
 }
 
 /// The person leaves the app and comes back.
 @MainActor
-func returned(_ app: TreeApp) async {
+func leaveAndReturn(_ app: TreeApp) {
     for phase: ScenePhase in [.inactive, .background, .inactive, .active] { app.scene(phase) }
+}
+
+/// The same, and every answer has come.
+@MainActor
+func returned(_ app: TreeApp) async {
+    leaveAndReturn(app)
     await app.idle()
 }
 
@@ -57,10 +61,12 @@ func run() async {
         check("a return schedules them again", phone.sets.count == 2, "\(phone.sets)")
         // Two sets asked at once, the first the slower.
         phone.delays = [50, 0]
-        app.event([1], "text", Array("2027-02-01 09:00".utf8))
-        app.event([1], "text", Array("2027-02-01 09:00\n2027-02-02 09:00".utf8))
+        leaveAndReturn(app)
+        leaveAndReturn(app)
         await app.idle()
-        check("the newest set lands last", phone.sets.suffix(2).map(\.count) == [1, 2], "\(phone.sets)")
+        check(
+            "a set waits for the one before it", phone.sets.count == 4 && phone.most == 1,
+            "\(phone.sets.count) sets, \(phone.most) at once")
         phone.failure = "no room"
         await returned(app)
         check("a set iOS refuses says why", shown.texts == ["Failed: no room"], "shows \(shown.texts)")
@@ -73,7 +79,8 @@ func run() async {
         var app: TreeApp? = start(phone).0
         await app?.idle()
         phone.delays = [50]
-        app?.event([1], "text", Array("2027-02-01 09:00".utf8))
+        if let app { leaveAndReturn(app) }
+        while phone.taking == 0 { await Task.yield() }
         app = nil
         for _ in 0..<1000 where phone.sets.count < 2 { await Task.yield() }
         check("the app goes with a set in flight: it still lands", phone.sets.count == 2, "\(phone.sets)")

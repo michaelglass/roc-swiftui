@@ -101,9 +101,7 @@ func launched(
 ) async -> (TreeApp, Shown) {
     let shown = Shown()
     let app = TreeApp(
-        services: Services(
-            addressBook: contacts, settings: settings, fileImport: files, storage: FakeStorage(),
-            dates: FakeDates(), notifications: FakeNotifications()),
+        services: .fake(addressBook: contacts, settings: settings, fileImport: files),
         roc: roc, info: info, draw: shown.apply)
     await app.idle()
     return (app, shown)
@@ -218,13 +216,29 @@ func run() async {
             "opened \(settings.opens - before), shows \(shown.texts)")
     }
     do {
+        var made: [String] = []
+        func noted<Made>(_ name: String, _ service: Made) -> Made {
+            made.append(name)
+            return service
+        }
+        let app = TreeApp(
+            services: .fake(
+                addressBook: noted("addressBook", FakeAddressBook(.denied)),
+                settings: noted("settings", FakeSettings()),
+                fileImport: noted("fileImport", FakeFileImport()), storage: noted("storage", FakeStorage()),
+                dates: noted("dates", FakeDates()), notifications: noted("notifications", FakeNotifications())),
+            roc: roc, info: info, draw: Shown().apply)
+        check(
+            "a launch makes the services the app declares, used yet or not, and no other",
+            made == ["addressBook", "settings", "fileImport"], "\(made)")
+        await app.idle()
+    }
+    do {
         // The prompt is up, never answered, when the app goes: the question's box goes with it.
         let before = contacts_live_blocks()
         let contacts = FakeAddressBook(.notDetermined, prompt: .leftUp)
         var app: TreeApp? = TreeApp(
-            services: Services(
-                addressBook: contacts, settings: settings, fileImport: FakeFileImport(), storage: FakeStorage(),
-                dates: FakeDates(), notifications: FakeNotifications()),
+            services: .fake(addressBook: contacts),
             roc: roc, info: info, draw: Shown().apply)
         await app?.idle()
         app?.event([0, 1], "action")
@@ -239,9 +253,7 @@ func run() async {
         let before = contacts_live_blocks()
         let files = FakeFileImport(.leftUp)
         var app: TreeApp? = TreeApp(
-            services: Services(
-                addressBook: FakeAddressBook(.denied), settings: settings, fileImport: files, storage: FakeStorage(),
-                dates: FakeDates(), notifications: FakeNotifications()),
+            services: .fake(fileImport: files),
             roc: roc, info: info, draw: Shown().apply)
         await app?.idle()
         app?.event([1, 0], "action")

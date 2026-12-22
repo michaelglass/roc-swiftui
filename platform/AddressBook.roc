@@ -8,6 +8,8 @@
 ## platform's own `access_of` and `read_of` are public: `platform/scripts/leave-unforged.sh`, a
 ## lint, keeps app code to the answers.) (`Effect.check_contacts`, `Effect.ask_contacts`, `Effect.read_contacts` are
 ## the effects; the host answers each as a turn of its own.)
+import Dates
+
 AddressBook := [].{
 
 	## Access as the host reports it, in iOS's own words (`CNAuthorizationStatus`): not yet asked,
@@ -77,105 +79,36 @@ AddressBook := [].{
 	## A birthday that is a real date: a day the month has, in a year if one is known. Feb 29 is a
 	## birthday with no year, or in a leap year. Only `Birthday.of` makes one, so none is Feb 30 or
 	## the 31st of a 30-day month.
-	Birthday :: { month : AddressBook.Month, day : AddressBook.Day, year : AddressBook.Year }.{
+	Birthday :: { month : Dates.Month, day : Dates.Day, year : AddressBook.Year }.{
 		is_eq : _
 
 		## The birthday on `day` of `month`, in `year`, if that date exists: refused (`Impossible`)
 		## when the month has no such day that year, the day is 0, or a known year is 0.
-		of : AddressBook.Month, U8, AddressBook.Year -> Try(AddressBook.Birthday, [Impossible])
+		of : Dates.Month, U8, AddressBook.Year -> Try(AddressBook.Birthday, [Impossible])
 		of = |in_month, on_day, in_year| {
-			known_year_exists =
+			# Every day of any year is a day of 2000, a leap year.
+			checked_in =
 				match in_year {
-					Known(number) => number >= 1
-					Unknown => Bool.True
+					Known(number) => number
+					Unknown => 2000
 				}
-			if known_year_exists and on_day >= 1 and on_day <= in_month.days(in_year) {
-				Ok({ month: in_month, day: { day: on_day }, year: in_year })
-			} else {
-				Err(Impossible)
+			match Dates.Date.of(checked_in, in_month, on_day) {
+				Ok(date) => Ok({ month: date.month(), day: date.day(), year: in_year })
+				Err(Impossible) => Err(Impossible)
 			}
 		}
 
 		## The month.
-		month : AddressBook.Birthday -> AddressBook.Month
+		month : AddressBook.Birthday -> Dates.Month
 		month = |birthday| birthday.month
 
 		## The day of the month.
-		day : AddressBook.Birthday -> AddressBook.Day
+		day : AddressBook.Birthday -> Dates.Day
 		day = |birthday| birthday.day
 
 		## The year, or `Unknown` for a birthday kept as a month and day.
 		year : AddressBook.Birthday -> AddressBook.Year
 		year = |birthday| birthday.year
-	}
-
-	## A month of the year.
-	Month := [January, February, March, April, May, June, July, August, September, October, November, December].{
-		is_eq : _
-
-		## The month's number, January 1 to December 12.
-		to_u8 : AddressBook.Month -> U8
-		to_u8 = |month|
-			match month {
-				January => 1
-				February => 2
-				March => 3
-				April => 4
-				May => 5
-				June => 6
-				July => 7
-				August => 8
-				September => 9
-				October => 10
-				November => 11
-				December => 12
-			}
-
-		## The month numbered `number` (1 to 12), if there is one.
-		from_i64 : I64 -> Try(AddressBook.Month, [NoSuchMonth])
-		from_i64 = |number|
-			match number {
-				1 => Ok(January)
-				2 => Ok(February)
-				3 => Ok(March)
-				4 => Ok(April)
-				5 => Ok(May)
-				6 => Ok(June)
-				7 => Ok(July)
-				8 => Ok(August)
-				9 => Ok(September)
-				10 => Ok(October)
-				11 => Ok(November)
-				12 => Ok(December)
-				_ => Err(NoSuchMonth)
-			}
-
-		## How many days the month has in `year`: February has 29 in a leap year, and in a year not
-		## known (a birthday on Feb 29 with no year is a real one).
-		days : AddressBook.Month, AddressBook.Year -> U8
-		days = |month, year|
-			match month {
-				February =>
-					match year {
-						Known(number) => if (number % 4 == 0 and number % 100 != 0) or number % 400 == 0 {
-							29
-						} else {
-							28
-						}
-						Unknown => 29
-					}
-				April | June | September | November => 30
-				January | March | May | July | August | October | December => 31
-			}
-	}
-
-	## A day of a month, 1 to 31. Only `Birthday.of` makes one, with its month.
-	Day :: { day : U8 }.{
-		is_eq : _
-
-		## The day's number.
-		to_u8 : AddressBook.Day -> U8
-		to_u8 = |day| day.day
 	}
 
 	## A birthday's year: known, or not (iOS keeps a birthday as a month and day alone).
@@ -297,7 +230,7 @@ AddressBook := [].{
 	date_of = |parts|
 		match parts {
 			{ year, month: Given(month), day: Given(day) } =>
-				match (AddressBook.Month.from_i64(month), day.to_u8_try(), AddressBook.year_of(year)) {
+				match (Dates.Month.from_i64(month), day.to_u8_try(), AddressBook.year_of(year)) {
 					(Ok(in_month), Ok(on_day), Ok(in_year)) => AddressBook.Birthday.of(in_month, on_day, in_year)
 					_ => Err(Impossible)
 				}

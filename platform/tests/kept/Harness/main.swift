@@ -21,9 +21,7 @@ let roc = RocThread(stackSize: 8 << 20)
 func start(_ storage: any StorageService) -> (TreeApp, Shown) {
     let shown = Shown()
     let app = TreeApp(
-        services: Services(
-            addressBook: FakeAddressBook(.denied), settings: FakeSettings(), fileImport: FakeFileImport(),
-            storage: storage, dates: FakeDates(), notifications: FakeNotifications()),
+        services: .fake(storage: storage),
         roc: roc, info: [:], draw: shown.apply)
     return (app, shown)
 }

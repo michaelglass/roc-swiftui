@@ -16,6 +16,9 @@ final class FakeNotifications: NotificationsService {
     /// How many turns of the main actor the next sets take, one each; then none.
     var delays: [Int] = []
     private(set) var asks = 0
+    /// The sets being taken now, and the most there were at once.
+    private(set) var taking = 0
+    private(set) var most = 0
     /// Each set the phone took, in order: the titles that wait.
     private(set) var sets: [[String]] = []
 
@@ -33,6 +36,9 @@ final class FakeNotifications: NotificationsService {
     }
 
     func replace(with waiting: [Notifications.Planned]) async throws {
+        taking += 1
+        most = max(most, taking)
+        defer { taking -= 1 }
         let delay = delays.isEmpty ? 0 : delays.removeFirst()
         for _ in 0..<delay { await Task.yield() }
         if let failure { throw Refusal(errorDescription: failure) }

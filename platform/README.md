@@ -60,7 +60,8 @@ init = || ({ count: 0, note: "" }, [])
    book) and stops, naming the key, if not. `Settings`, `FileImport`, `Storage`, `Dates` and
    `Notifications` need no key (opening Settings, keeping the app's own files and reading the clock
    ask nothing, picking a file is the permission, and iOS's prompt for notifications has its own words), and are declared all the same. An effect of an undeclared
-   service stops the app.
+   service stops the app, and the host never makes one: an app that does not declare
+   `Notifications` leaves the phone's notification centre to its own Swift.
 <!-- snippet: platform/examples/contacts/main.roc#services -->
 ```roc
 ## The native services the list uses: the address book, Settings once access is denied, and a
@@ -166,7 +167,7 @@ update = |model, msg|
 	}
 ```
 8. **Ask for today's date** with `Effect.today`: a real Gregorian date in the phone's time zone, its
-   month and day a birthday's types, so the two compare. It is only true until midnight, so ask
+   month and day (`Dates.Month`, `Dates.Day`) a birthday's too, so the two compare. It is only true until midnight, so ask
    again when the person comes back: `foreground` names the message for that, which a launch, or
    Control Centre pulled over the app, does not send:
 <!-- snippet: platform/examples/today/main.roc#today -->
@@ -216,7 +217,6 @@ update = |model, msg|
 		Answered(Denied) => ({ ..model, reminders: Off }, [])
 		Answered(Allowed(scheduler)) => scheduling(model, scheduler)
 		Came(came) => (came_of(model, came), [])
-		Typed(words) => typed(model, words)
 	}
 
 ## Every card's reminder, in place of the ones before.
@@ -247,18 +247,16 @@ expect FakeHost.settled(init(), program, [Status(Full), Fetched(Read({ reach: Al
 ```sh
 clang -c -target "$target" -isysroot "$sdk" -Wall -Wextra -Werror -I "$work" "$tree/runtime/Runtime.c" -o "$work/Runtime.o"
 ```
-12. **Start the app on iOS with `TreeApp`**, handing it every service, the thread Roc runs on,
+12. **Start the app on iOS with `TreeApp`**, handing it the services, the thread Roc runs on,
    the app's `Info.plist` and what draws each turn's patches (here into `packages/ui`'s
-   `RocTree`). `LiveFileImport` shows its picker over a view controller it asks for when a file
-   is asked for: `overForegroundScene()` takes the frontmost one of the scene in the foreground.
+   `RocTree`). `Services.live()` is every live one; hand `Services(…)` each by name to put one of
+   your own in. Whichever, the host makes only those the app declares. The file picker shows over
+   the frontmost view controller of the scene in the foreground.
 <!-- snippet: platform/examples/gallery/ios/main.swift#start -->
 ```swift
 _app = State(
     initialValue: TreeApp(
-        services: Services(
-            addressBook: LiveAddressBook(), settings: LiveSettings(),
-            fileImport: LiveFileImport.overForegroundScene(), storage: LiveStorage(),
-            dates: LiveDates(), notifications: LiveNotifications()),
+        services: .live(),
         roc: RocThread(stackSize: 8 << 20),
         // A boundary: Bundle's Info.plist is a property list, there for every app bundle.
         info: Bundle.main.infoDictionary ?? [:], draw: screen.apply))
@@ -282,6 +280,6 @@ _app = State(
   `simctl openurl` is read and shown. Not part of `mise run check`.
 - `mise run platform-swipe-sim`: the gallery on a new simulator, its card swiped, dragged short and
   scrolled past by an XCUITest. Not part of `mise run check`.
-- `mise run platform-reminders-sim`: the reminders example on a new simulator: iOS's prompt allowed, a
+- `mise run platform-reminders-sim`: notifications at typed times (`tests/reminders-sim`) on a new simulator: iOS's prompt allowed, a
   banner seen with the app open and one from the Home Screen, and a set replaced before it showed.
   About five minutes. Not part of `mise run check`.

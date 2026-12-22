@@ -1,8 +1,7 @@
 ## Cards to post, and a notification for each on its day, scheduled anew each time the app is
-## opened. The example of the platform's notifications, and their tests' fixture.
+## opened. The example of the platform's notifications.
 app [program] { pf: platform "../../main.roc", tree: "../../../packages/tree/roc/main.roc" }
 
-import pf.AddressBook
 import pf.Dates
 import pf.Effect
 import pf.FakeHost
@@ -26,7 +25,6 @@ Msg : [
 	Allow(Notifications.Asker),
 	Answered(Notifications.Access),
 	Came(Try(Notifications.Scheduled, Notifications.Unscheduled)),
-	Typed(Str),
 ]
 
 program = { init, update, view, services, opening, foreground }
@@ -55,7 +53,6 @@ update = |model, msg|
 		Answered(Denied) => ({ ..model, reminders: Off }, [])
 		Answered(Allowed(scheduler)) => scheduling(model, scheduler)
 		Came(came) => (came_of(model, came), [])
-		Typed(words) => typed(model, words)
 	}
 
 ## Every card's reminder, in place of the ones before.
@@ -77,44 +74,6 @@ came_of = |model, came|
 		_ => model
 	}
 
-## A card for each time typed ("2026-12-31 09:00", a line each), in place of the ones before; words
-## that are no time change nothing.
-typed : Model, Str -> (Model, List(Effect(Msg)))
-typed = |model, words|
-	match model.reminders {
-		On({ scheduler, .. }) => {
-			times = words.split_on("\n").keep_oks(time_of)
-			if (times.is_empty()) (model, []) else scheduling({ ..model, cards: times.map(|{ date, time }| { title: "Post a card", body: "Due at ${two(time.hour())}:${two(time.minute())}", date, time }) }, scheduler)
-		}
-		_ => (model, [])
-	}
-
-## The date and time in "2026-12-31 09:00".
-time_of : Str -> Try({ date : Dates.Date, time : Dates.Time }, [NoTime])
-time_of = |words|
-	match words.split_on(" ").map(|part| part.split_on(if (part.contains(":")) ":" else "-")) {
-		[[year, month, day], [hour, minute]] =>
-			match (U16.from_str(year), I64.from_str(month), U8.from_str(day), U8.from_str(hour), U8.from_str(minute)) {
-				(Ok(in_year), Ok(in_month), Ok(on_day), Ok(at_hour), Ok(at_minute)) => time_at(in_year, in_month, on_day, at_hour, at_minute)
-				_ => Err(NoTime)
-			}
-		_ => Err(NoTime)
-	}
-
-time_at : U16, I64, U8, U8, U8 -> Try({ date : Dates.Date, time : Dates.Time }, [NoTime])
-time_at = |year, month, day, hour, minute|
-	match (AddressBook.Month.from_i64(month), Dates.Time.of(hour, minute)) {
-		(Ok(in_month), Ok(time)) =>
-			match Dates.Date.of(year, in_month, day) {
-				Ok(date) => Ok({ date, time })
-				Err(_) => Err(NoTime)
-			}
-		_ => Err(NoTime)
-	}
-
-two : U8 -> Str
-two = |number| if (number < 10) "0${number.to_str()}" else number.to_str()
-
 ada : Notifications.Notification
 ada = { title: "Post Ada's card", body: "Her birthday is on Friday", date: real(2027, January, 5), time: nine }
 
@@ -124,7 +83,7 @@ ben = { title: "Post Ben's card", body: "His birthday is on Monday", date: real(
 nine : Dates.Time
 nine = Dates.Time.of(9, 0) ?? crash "reminders: nine is a time"
 
-real : U16, AddressBook.Month, U8 -> Dates.Date
+real : U16, Dates.Month, U8 -> Dates.Date
 real = |year, month, day| Dates.Date.of(year, month, day) ?? crash "reminders: the cards' dates are real"
 
 view : Model -> Tree.Node(Msg)
@@ -137,7 +96,7 @@ view = |model|
 			NotAsked(asker) => [line("Not asked"), Tree.hearing("ui-button", [], [Tree.tap("action", Allow(asker))], [Text("Remind me")])]
 			Asking => [line("Asking")]
 			Off => [line("Notifications are off")]
-			On({ last, .. }) => [line(last_words(last)), Tree.hearing("ui-text-area", [], [Tree.typed("text", |words| Typed(words))], [])]
+			On({ last, .. }) => [line(last_words(last))]
 		},
 	)
 
@@ -169,10 +128,3 @@ expect says(FakeHost.settled(init(), program, [NotificationStatus(Allowed), Noti
 expect says(FakeHost.settled(init(), program, [NotificationStatus(Allowed), NotificationOutcome(Failed("full"))])) == "Failed: full"
 # Turned off in Settings after the check.
 expect says(FakeHost.settled(init(), program, [NotificationStatus(Allowed), NotificationOutcome(Refused(Denied))])) == "Notifications are off"
-expect
-	match time_of("2026-12-31 09:05") {
-		Ok({ date, time }) => date == real(2026, December, 31) and Ok(time) == Dates.Time.of(9, 5)
-		Err(NoTime) => Bool.False
-	}
-expect time_of("2026-02-30 09:05").is_err()
-expect time_of("soon").is_err()

@@ -5,6 +5,7 @@
 app [program] { pf: platform "../../main.roc", tree: "../../../packages/tree/roc/main.roc" }
 
 import pf.AddressBook
+import pf.Dates
 import pf.Effect
 import pf.FakeHost
 import pf.FileImport
@@ -211,7 +212,7 @@ unreadable_birthday = |{ year, month, day }| {
 	"birthday unreadable: ${part(year)}-${part(month)}-${part(day)}"
 }
 
-month_name : AddressBook.Month -> Str
+month_name : Dates.Month -> Str
 month_name = |month|
 	match month {
 		January => "January"

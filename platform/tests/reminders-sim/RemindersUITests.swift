@@ -30,7 +30,7 @@ final class RemindersUITests: XCTestCase {
         let home = XCUIApplication(bundleIdentifier: "com.apple.springboard")
         app.launch()
         shows(app.staticTexts["Not asked"], within: 60, app, "answer before the prompt")
-        app.buttons["Allow"].tap()
+        app.buttons["Remind me"].tap()
         shows(home.alerts.buttons["Allow"], within: 20, home, "prompt")
         home.alerts.buttons["Allow"].tap()
         let waiting = app.staticTexts.matching(NSPredicate(format: "label CONTAINS ' waiting'")).firstMatch

@@ -10,10 +10,7 @@ func run() async {
     let shown = Shown()
     // readme: start
     let app = TreeApp(
-        services: Services(
-            addressBook: LiveAddressBook(), settings: LiveSettings(),
-            fileImport: LiveFileImport.overForegroundScene(), storage: LiveStorage(),
-            dates: LiveDates(), notifications: LiveNotifications()),
+        services: .live(),
         roc: RocThread(stackSize: 8 << 20),
         // A boundary: Bundle's Info.plist is a property list, there for every app bundle.
         info: Bundle.main.infoDictionary ?? [:], draw: shown.apply)

@@ -2,21 +2,84 @@
 ## whatever calendar the phone shows. It asks nothing of the person. A date is only true until
 ## midnight or the next time zone: an app that shows one asks again when it comes back to the
 ## foreground (`program.foreground`).
-import AddressBook
-
 Dates := [].{
 
-	## A real date. Only `Date.of` makes one, so none is Feb 30, or Feb 29 outside a leap year. Its
-	## month and day are a birthday's types, so the two compare as they are.
-	Date :: { year : U16, month : AddressBook.Month, day : AddressBook.Day }.{
+	## A month of the year.
+	Month := [January, February, March, April, May, June, July, August, September, October, November, December].{
+		is_eq : _
+
+		## The month's number, January 1 to December 12.
+		to_u8 : Dates.Month -> U8
+		to_u8 = |month|
+			match month {
+				January => 1
+				February => 2
+				March => 3
+				April => 4
+				May => 5
+				June => 6
+				July => 7
+				August => 8
+				September => 9
+				October => 10
+				November => 11
+				December => 12
+			}
+
+		## The month numbered `number` (1 to 12), if there is one.
+		from_i64 : I64 -> Try(Dates.Month, [NoSuchMonth])
+		from_i64 = |number|
+			match number {
+				1 => Ok(January)
+				2 => Ok(February)
+				3 => Ok(March)
+				4 => Ok(April)
+				5 => Ok(May)
+				6 => Ok(June)
+				7 => Ok(July)
+				8 => Ok(August)
+				9 => Ok(September)
+				10 => Ok(October)
+				11 => Ok(November)
+				12 => Ok(December)
+				_ => Err(NoSuchMonth)
+			}
+
+		## How many days the month has in `year`: February has 29 in a leap year.
+		days : Dates.Month, U16 -> U8
+		days = |month, year|
+			match month {
+				February => if (year % 4 == 0 and year % 100 != 0) or year % 400 == 0 {
+					29
+				} else {
+					28
+				}
+				April | June | September | November => 30
+				January | March | May | July | August | October | December => 31
+			}
+	}
+
+	## A day of a month, 1 to 31. Only `Date.of` makes one, with its month.
+	Day :: { day : U8 }.{
+		is_eq : _
+
+		## The day's number.
+		to_u8 : Dates.Day -> U8
+		to_u8 = |day| day.day
+	}
+
+	## A real date. Only `Date.of` makes one, so none is Feb 30, or Feb 29 outside a leap year, or
+	## in a year 0. A birthday's month and day (`AddressBook.Birthday`) are these, so the two compare.
+	Date :: { year : U16, month : Dates.Month, day : Dates.Day }.{
 		is_eq : _
 
 		## The date on `day` of `month` in `year`, if there is one.
-		of : U16, AddressBook.Month, U8 -> Try(Dates.Date, [Impossible])
+		of : U16, Dates.Month, U8 -> Try(Dates.Date, [Impossible])
 		of = |in_year, in_month, on_day|
-			match AddressBook.Birthday.of(in_month, on_day, Known(in_year)) {
-				Ok(real) => Ok({ year: in_year, month: real.month(), day: real.day() })
-				Err(Impossible) => Err(Impossible)
+			if in_year >= 1 and on_day >= 1 and on_day <= in_month.days(in_year) {
+				Ok({ year: in_year, month: in_month, day: { day: on_day } })
+			} else {
+				Err(Impossible)
 			}
 
 		## The year.
@@ -24,11 +87,11 @@ Dates := [].{
 		year = |date| date.year
 
 		## The month.
-		month : Dates.Date -> AddressBook.Month
+		month : Dates.Date -> Dates.Month
 		month = |date| date.month
 
 		## The day of the month.
-		day : Dates.Date -> AddressBook.Day
+		day : Dates.Date -> Dates.Day
 		day = |date| date.day
 	}
 
@@ -56,7 +119,7 @@ Dates := [].{
 	## are none are the host's mistake, and stop the app.
 	date_of : Dates.Parts -> Dates.Date
 	date_of = |{ year, month, day }|
-		match (year.to_u16_try(), AddressBook.Month.from_i64(month), day.to_u8_try()) {
+		match (year.to_u16_try(), Dates.Month.from_i64(month), day.to_u8_try()) {
 			(Ok(in_year), Ok(in_month), Ok(on_day)) =>
 				match Dates.Date.of(in_year, in_month, on_day) {
 					Ok(date) => date

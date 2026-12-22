@@ -2,7 +2,6 @@
 ## example of the platform's dates and of `foreground`, and their test's fixture.
 app [program] { pf: platform "../../main.roc", tree: "../../../packages/tree/roc/main.roc" }
 
-import pf.AddressBook
 import pf.Dates
 import pf.Effect
 import pf.FakeHost
@@ -52,7 +51,7 @@ line : Str -> Tree.Node(Msg)
 line = |words| Tree.element("ui-text", [], [Text(words)])
 
 ## A date the tests tell.
-real : U16, AddressBook.Month, U8 -> Dates.Date
+real : U16, Dates.Month, U8 -> Dates.Date
 real = |year, month, day| Dates.Date.of(year, month, day) ?? crash "today: the tests' dates are real"
 
 expect FakeHost.settled(init(), program, [Date(real(2026, December, 31))]) == Today(real(2026, December, 31))

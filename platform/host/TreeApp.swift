@@ -9,21 +9,63 @@ import Foundation
 import SwiftUI
 
 /// The native services the platform offers, one of each: a start is handed all of them, so a
-/// service the platform names cannot be missing (the compiler asks for it). Tests hand fakes.
+/// service the platform names cannot be missing (the compiler asks for it). Each is made only when
+/// the app uses it: the ones it declares (`program.services`) at launch, any other at its first
+/// use, so an app that shows no notifications leaves the phone's alone. `live()` is the phone's
+/// own; tests hand fakes.
 @MainActor
-struct Services {
+final class Services {
     /// The address book: the contacts, and access to them.
-    let addressBook: any AddressBookService
+    private(set) lazy var addressBook = makeAddressBook()
     /// The Settings app, at this app's page.
-    let settings: any SettingsService
+    private(set) lazy var settings = makeSettings()
     /// A file the person picks.
-    let fileImport: any FileImportService
+    private(set) lazy var fileImport = makeFileImport()
     /// What the app keeps between launches.
-    let storage: any StorageService
+    private(set) lazy var storage = makeStorage()
     /// Today's date.
-    let dates: any DatesService
+    private(set) lazy var dates = makeDates()
     /// What the phone shows at a time the app sets.
-    let notifications: any NotificationsService
+    private(set) lazy var notifications = makeNotifications()
+
+    private let makeAddressBook: @MainActor () -> any AddressBookService
+    private let makeSettings: @MainActor () -> any SettingsService
+    private let makeFileImport: @MainActor () -> any FileImportService
+    private let makeStorage: @MainActor () -> any StorageService
+    private let makeDates: @MainActor () -> any DatesService
+    private let makeNotifications: @MainActor () -> any NotificationsService
+
+    /// The services, each written as its value and made when it is needed.
+    init(
+        addressBook: @autoclosure @escaping @MainActor () -> any AddressBookService,
+        settings: @autoclosure @escaping @MainActor () -> any SettingsService,
+        fileImport: @autoclosure @escaping @MainActor () -> any FileImportService,
+        storage: @autoclosure @escaping @MainActor () -> any StorageService,
+        dates: @autoclosure @escaping @MainActor () -> any DatesService,
+        notifications: @autoclosure @escaping @MainActor () -> any NotificationsService
+    ) {
+        makeAddressBook = addressBook
+        makeSettings = settings
+        makeFileImport = fileImport
+        makeStorage = storage
+        makeDates = dates
+        makeNotifications = notifications
+    }
+
+    /// Makes the services the app declares. At launch, not at the first effect: a notification an
+    /// earlier run set may be due before this one asks anything.
+    fileprivate func start(_ declared: [Service]) {
+        for service in declared {
+            switch service {
+            case .addressBook: _ = addressBook
+            case .settings: _ = settings
+            case .fileImport: _ = fileImport
+            case .storage: _ = storage
+            case .dates: _ = dates
+            case .notifications: _ = notifications
+            }
+        }
+    }
 }
 
 /// The app, started. Only a started app exists; it owns Roc's model and drops it when it goes.
@@ -59,7 +101,8 @@ final class TreeApp {
     init(
         services: Services, roc: RocThread, info: [String: Any], draw: @escaping @MainActor ([UInt8]) -> Void
     ) {
-        let missing = Service.missingUsage(roc.run { Roc.programServices() }, in: info)
+        let declared = roc.run { Roc.programServices() }
+        let missing = Service.missingUsage(declared, in: info)
         if !missing.isEmpty {
             fatalError(
                 "Info.plist has no \(missing.joined(separator: ", ")): add the words iOS shows when the app asks")
@@ -71,6 +114,7 @@ final class TreeApp {
                 "Info.plist's CFBundleDocumentTypes do not match program.opening: "
                     + mismatches.joined(separator: "; "))
         }
+        services.start(declared)
         let started = roc.run { Roc.programInit() }
         opening = taken.isEmpty ? .closed : .takes
         held = started.held
