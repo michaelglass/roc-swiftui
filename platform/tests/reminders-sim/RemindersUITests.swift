@@ -13,15 +13,23 @@ final class RemindersUITests: XCTestCase {
         XCTAssertTrue(element.waitForExistence(timeout: seconds), "no \(what):\n\(app.debugDescription)")
     }
 
+    /// The simulator's notification service answers the app's first question. A new simulator's takes a
+    /// minute or so (53 seconds for an app with no Roc in it, when this was written), and more than
+    /// three on a very busy Mac.
+    @MainActor
+    func testAnswers() {
+        let app = XCUIApplication()
+        app.launch()
+        shows(app.staticTexts["Not asked"], within: 900, app, "answer from a new simulator")
+    }
+
     /// Asked, allowed, shown twice, and replaced.
     @MainActor
     func testReminders() {
         let app = XCUIApplication()
         let home = XCUIApplication(bundleIdentifier: "com.apple.springboard")
         app.launch()
-        // A new simulator answers its first question about notifications only after a minute or so (53
-        // seconds for an app with no Roc in it, when this was written).
-        shows(app.staticTexts["Not asked"], within: 180, app, "answer before the prompt")
+        shows(app.staticTexts["Not asked"], within: 60, app, "answer before the prompt")
         app.buttons["Allow"].tap()
         shows(home.alerts.buttons["Allow"], within: 20, home, "prompt")
         home.alerts.buttons["Allow"].tap()
