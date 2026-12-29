@@ -7,6 +7,6 @@ extension Services {
         Services(
             addressBook: LiveAddressBook(), settings: LiveSettings(),
             fileImport: LiveFileImport.overForegroundScene(), storage: LiveStorage(),
-            dates: LiveDates(), notifications: LiveNotifications())
+            dates: LiveDates(), notifications: LiveNotifications(), http: LiveHttp())
     }
 }

@@ -18,6 +18,8 @@ extension Service {
         case .dates: []
         // iOS's prompt has words of its own.
         case .notifications: []
+        // The web asks nothing.
+        case .http: []
         }
     }
 

@@ -5,6 +5,7 @@ app [program] { pf: platform "../../main.roc", view: "../../../packages/view/roc
 import pf.Effect
 import pf.FileImport
 import pf.Foreground
+import pf.Job
 import pf.Service
 import view.View
 
@@ -32,7 +33,7 @@ update = |model, msg|
 		Go => {
 			words = model.words
 			want = letters(words)
-			job = Effect.in_background(|| { words: words.append("${want.to_str()} letters, said on a worker's own thread"), want, joined: Str.join_with(words, "") }, |done| Joined(done))
+			job = Effect.start(Job.in_background(|| { words: words.append("${want.to_str()} letters, said on a worker's own thread"), want, joined: Str.join_with(words, "") }, |done| Joined(done)))
 			# Changed while the jobs read it: they keep the words as they were.
 			({ ..model, words: words.drop_first(1).append("changed on turn number ${model.asked.to_str()}, not on a worker"), asked: model.asked + 1 }, [job, job, job])
 		}

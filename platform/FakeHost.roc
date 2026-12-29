@@ -8,6 +8,8 @@ import Dates
 import Effect
 import FileImport
 import Foreground
+import Http
+import Job
 import Notifications
 import Service
 import Storage
@@ -18,12 +20,12 @@ FakeHost := [].{
 	## a prompt), a read, a picked file's outcome, a load, a save, today, access to
 	## notifications, what came of scheduling them. A test gives only the kinds its app asks for; a
 	## second of a kind stops the test, naming the kind.
-	Answer := [Status(AddressBook.Status), Fetched(AddressBook.Fetched), Imported(FileImport.Outcome), Loaded(Storage.Loaded), Saved(Storage.Saved), Date(Dates.Date), NotificationStatus(Notifications.Status), NotificationOutcome(Notifications.Outcome)]
+	Answer := [Status(AddressBook.Status), Fetched(AddressBook.Fetched), Imported(FileImport.Outcome), Loaded(Storage.Loaded), Saved(Storage.Saved), Date(Dates.Date), NotificationStatus(Notifications.Status), NotificationOutcome(Notifications.Outcome), Responded(Try(Http.Response, Http.Failure))]
 
 	## Tests and the platform only (`platform/scripts/leave-unforged.sh`): the messages a host
 	## would send back for `effect`, answering every question as `answers` say: one for a
-	## question, none for an effect with no answer. Background work is Roc, so it is done here and
-	## needs no answer from the test. Each answer is made from the effect it answers,
+	## question, none for an effect with no answer. A wait is over at once, and
+	## background work is Roc, so it is done here, every step heard: neither needs an answer from the test. Each answer is made from the effect it answers,
 	## so none can be for another. It takes the app's `program`, and stops, as the platform does, on
 	## an effect of a service its `services` do not declare: a test cannot hand it another list. It
 	## stops too, naming the kind, when the app asks a question `answers` has no answer for.
@@ -42,7 +44,10 @@ FakeHost := [].{
 			CheckNotifications(done) => [done(Notifications.allowed_of(notification_status_in(answers)))]
 			AskNotifications({ done, .. }) => [done(Notifications.allowed_of(notification_status_in(answers)))]
 			ScheduleNotifications({ done, .. }) => [done(Notifications.scheduled_of(notification_outcome_in(answers)))]
-			InBackground(work) => [work()]
+			Start({ job: After({ msg, .. }), .. }) => [msg]
+			Start({ job: Fetch({ done, .. }), .. }) => [done(responded_in(answers))]
+			Start({ job: Work(work), .. }) => said_by(work, [])
+			Stop(_) => []
 		}
 	}
 
@@ -50,9 +55,10 @@ FakeHost := [].{
 	## effect of `turn` is answered as `answers` say, each answer's turn taken with `update` in
 	## order, and theirs, until none asks more. An app's tests hand it their `init()` or one
 	## `update`, and the app's `program` (its `update`, and its `services`, which `answered` checks).
+	## An app whose wait starts another for ever never settles: test it one `answered` at a time.
 	settled : (model, List(Effect(msg))), { update : model, msg -> (model, List(Effect(msg))), services : List(Service), ..others }, List(FakeHost.Answer) -> model
 	settled = |(model, effects), program, answers|
-		effects.fold(
+		not_replaced(effects).fold(
 			model,
 			|so_far, effect|
 				FakeHost.answered(effect, program, answers).fold(so_far, |before, msg| FakeHost.settled((program.update)(before, msg), program, answers)),
@@ -77,6 +83,46 @@ FakeHost := [].{
 			Takes({ opened: heard_as, .. }) => [heard_as(file)]
 		}
 }
+
+## The effects but for the jobs a later one of the same turn replaces or stops.
+not_replaced : List(Effect(msg)) -> List(Effect(msg))
+not_replaced = |effects|
+	match effects {
+		[] => []
+		[first, .. as rest] => {
+			kept = not_replaced(rest)
+			match first {
+				Start({ place: Latest(name), .. }) if rest.any(|later| ends(later, name)) => kept
+				_ => [first].concat(kept)
+			}
+		}
+	}
+
+ends : Effect(msg), Str -> Bool
+ends = |effect, name|
+	match effect {
+		Start({ place: Latest(other), .. }) | Stop(other) => other == name
+		_ => Bool.False
+	}
+
+said_by : (() -> Job.Step(msg)), List(msg) -> List(msg)
+said_by = |work, heard|
+	match work() {
+		More({ said, rest }) => said_by(rest, heard.append(said))
+		Last(msg) => heard.append(msg)
+	}
+
+responded_in : List(FakeHost.Answer) -> Try(Http.Response, Http.Failure)
+responded_in = |answers|
+	only(
+		answers.keep_oks(
+			|answer| match answer {
+				Responded(response) => Ok(response)
+				_ => Err(OtherKind)
+			},
+		),
+		{ kind: "Responded", question: "the app sends a request" },
+	)
 
 status_in : List(FakeHost.Answer) -> AddressBook.Status
 status_in = |answers|

@@ -34,18 +34,42 @@ func run() async {
         let asked = clock.now - start
         var slowest = Duration.zero
         for _ in 0..<20 { slowest = max(slowest, clock.measure { app.event([1], "action") }) }
-        check(
-            "taps go on while Roc works",
-            shown.texts == ["20 taps", "Tap", "Counting", "Count primes"], "shows \(shown.texts)")
+        check("taps go on while Roc works", shown.texts[0] == "20 taps", "shows \(shown.texts)")
+        var said: Set<String> = []
+        while !shown.texts[2].hasSuffix("78498 primes") {
+            said.insert(shown.texts[2])
+            await Task.yield()
+        }
         await app.idle()
         let took = clock.now - start
+        check("progress shows on the way", said.count > 20, "\(said.count) different")
         check(
             "the answer is heard, and the taps are kept",
-            shown.texts == ["20 taps", "Tap", "78498 primes", "Count primes"], "shows \(shown.texts)")
+            shown.texts == ["20 taps", "Tap", "78498 primes", "Count primes", "Stop"], "shows \(shown.texts)")
         check(
             "no turn waits for the work", max(asked, slowest) < took / 2,
             "asked in \(asked), slowest tap \(slowest), work \(took)")
         print("   asked in \(asked), slowest tap \(slowest), work \(took)")
+    }
+    do {
+        let shown = Shown()
+        let app = RocApp(services: .fake(), roc: roc, workers: workers, info: [:], draw: shown.apply)
+        app.event([3], "action")
+        while shown.texts[2].hasPrefix("0 primes") { await Task.yield() }
+        let start = clock.now
+        app.event([4], "action")
+        await app.idle()
+        await drained(workers)
+        let stopped = shown.texts[2]
+        for _ in 0..<50 { await Task.yield() }
+        check(
+            "stopped between two steps, and nothing more is heard",
+            stopped.hasPrefix("Stopped: ") && shown.texts[2] == stopped && clock.now - start < .milliseconds(150),
+            "\(stopped), then \(shown.texts[2]), in \(clock.now - start)")
+        app.event([3], "action")
+        app.event([3], "action")
+        await app.idle()
+        check("a count again replaces the one before", shown.texts[2] == "78498 primes", shown.texts[2])
     }
     check("nothing leaks", contacts_live_blocks() == before, "\(contacts_live_blocks() - before) blocks live")
 

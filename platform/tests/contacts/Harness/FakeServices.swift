@@ -8,10 +8,11 @@ extension Services {
         fileImport: @autoclosure @escaping @MainActor () -> any FileImportService = FakeFileImport(),
         storage: @autoclosure @escaping @MainActor () -> any StorageService = FakeStorage(),
         dates: @autoclosure @escaping @MainActor () -> any DatesService = FakeDates(),
-        notifications: @autoclosure @escaping @MainActor () -> any NotificationsService = FakeNotifications()
+        notifications: @autoclosure @escaping @MainActor () -> any NotificationsService = FakeNotifications(),
+        http: @autoclosure @escaping @MainActor () -> any HttpService = FakeHttp()
     ) -> Services {
         Services(
             addressBook: addressBook(), settings: settings(), fileImport: fileImport(), storage: storage(),
-            dates: dates(), notifications: notifications())
+            dates: dates(), notifications: notifications(), http: http())
     }
 }

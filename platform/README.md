@@ -4,17 +4,17 @@ A Roc platform for iOS apps that use The Elm Architecture. The app gives a model
 `update`, a `view` ([`packages/view`](../packages/view/README.md)) and the native services it uses.
 The host draws each view, sends taps and keystrokes back, and does the effects the app asks for: for
 now the address book (with each contact's birthday and postal addresses), the app's page in Settings,
-a file the person picks, what the app keeps between launches, today's date, and notifications. It also runs slow Roc functions in the background.
+a file the person picks, what the app keeps between launches, today's date, and notifications. It also waits, sends web requests, and runs slow Roc functions in the background.
 
 - `main.roc`: the platform. `Effect.roc` holds the effects, `Service.roc` the services,
   `AddressBook.roc` the address book's types, `FileImport.roc` a picked file's,
-  `Storage.roc` a load's and a save's, `Dates.roc` a date, `Notifications.roc` a notification, and `FakeHost.roc` a host for the app's own tests.
+  `Storage.roc` a load's and a save's, `Http.roc` a request's, `Job.roc` what may be stopped, `Dates.roc` a date, `Notifications.roc` a notification, and `FakeHost.roc` a host for the app's own tests.
 - `host/`: the Swift host. `RocApp` starts the app, applies its patches and does its effects;
   `RocWorkers` runs background work;
   each service is a protocol (`AddressBookService`, `SettingsService`, `FileImportService`,
-  `StorageService`, `DatesService`, `NotificationsService`) with a live one for iOS. `Bridging.h` is the Swift host's bridging header.
+  `StorageService`, `DatesService`, `NotificationsService`, `HttpService`) with a live one for iOS. `Bridging.h` is the Swift host's bridging header.
 - `examples/`: `counter`, the smallest app; `clicker`, the same drawn with `packages/ui` (the repository's README shows it); `contacts`, a list behind iOS's permission prompt,
-  with birthdays and addresses, and a file imported; `kept`, a count kept between launches; `today`, the date, asked again on each return; `primes`, slow work in the background; `reminders`, notifications on set days; `gallery`, every element of
+  with birthdays and addresses, and a file imported; `kept`, a count kept between launches; `today`, the date, asked again on each return; `primes`, slow work in the background; `search`, a web search as the person types; `reminders`, notifications on set days; `gallery`, every element of
   [`packages/ui`](../packages/ui/README.md). The contacts and gallery examples' `ios/build.sh`
   builds each for the iOS simulator. The counter uses only `packages/view`, which has no
   vocabulary of its own, so it writes its tags (`ui-text`, `ui-button`) by hand; an app with
@@ -58,9 +58,9 @@ init = || ({ count: 0, note: "" }, [])
 ```
 2. **Declare every service the app uses.** At launch the host checks that the app's
    `Info.plist` holds the words iOS shows for each (`NSContactsUsageDescription` for the address
-   book) and stops, naming the key, if not. `Settings`, `FileImport`, `Storage`, `Dates` and
-   `Notifications` need no key (opening Settings, keeping the app's own files and reading the clock
-   ask nothing, picking a file is the permission, and iOS's prompt for notifications has its own words), and are declared all the same. An effect of an undeclared
+   book) and stops, naming the key, if not. `Settings`, `FileImport`, `Storage`, `Dates`,
+   `Http` and `Notifications` need no key (opening Settings, keeping the app's own files, reading the
+   clock and using the web ask nothing, picking a file is the permission, and iOS's prompt for notifications has its own words), and are declared all the same. An effect of an undeclared
    service stops the app, and the host never makes one: an app that does not declare
    `Notifications` leaves the phone's notification centre to its own Swift.
 <!-- snippet: platform/examples/contacts/main.roc#services -->
@@ -227,21 +227,52 @@ scheduling = |model, scheduler| (
 	[Effect.schedule_notifications(scheduler, model.cards, |came| Came(came))],
 )
 ```
-10. **Run slow Roc in the background** with `Effect.in_background`: a function, and the message its
-   answer comes back as. Taps and drawing go on meanwhile. The function sees the model as it was when
-   asked and copies nothing. Several run at once (up to four), and answers come in the order they
-   finish. Work that has begun can't be stopped; if the app may ask again before an answer, say in the
-   message what it was for and ignore an old one. It needs no service, and `FakeHost` does the work itself:
-<!-- snippet: platform/examples/primes/main.roc#background -->
+10. **Start a job** for what takes a while: a wait (`Job.after`), a request (`Job.fetch`, which needs
+   the `Http` service declared), or slow Roc (`Job.in_background`). `Effect.start` starts one.
+   `Effect.latest` starts one in place of the last under the same name, and `Effect.stop` stops it; a
+   job stopped is never heard. A search as the person types waits for a pause, then asks:
+<!-- snippet: platform/examples/search/main.roc#latest -->
 ```roc
 update : Model, Msg -> (Model, List(Effect(Msg)))
 update = |model, msg|
 	match msg {
-		Tapped => ({ ..model, taps: model.taps + 1 }, [])
-		Count => ({ ..model, primes: Counting }, [Effect.in_background(|| primes_below(model.below), |count| Found(count))])
-		Found(count) => ({ ..model, primes: Counted(count) }, [])
+		Typed("") => ({ words: "", results: NothingAsked }, [Effect.stop("search")])
+		# Each keystroke starts the wait again, and drops the search before.
+		Typed(words) => ({ ..model, words }, [Effect.latest("search", Job.after(Milliseconds(300), Paused(words)))])
+		Paused(words) => ({ ..model, results: Searching }, [Effect.latest("search", Job.fetch(search_for(words), |answer| Answered(answer)))])
+		Answered(answer) => ({ ..model, results: results_of(answer) }, [])
 	}
+
+search_for : Str -> Http.Request
+search_for = |words| Http.get("https://example.com/search").with_query("q", words)
 ```
+   Background work leaves taps and drawing free. It sees the model as it was when asked and copies
+   nothing, and up to four jobs run at once. `Job.in_steps` says how far it has got and can be stopped between
+   two steps; one function (`Job.in_background`) runs to its end once begun:
+<!-- snippet: platform/examples/primes/main.roc#background -->
+```roc
+update : Model, Msg -> (Model, List(Effect(Msg)))
+update = |model, msg|
+	match (msg, model.primes) {
+		(Tapped, _) => ({ ..model, taps: model.taps + 1 }, [])
+		(Count, _) => ({ ..model, primes: Counting(none) }, [Effect.latest("count", counting(model.below))])
+		(Reached(tally), _) => ({ ..model, primes: Counting(tally) }, [])
+		(Found(count), _) => ({ ..model, primes: Counted(count) }, [])
+		(Stop, Counting(tally)) => ({ ..model, primes: Stopped(tally) }, [Effect.stop("count")])
+		(Stop, _) => (model, [])
+	}
+
+## The primes below `end`, counted ten thousand numbers at a time.
+counting : U64 -> Job(Msg)
+counting = |end|
+	Job.in_steps({
+		from: none,
+		step: |tally| if (tally.next >= end) Done(tally.found) else More(counted(tally, U64.min(tally.next + 10_000, end))),
+		progress: |tally| Reached(tally),
+		done: |count| Found(count),
+	})
+```
+   `FakeHost` ends a wait at once and does background work itself; answer a request with `Responded`.
 11. **Test the app with `FakeHost`**, which answers each effect as the host would, until none is
    left. A test gives only the answers its app asks for (`FakeHost.Answer`: `Status` for access,
    `Fetched` for a read, in the host's words, `Imported` for a picked file, `Loaded`, `Saved`, `Date`, `NotificationStatus`,

@@ -5,6 +5,7 @@
 import AddressBook
 import Dates
 import FileImport
+import Job
 import Notifications
 import Service
 import Storage
@@ -46,8 +47,11 @@ Effect(msg) := [
 	## only `Allowed` holds.
 	ScheduleNotifications({ scheduler : Notifications.Scheduler, set : List(Notifications.Notification), done : Try(Notifications.Scheduled, Notifications.Unscheduled) -> msg }),
 
-	## A slow Roc function, run away from the thread that updates and draws.
-	InBackground(() -> msg),
+	## A job started, alone or in place of the one before under a name.
+	Start({ job : Job(msg), place : [Alone, Latest(Str)] }),
+
+	## The job under a name, stopped.
+	Stop(Str),
 ].{
 
 	## How the person has answered for the contacts so far; `done` makes the answer's message.
@@ -95,15 +99,21 @@ Effect(msg) := [
 	schedule_notifications : Notifications.Scheduler, List(Notifications.Notification), (Try(Notifications.Scheduled, Notifications.Unscheduled) -> msg) -> Effect(msg)
 	schedule_notifications = |scheduler, set, done| ScheduleNotifications({ scheduler, set, done })
 
-	## `work` run on a background thread, so taps and drawing go on meanwhile; `done` makes its
-	## answer's message. Give `work` what it needs from the model: it sees the model as it was when
-	## asked, copies nothing, and cannot change it. Several can run at once, and their answers come
-	## in the order they finish, so an app that may ask again before an answer says in the message
-	## what it was for.
-	in_background : (() -> answer), (answer -> msg) -> Effect(msg)
-	in_background = |work, done| InBackground(|| done(work()))
+	## Starts `job`: a wait, a request, or background work (`Job`). Any number run at once, and
+	## answer in the order they finish.
+	start : Job(msg) -> Effect(msg)
+	start = |job| Start({ job, place: Alone })
 
-	## The service an effect uses: none for work done in Roc.
+	## Starts `job` as the latest under `name`: the one before under that name, if it has not
+	## ended, is stopped and never heard. For a search as the person types, say.
+	latest : Str, Job(msg) -> Effect(msg)
+	latest = |name, job| Start({ job, place: Latest(name) })
+
+	## Stops the job started as the latest under `name`, if it has not ended: it is never heard.
+	stop : Str -> Effect(msg)
+	stop = |name| Stop(name)
+
+	## The service an effect uses: none for a wait, or for work done in Roc.
 	service : Effect(msg) -> [Uses(Service), NoService]
 	service = |effect|
 		match effect {
@@ -113,6 +123,7 @@ Effect(msg) := [
 			Load(_) | Save(_) => Uses(Storage)
 			Today(_) => Uses(Dates)
 			CheckNotifications(_) | AskNotifications(_) | ScheduleNotifications(_) => Uses(Notifications)
-			InBackground(_) => NoService
+			Start({ job: Fetch(_), .. }) => Uses(Http)
+			Start({ job: After(_), .. }) | Start({ job: Work(_), .. }) | Stop(_) => NoService
 		}
 }

@@ -28,6 +28,8 @@ final class Services {
     private(set) lazy var dates = makeDates()
     /// What the phone shows at a time the app sets.
     private(set) lazy var notifications = makeNotifications()
+    /// Requests over the web.
+    private(set) lazy var http = makeHttp()
 
     private let makeAddressBook: @MainActor () -> any AddressBookService
     private let makeSettings: @MainActor () -> any SettingsService
@@ -35,6 +37,7 @@ final class Services {
     private let makeStorage: @MainActor () -> any StorageService
     private let makeDates: @MainActor () -> any DatesService
     private let makeNotifications: @MainActor () -> any NotificationsService
+    private let makeHttp: @MainActor () -> any HttpService
 
     /// The services, each written as its value and made when it is needed.
     init(
@@ -43,7 +46,8 @@ final class Services {
         fileImport: @autoclosure @escaping @MainActor () -> any FileImportService,
         storage: @autoclosure @escaping @MainActor () -> any StorageService,
         dates: @autoclosure @escaping @MainActor () -> any DatesService,
-        notifications: @autoclosure @escaping @MainActor () -> any NotificationsService
+        notifications: @autoclosure @escaping @MainActor () -> any NotificationsService,
+        http: @autoclosure @escaping @MainActor () -> any HttpService
     ) {
         makeAddressBook = addressBook
         makeSettings = settings
@@ -51,6 +55,7 @@ final class Services {
         makeStorage = storage
         makeDates = dates
         makeNotifications = notifications
+        makeHttp = http
     }
 
     /// Makes the services the app declares. At launch, not at the first effect: a notification an
@@ -64,6 +69,7 @@ final class Services {
             case .storage: _ = storage
             case .dates: _ = dates
             case .notifications: _ = notifications
+            case .http: _ = http
             }
         }
     }
@@ -79,7 +85,7 @@ final class RocApp {
     private let opening: Opening
     /// The thread every Roc call runs on.
     private let roc: RocThread
-    /// The threads background work runs on (`Effect.in_background`).
+    /// The threads background work runs on (`Job.in_background`).
     private let workers: RocWorkers
     /// Applies a turn's patches to the screen.
     private let draw: @MainActor ([UInt8]) -> Void
@@ -89,6 +95,8 @@ final class RocApp {
     /// The task doing each effect in flight, by the same carrier: cancelled if the app goes first,
     /// so a picker left up closes rather than read a file no one will hear.
     private var tasks: [ObjectIdentifier: Task<Void, Never>] = [:]
+    /// The job in flight that is the latest under each name (`Effect.latest`), by its carrier.
+    private var latest: [String: ObjectIdentifier] = [:]
     /// Whether the app has been in the background since it was last active.
     private var away = false
     /// The last effect asked for in each line: the next in it waits for it, so they are done one at a
@@ -188,9 +196,7 @@ final class RocApp {
         inFlight[carrier] = { _ = reading }
         tasks[carrier] = Task { @MainActor [weak self, services] in
             let opened = await services.fileImport.open(url)
-            guard let self else { return }
-            inFlight[carrier] = nil
-            tasks[carrier] = nil
+            guard let self, ended(carrier) else { return }
             let pointer = held.pointer
             switch roc.run({ Roc.fileOpened(pointer, opened) }) {
             case .ignored(let back): held = back
@@ -237,8 +243,21 @@ final class RocApp {
                     let fetched = await services.addressBook.read()
                     return { app, work in app.answered(work, fetched) }
                 }
-            case .inBackground(let work):
-                inBackground(work)
+            case .inBackground(let place, let work):
+                inBackground(work, place)
+            case .wait(let milliseconds, let place, let work):
+                answering(InFlight(work), place, dropped: { Roc.timerDueDrop($0) }) {
+                    // Cut short only when it is stopped or the app goes, and then no one hears.
+                    try? await Task.sleep(for: .milliseconds(Int64(clamping: milliseconds)))
+                    return { app, work in app.answered(work) }
+                }
+            case .fetch(let place, let request, let work):
+                answering(InFlight(work), place, dropped: { Roc.httpAnsweredDrop($0) }) { [services] in
+                    let answer = await services.http.send(request)
+                    return { app, work in app.answered(work, answer) }
+                }
+            case .stop(let name):
+                stop(name)
             case .openSettings:
                 // No answer: nothing is in flight.
                 services.settings.open()
@@ -287,21 +306,20 @@ final class RocApp {
     /// Asks a service on a task of its own, `work` riding with it. Once the service answers, the
     /// answer's turn is taken on the model as it then stands: answers arriving in any order each
     /// turn the latest model. An effect in a `line` waits first for the one before it there to be
-    /// answered. If the app goes first, it drops `work` with `drop`.
+    /// answered. If it is stopped or the app goes first, `work` is dropped with `drop`.
     private func answering<Work: ~Copyable>(
-        _ work: InFlight<Work>, inLine line: Line? = nil, dropped drop: @escaping (consuming Work) -> Void,
+        _ work: InFlight<Work>, _ place: Place = .alone, inLine line: Line? = nil,
+        dropped drop: @escaping (consuming Work) -> Void,
         _ ask: @escaping @MainActor () async -> @MainActor (RocApp, consuming Work) -> Void
     ) {
         let carrier = ObjectIdentifier(work)
-        inFlight[carrier] = { [roc] in roc.run(work.take(), drop) }
+        begin(carrier, place) { [roc] in roc.run(work.take(), drop) }
         let before = line.flatMap { last[$0] }
         let task = Task { @MainActor [weak self] in
             await before?.value
             let answer = await ask()
-            // The app went while the service worked: it dropped the box as it went.
-            guard let self else { return }
-            inFlight[carrier] = nil
-            tasks[carrier] = nil
+            // The app went while the service worked, or stopped this: the box was dropped then.
+            guard let self, ended(carrier) else { return }
             answer(self, work.take())
             settled()
         }
@@ -309,24 +327,58 @@ final class RocApp {
         if let line { last[line] = task }
     }
 
-    /// Runs `work` on a worker, and takes its answer's turn on the model as it then stands. If the
-    /// app goes first, work not begun never runs, and work begun runs to its end (Roc cannot be
-    /// stopped half way) and is dropped unheard.
-    private func inBackground(_ work: consuming BackgroundWork) {
+    /// Runs `work` on a worker up to its next message, takes that message's turn on the model as it
+    /// then stands, and goes on with the rest. If it is stopped or the app goes first, work not begun
+    /// never runs, and what is under way runs to its next message (Roc cannot be stopped half way) and
+    /// is dropped unheard.
+    private func inBackground(_ work: consuming BackgroundWork, _ place: Place) {
         let job = BackgroundJob(work)
         let carrier = ObjectIdentifier(job)
-        inFlight[carrier] = { job.abandon() }
+        begin(carrier, place) { [roc] in roc.run { job.abandon() } }
         workers.run { [weak self] in
             guard job.run() else { return }
             Task { @MainActor [weak self] in
-                // The app went while the work ran: it abandoned the job as it went.
-                guard let self else { return }
-                inFlight[carrier] = nil
+                guard let self, ended(carrier) else { return }
+                let ran = job.ran()
+                let answer = ran.answer
+                let rest = ran.rest
+                // Begun before the message is heard, so the message's turn can stop it.
+                switch consume rest {
+                case .rest(let work): inBackground(work, place)
+                case .finished: break
+                }
                 let pointer = held.pointer
-                took(roc.run(job.answer()) { Roc.backgroundHeard(pointer, $0) })
+                took(roc.run(answer) { Roc.backgroundHeard(pointer, $0) })
                 settled()
             }
         }
+    }
+
+    /// Notes a job or an effect as in flight, `drop` freeing what it holds of Roc's if it never
+    /// ends. One that is the latest under a name stops the one before.
+    private func begin(_ carrier: ObjectIdentifier, _ place: Place, drop: @escaping @MainActor () -> Void) {
+        if case .latest(let name) = place {
+            stop(name)
+            latest[name] = carrier
+        }
+        inFlight[carrier] = drop
+    }
+
+    /// Takes `carrier` out of flight as its answer comes. False if it is not there: it was stopped,
+    /// what it held is dropped, and its answer goes nowhere.
+    private func ended(_ carrier: ObjectIdentifier) -> Bool {
+        guard inFlight.removeValue(forKey: carrier) != nil else { return false }
+        tasks[carrier] = nil
+        if let name = latest.first(where: { $0.value == carrier })?.key { latest[name] = nil }
+        return true
+    }
+
+    /// Stops the job that is the latest under `name`, if one is in flight.
+    private func stop(_ name: String) {
+        guard let carrier = latest.removeValue(forKey: name) else { return }
+        tasks.removeValue(forKey: carrier)?.cancel()
+        inFlight.removeValue(forKey: carrier)?()
+        settled()
     }
 
     /// Resumes whoever waits in `idle`, once nothing is in flight.
@@ -349,6 +401,18 @@ final class RocApp {
     private func answered(_ work: consuming ReadWork, _ fetched: AddressBook.Fetched) {
         let pointer = held.pointer
         took(roc.run(work) { Roc.contactsRead(pointer, $0, fetched) })
+    }
+
+    /// A wait over.
+    private func answered(_ work: consuming TimerWork) {
+        let pointer = held.pointer
+        took(roc.run(work) { Roc.timerDue(pointer, $0) })
+    }
+
+    /// A request's answer.
+    private func answered(_ work: consuming HttpWork, _ answer: Result<Http.Response, Http.Failure>) {
+        let pointer = held.pointer
+        took(roc.run(work) { Roc.httpAnswered(pointer, $0, answer) })
     }
 
     /// A file's outcome.

@@ -1,4 +1,4 @@
-// The threads background work runs on (`Effect.in_background`): Roc called away from the app's
+// The threads background work runs on (`Job.in_background`, `Job.in_steps`): Roc called away from the app's
 // `RocThread`, so a slow function delays no tap. Each has a deep stack, as `RocThread` has and for
 // the same reason. Sharing Roc's values between threads is safe: Roc changes the reference count of
 // whatever the host has held atomically, and changes a value in place only when it holds the one
@@ -61,14 +61,14 @@ final class RocWorkers: @unchecked Sendable {
     }
 }
 
-/// One piece of background work, from asked to heard. The worker runs it, the main actor takes its
-/// answer or, if the app goes first, abandons it; each step moves the box on, so it is used once
+/// One piece of background work, up to its next message, from asked to heard. The worker runs it, the
+/// main actor takes what it said or, if it is stopped or the app goes first, abandons it; each step moves the box on, so it is used once
 /// whichever thread comes first.
 final class BackgroundJob: @unchecked Sendable {
     private enum Stage: ~Copyable {
         case asked(BackgroundWork)
         case running
-        case answered(BackgroundAnswer)
+        case answered(BackgroundRan)
         /// Heard, or abandoned: nothing is left to do or drop.
         case over
     }
@@ -90,34 +90,40 @@ final class BackgroundJob: @unchecked Sendable {
         return before
     }
 
-    /// Runs the work, on the caller's thread. False if the app abandoned it before or meanwhile.
+    /// Runs the work, on the caller's thread. False if it was abandoned before or meanwhile.
     func run() -> Bool {
         guard case .asked(let work) = move(to: .running) else {
             _ = move(to: .over)
             return false
         }
         let ran = Roc.backgroundRun(work)
-        guard case .running = move(to: .answered(ran.answer)) else {
+        guard case .running = move(to: .answered(ran)) else {
             abandon()
             return false
         }
         return true
     }
 
-    /// The answer, taken once, after `run` said true.
-    func answer() -> BackgroundAnswer {
-        guard case .answered(let answer) = move(to: .over) else {
+    /// What it said and the rest of the work, taken once, after `run` said true.
+    func ran() -> BackgroundRan {
+        guard case .answered(let ran) = move(to: .over) else {
             fatalError("background work heard twice, or before it ran")
         }
-        return answer
+        return ran
     }
 
-    /// The app has gone: whatever the job holds is dropped through Roc, now or by the worker once
+    /// Stopped, or the app has gone: whatever the job holds is dropped through Roc, now or by the worker once
     /// the work under way ends.
     func abandon() {
         switch move(to: .over) {
         case .asked(let work): Roc.backgroundRunDrop(work)
-        case .answered(let answer): Roc.backgroundHeardDrop(answer)
+        case .answered(let ran):
+            let rest = ran.rest
+            Roc.backgroundHeardDrop(ran.answer)
+            switch consume rest {
+            case .rest(let work): Roc.backgroundRunDrop(work)
+            case .finished: break
+            }
         case .running: break
         case .over: break
         }

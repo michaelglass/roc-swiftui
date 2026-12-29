@@ -3,9 +3,11 @@
 ## Unreleased
 
 - feat!: `view` returns a `View(msg)` (was `Tree.Node(msg)`). On the host, `TreeApp` is `RocApp`.
-- feat: run a slow Roc function away from the thread that updates and draws
-  (`Effect.in_background`), its answer a message like any other. `RocApp` takes the threads it runs
-  on (`RocWorkers`), by default up to four.
+- feat: start a job that may be stopped or replaced (`Effect.start`, `latest`, `stop`): a wait
+  (`Job.after`), a web request (`Job.fetch`, service `Http`), or slow Roc away from the thread that
+  updates and draws (`Job.in_background`), in steps that say how far it has got (`Job.in_steps`).
+  `RocApp` takes the threads background work runs on (`RocWorkers`), by default up to four, and
+  `Services` an `http` (`LiveHttp`, which keeps no cookies or cache).
 - feat: run any app drawn as a tree on iOS by giving the platform `program`: `init`, `update`,
   `view`, `services`, `opening` and `foreground`.
 - feat: ask the host for effects from `init` and `update`, each naming the message its answer

@@ -19,15 +19,14 @@ basically alpha. this is all AI slop. use at your own risk :p
 
 - **UI:** stacks, text, buttons, fields, toggles, sheets, alerts, tabs, navigation, swipes and
   charts.
-- **iOS services:** contacts, files, storage, notifications and today's date. An app can't read
+- **iOS services:** web requests, contacts, files, storage, notifications and today's date. An app can't read
   contacts or schedule a notification until iOS has said yes: the types don't allow it.
-- **Background work:** run a slow Roc function without freezing the screen.
+- **Jobs:** timers, web requests and slow Roc in the background, which you can replace or stop.
 - **Testing:** test whole flows in Roc, with a fake iOS that gives the answers you choose.
 
 **What doesn't yet:**
 
 - An Xcode project template. Each app has its own build script for now.
-- HTTP requests.
 - Your own SwiftUI views, without changing this repo.
 
 ## Example
@@ -80,6 +79,7 @@ More in [`platform/examples`](platform/examples):
 - [`today`](platform/examples/today/main.roc): shows today's date.
 - [`reminders`](platform/examples/reminders/main.roc): schedules notifications.
 - [`primes`](platform/examples/primes/main.roc): counts primes in the background.
+- [`search`](platform/examples/search/main.roc): searches the web as you type.
 
 ## Getting started
 

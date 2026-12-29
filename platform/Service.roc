@@ -4,14 +4,14 @@
 ## naming no line of its own. An effect of a service the app did not declare stops the app.
 ## `AddressBook` is the person's contacts; `Settings`, this app's page in the Settings app;
 ## `FileImport`, a file the person picks; `Storage`, what the app keeps between launches; `Dates`,
-## today's date; `Notifications`, what the phone shows at a time the app sets. All but
-## AddressBook have no Info.plist words (opening Settings, keeping the app's own files and
-## reading the clock ask nothing; picking a file is the permission; iOS's prompt for
+## today's date; `Notifications`, what the phone shows at a time the app sets; `Http`, requests over the web. All but
+## AddressBook have no Info.plist words (opening Settings, keeping the app's own files,
+## reading the clock and using the web ask nothing; picking a file is the permission; iOS's prompt for
 ## notifications has words of its own), so declaring them checks nothing at
 ## launch. They are declared all the same, so `services` is the whole of what the app asks of the
 ## host, which a reader (or a review of an app's reach) can take from one line; and the platform's
 ## one rule stays one rule.
-Service := [AddressBook, Settings, FileImport, Storage, Dates, Notifications].{
+Service := [AddressBook, Settings, FileImport, Storage, Dates, Notifications, Http].{
 	is_eq : _
 
 	## The service's name, as the app writes it.
@@ -24,6 +24,7 @@ Service := [AddressBook, Settings, FileImport, Storage, Dates, Notifications].{
 			Storage => "Storage"
 			Dates => "Dates"
 			Notifications => "Notifications"
+			Http => "Http"
 		}
 
 	## Stops the app when the service an effect uses (`Effect.service`) is not among `declared` (`program.services`): the host checked

@@ -18,7 +18,7 @@ platform ""
 			foreground : Foreground(msg),
 		}
 	}
-	exposes [AddressBook, Dates, Effect, FakeHost, FileImport, Foreground, Notifications, Service, Storage]
+	exposes [AddressBook, Dates, Effect, FakeHost, FileImport, Foreground, Http, Job, Notifications, Service, Storage]
 	# readme: packages
 	packages {
 		view: "../packages/view/roc/main.roc",
@@ -38,6 +38,8 @@ platform ""
 		"roc_file_imported": file_imported_for_host,
 		"roc_file_imported_drop": file_imported_drop_for_host,
 		"roc_file_opened": file_opened_for_host,
+		"roc_http_answered": http_answered_for_host,
+		"roc_http_answered_drop": http_answered_drop_for_host,
 		"roc_notifications_access": notifications_access_for_host,
 		"roc_notifications_access_drop": notifications_access_drop_for_host,
 		"roc_notifications_scheduled": notifications_scheduled_for_host,
@@ -53,6 +55,8 @@ platform ""
 		"roc_storage_loaded_drop": storage_loaded_drop_for_host,
 		"roc_storage_saved": storage_saved_for_host,
 		"roc_storage_saved_drop": storage_saved_drop_for_host,
+		"roc_timer_due": timer_due_for_host,
+		"roc_timer_due_drop": timer_due_drop_for_host,
 		"roc_view_fixture": view_fixture_for_host,
 		"roc_view_fixture_drop": view_fixture_drop_for_host,
 	}
@@ -69,6 +73,8 @@ import Effect
 import FakeHost
 import FileImport
 import Foreground
+import Http
+import Job
 import Notifications
 import Service
 import Storage
@@ -93,7 +99,10 @@ HostEffect := [
 	CheckNotifications({ work : Box(AllowedWork) }),
 	AskNotifications({ work : Box(AllowedWork) }),
 	ScheduleNotifications({ work : Box(ScheduleWork), set : List(Notifications.Planned) }),
-	InBackground({ work : Box(BackgroundWork) }),
+	Wait({ work : Box(TimerWork), milliseconds : U64, place : Place }),
+	Fetch({ work : Box(HttpWork), request : Http.Request, place : Place }),
+	InBackground({ work : Box(BackgroundWork), place : Place }),
+	Stop({ name : Str }),
 ]
 
 ## A question about access asked, until its answer comes back (`roc_contacts_access`). A box
@@ -122,15 +131,25 @@ AllowedWork := { done : Notifications.Access -> Msg }
 ## A set to schedule, until what came of it comes back (`roc_notifications_scheduled`).
 ScheduleWork := { done : Try(Notifications.Scheduled, Notifications.Unscheduled) -> Msg }
 
-## Work to run on a background thread (`roc_background_run`).
-BackgroundWork := { run : () -> Msg }
+## Whether a job stands alone or replaces the one before under a name.
+Place := [Alone, Latest(Str)]
 
-## Work that has run: the message it made, until the app hears it (`roc_background_heard`). The
-## message is boxed so the glue, which knows no app's `Msg`, can give the record a Swift type.
+## A wait, until it is over (`roc_timer_due`). The message is boxed so the glue, which knows no
+## app's `Msg`, can give the record a Swift type.
+TimerWork := { msg : Box(Msg) }
+
+## A request sent, until its answer comes back (`roc_http_answered`).
+HttpWork := { done : Try(Http.Response, Http.Failure) -> Msg }
+
+## Work to run on a background thread, up to its next message (`roc_background_run`).
+BackgroundWork := { run : () -> Job.Step(Msg) }
+
+## Work that has run: the message it made, until the app hears it (`roc_background_heard`). Boxed
+## as `TimerWork`'s is.
 BackgroundAnswer := { msg : Box(Msg) }
 
-## What running gave: its answer's box, in a record because the glue types a box only as a field.
-BackgroundRan := { answer : Box(BackgroundAnswer) }
+## What running gave: a message, and the rest of the work if that was not the last.
+BackgroundRan := { answer : Box(BackgroundAnswer), rest : [Finished, Rest({ work : Box(BackgroundWork) })] }
 
 ## The app started: what to hold, the changes that draw its first view, and its first effects.
 Started := { held : Held, mount : List(U8), effects : List(HostEffect) }
@@ -165,11 +184,28 @@ for_host = |effects|
 				Today(done) => Today({ work: Box.box({ done: done }) })
 				CheckNotifications(done) => CheckNotifications({ work: Box.box({ done: done }) })
 				AskNotifications({ done, .. }) => AskNotifications({ work: Box.box({ done: done }) })
-				InBackground(run) => InBackground({ work: Box.box({ run: run }) })
+				Start({ job: After({ wait, msg }), place }) => Wait({ work: Box.box({ msg: Box.box(msg) }), milliseconds: milliseconds(wait), place: place_for_host(place) })
+				Start({ job: Fetch({ request, done }), place }) => Fetch({ work: Box.box({ done: done }), request, place: place_for_host(place) })
+				Start({ job: Work(run), place }) => InBackground({ work: Box.box({ run: run }), place: place_for_host(place) })
+				Stop(name) => Stop({ name: name })
 				ScheduleNotifications({ set, done, .. }) => ScheduleNotifications({ work: Box.box({ done: done }), set: set.map(Notifications.planned) })
 			}
 		},
 	)
+
+place_for_host : [Alone, Latest(Str)] -> Place
+place_for_host = |place|
+	match place {
+		Alone => Alone
+		Latest(name) => Latest(name)
+	}
+
+milliseconds : Job.Wait -> U64
+milliseconds = |wait|
+	match wait {
+		Milliseconds(count) => count
+		Seconds(count) => count * 1000
+	}
 
 access_work : (AddressBook.Access -> Msg) -> Box(AccessWork)
 access_work = |done| Box.box({ done: done })
@@ -240,12 +276,24 @@ notifications_access_for_host = |held, work, status| heard(held, (Box.unbox(work
 notifications_scheduled_for_host : Held, Box(ScheduleWork), Notifications.Outcome -> Turn
 notifications_scheduled_for_host = |held, work, outcome| heard(held, (Box.unbox(work).done)(Notifications.scheduled_of(outcome)))
 
-## Background work, run. It holds no model, so the host calls it on a thread of its own while
+## Background work, run up to its next message. It holds no model, so the host calls it on a thread of its own while
 ## turns go on (Roc's reference counts are atomic for whatever the host has held).
 background_run_for_host : Box(BackgroundWork) -> BackgroundRan
-background_run_for_host = |work| { answer: Box.box({ msg: Box.box((Box.unbox(work).run)()) }) }
+background_run_for_host = |work|
+	match (Box.unbox(work).run)() {
+		More({ said, rest }) => { answer: Box.box({ msg: Box.box(said) }), rest: Rest({ work: Box.box({ run: rest }) }) }
+		Last(msg) => { answer: Box.box({ msg: Box.box(msg) }), rest: Finished }
+	}
 
-## Background work's answer, as the message it made.
+## A wait over, as the message it was given.
+timer_due_for_host : Held, Box(TimerWork) -> Turn
+timer_due_for_host = |held, work| heard(held, Box.unbox(Box.unbox(work).msg))
+
+## A request's answer, as the message its job named.
+http_answered_for_host : Held, Box(HttpWork), Try(Http.Response, Http.Failure) -> Turn
+http_answered_for_host = |held, work, answer| heard(held, (Box.unbox(work).done)(answer))
+
+## What background work said, as the message it made.
 background_heard_for_host : Held, Box(BackgroundAnswer) -> Turn
 background_heard_for_host = |held, answer| heard(held, Box.unbox(Box.unbox(answer).msg))
 
@@ -314,11 +362,19 @@ notifications_access_drop_for_host = |_work| {}
 notifications_scheduled_drop_for_host : Box(ScheduleWork) -> {}
 notifications_scheduled_drop_for_host = |_work| {}
 
-## Background work not begun when the app goes.
+## A wait stopped, or not over when the app goes.
+timer_due_drop_for_host : Box(TimerWork) -> {}
+timer_due_drop_for_host = |_work| {}
+
+## A request stopped, or still out when the app goes.
+http_answered_drop_for_host : Box(HttpWork) -> {}
+http_answered_drop_for_host = |_work| {}
+
+## Background work stopped, or not begun when the app goes.
 background_run_drop_for_host : Box(BackgroundWork) -> {}
 background_run_drop_for_host = |_work| {}
 
-## Background work that ran, and whose app had gone.
+## What background work said once it was stopped, or its app gone.
 background_heard_drop_for_host : Box(BackgroundAnswer) -> {}
 background_heard_drop_for_host = |_answer| {}
 
