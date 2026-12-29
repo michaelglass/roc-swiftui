@@ -1,6 +1,6 @@
 ## Today's date, asked for at launch and again each time the person comes back to the app. The
 ## example of the platform's dates and of `foreground`, and their test's fixture.
-app [program] { pf: platform "../../main.roc", tree: "../../../packages/tree/roc/main.roc" }
+app [program] { pf: platform "../../main.roc", view: "../../../packages/view/roc/main.roc" }
 
 import pf.Dates
 import pf.Effect
@@ -8,7 +8,7 @@ import pf.FakeHost
 import pf.FileImport
 import pf.Foreground
 import pf.Service
-import tree.Tree
+import view.View
 
 Model : [Asking, Today(Dates.Date)]
 
@@ -40,15 +40,15 @@ update = |model, msg|
 
 # readme: end
 
-view : Model -> Tree.Node(Msg)
+view : Model -> View(Msg)
 view = |model|
 	match model {
 		Asking => line("Asking")
 		Today(date) => line("${date.year().to_str()}-${date.month().to_u8().to_str()}-${date.day().to_u8().to_str()}")
 	}
 
-line : Str -> Tree.Node(Msg)
-line = |words| Tree.element("ui-text", [], [Text(words)])
+line : Str -> View(Msg)
+line = |words| View.element("ui-text", [], [Text(words)])
 
 ## A date the tests tell.
 real : U16, Dates.Month, U8 -> Dates.Date

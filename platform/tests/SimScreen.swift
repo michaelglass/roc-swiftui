@@ -18,7 +18,7 @@ final class Screen {
     }
 
     /// The tree on the screen.
-    var root: TreeSubtree? {
+    var root: ViewNode? {
         _ = turns
         return shown.root
     }
@@ -33,7 +33,7 @@ struct Typing {
 /// A node of the app's tree, at `path`. What the person does goes to `send`: the node's path, the
 /// event's name and its payload.
 struct NodeView: View {
-    let node: TreeSubtree
+    let node: ViewNode
     let path: [UInt16]
     let typing: [Typing]
     let send: ([UInt16], String, [UInt8]) -> Void
@@ -61,7 +61,7 @@ struct NodeView: View {
     }
 
     /// A button's label: its texts.
-    static func words(_ kids: [TreeSubtree]) -> Text {
+    static func words(_ kids: [ViewNode]) -> Text {
         Text(kids.map { if case .text(let words) = $0 { words } else { "" } }.joined())
     }
 }

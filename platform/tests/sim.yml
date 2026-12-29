@@ -20,15 +20,15 @@ targetTemplates:
     sources:
       - path: WORK/RocGlue.swift
       - path: WORK/Runtime.c
-      - path: ROOT/packages/tree/host/TreePatch.swift
-      - path: ROOT/packages/tree/host/RocThread.swift
-      - path: ROOT/packages/tree/host/TreeDiff.c
+      - path: ROOT/packages/view/host/ViewPatch.swift
+      - path: ROOT/packages/view/host/RocThread.swift
+      - path: ROOT/packages/view/host/ViewDiff.c
       - path: ROOT/platform/host
         excludes: ["*.h"]
     settings:
       base:
         SWIFT_OBJC_BRIDGING_HEADER: ROOT/platform/host/Bridging.h
-        HEADER_SEARCH_PATHS: ["WORK", "ROOT/packages/tree/host"]
+        HEADER_SEARCH_PATHS: ["WORK", "ROOT/packages/view/host"]
         OTHER_LDFLAGS: ["WORK/app.a"]
   UITests:
     type: bundle.ui-testing

@@ -13,8 +13,8 @@ run = "scripts/roc.sh"
 description = "Format check and type check the Roc code"
 run = [
     "scripts/roc.sh fmt --check glue packages platform",
-    "scripts/roc.sh check packages/tree/roc/main.roc",
-    "scripts/roc.sh check packages/tree/examples/memo/app.roc",
+    "scripts/roc.sh check packages/view/roc/main.roc",
+    "scripts/roc.sh check packages/view/examples/memo/app.roc",
     "scripts/roc.sh check platform/examples/counter/main.roc",
     "scripts/roc.sh check platform/examples/clicker/main.roc",
     "scripts/roc.sh check platform/examples/contacts/main.roc",
@@ -31,7 +31,7 @@ run = [
 [tasks.roc-test]
 description = "Run the Roc expects and the glue spec's"
 run = [
-    "scripts/roc.sh test packages/tree/roc/main.roc",
+    "scripts/roc.sh test packages/view/roc/main.roc",
     "scripts/roc.sh test packages/ui/roc/main.roc",
     "scripts/roc.sh test platform/examples/clicker/main.roc",
     "scripts/roc.sh test platform/tests/reminders-sim/main.roc",
@@ -45,11 +45,11 @@ description = "Test scripts/roc.sh: every warning fails, and a segfault prints a
 run = "scripts/roc-sh-test.sh"
 
 [tasks.ios-archive-test]
-description = "Test packages/tree/scripts/ios-archive.sh: relative paths, the macOS stamp stripped, an archive with no objects refused"
-run = "packages/tree/scripts/ios-archive-test.sh"
+description = "Test packages/view/scripts/ios-archive.sh: relative paths, the macOS stamp stripped, an archive with no objects refused"
+run = "packages/view/scripts/ios-archive-test.sh"
 
 [tasks.draw-only]
-description = "Fail if the gallery example builds a tree node without packages/ui's Draw (Tree.element, Tree.hearing, an Element or Text built), and test that check"
+description = "Fail if the gallery example builds a view without packages/ui's Draw (View.element, View.hearing, an Element or Text built), and test that check"
 run = "scripts/draw-only-test.sh"
 
 [tasks.ui-helpers]
@@ -81,11 +81,11 @@ description = "Round-trip every shape the Swift glue supports through the fixtur
 run = "glue/typed/run.sh"
 
 [tasks.platform-test]
-description = "The memo example (packages/tree/examples/memo) and the memo's tests on a fixture app (packages/tree/tests/memo), each platform mistake written, which its test must fail on, and the generic tree platform's counter, contacts, gallery, kept, today and reminders examples (platform/tests/counter, contacts, gallery, kept, today, reminders), and the contacts and gallery examples built for the iOS simulator"
+description = "The memo example (packages/view/examples/memo) and the memo's tests on a fixture app (packages/view/tests/memo), each platform mistake written, which its test must fail on, and the generic view platform's counter, contacts, gallery, kept, today and reminders examples (platform/tests/counter, contacts, gallery, kept, today, reminders), and the contacts and gallery examples built for the iOS simulator"
 run = [
-    "packages/tree/examples/memo/run.sh",
-    "packages/tree/tests/memo/run.sh",
-    "packages/tree/tests/memo/mistakes/run.sh",
+    "packages/view/examples/memo/run.sh",
+    "packages/view/tests/memo/run.sh",
+    "packages/view/tests/memo/mistakes/run.sh",
     "platform/tests/counter/run.sh",
     "platform/tests/contacts/run.sh",
     "platform/tests/gallery/run.sh",

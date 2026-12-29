@@ -1,0 +1,13 @@
+# The view not handed the memo's data: the turn
+# draws the view with something else. testTheViewIsHandedTheData must fail.
+--- a/packages/view/tests/memo/platform.roc
++++ b/packages/view/tests/memo/platform.roc
+@@ -95,7 +95,7 @@
+ 	out = Memo.now(memo, kept, model, moved, checking)
+ 	{
+ 		held: Box.box({ model, made: Made(out), checking }),
+-		drawn: view(model, out),
++		drawn: view(model, Memo.input(memo, model).len()),
+ 		turned: Memo.turned(kept, out, moved, checking),
+ 	}
+ }

@@ -9,7 +9,7 @@ import Foundation
 func run() async {
     let shown = Shown()
     // readme: start
-    let app = TreeApp(
+    let app = RocApp(
         services: .live(),
         roc: RocThread(stackSize: 8 << 20),
         // A boundary: Bundle's Info.plist is a property list, there for every app bundle.

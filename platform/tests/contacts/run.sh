@@ -7,7 +7,7 @@ set -euo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"
 platform="$(cd "$here/../.." && pwd)"
 root="$(cd "$platform/.." && pwd)"
-package="$root/packages/tree"
+package="$root/packages/view"
 roc="${ROC:-$root/scripts/roc.sh}"
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
@@ -60,14 +60,14 @@ echo "ok the fake host stops on two answers of one kind"
 "$roc" build --opt=dev --target=arm64mac --output="$work/app.a" "$platform/examples/contacts/main.roc" > /dev/null
 "$roc" glue "$root/glue/SwiftGlue.roc" "$work" "$platform/main.roc" > /dev/null
 clang -c -Wall -Wextra -Werror "$here/Harness/Runtime.c" -o "$work/Runtime.o"
-# RocThread's debug path paints its stack with the tree package's C (TreeDiff.c), which includes the
+# RocThread's debug path paints its stack with the view package's C (ViewDiff.c), which includes the
 # glue's header by name, so clang compiles it.
-clang -c -Wall -Wextra -Werror -I "$work" "$package/host/TreeDiff.c" -o "$work/TreeDiff.o"
+clang -c -Wall -Wextra -Werror -I "$work" "$package/host/ViewDiff.c" -o "$work/ViewDiff.o"
 source "$here/../host-files.sh"
 # A debug build (-D DEBUG), as an app's tests are: the typed boxes count what their deinit frees.
 swiftc -swift-version 6 -warnings-as-errors -D DEBUG -import-objc-header "$here/Harness/Bridging.h" \
     -I "$work" -I "$package/host" "${host[@]}" "$platform/examples/contacts/ios/Shown.swift" "$here/Harness"/Fake*.swift "$platform/host/LiveAddressBook.swift" "$here/Harness/main.swift" \
-    "$work/Runtime.o" "$work/TreeDiff.o" "$work/app.a" -o "$work/contacts-test" 2> "$work/swiftc.log" || {
+    "$work/Runtime.o" "$work/ViewDiff.o" "$work/app.a" -o "$work/contacts-test" 2> "$work/swiftc.log" || {
     cat "$work/swiftc.log" >&2
     exit 1
 }

@@ -96,7 +96,7 @@ Spec := [].{
 	##   greatest, each whole (a `ClosedRange<UInt32>` on the host).
 	Overload : { takes : Str, tag : Str, shape : [Fraction({ roc : Str, host : Str }), WholeRange({ roc : Str })] }
 
-	## A SwiftUI view the host draws, built by one of its initializers: an element of the tree,
+	## A SwiftUI view the host draws, built by one of its initializers: an element of the view,
 	## its props in Roc (a record of fields, each with its default) and on the host (a struct
 	## parsed from its attributes), its builder, and SwiftUI's call.
 	Element : {
@@ -107,7 +107,7 @@ Spec := [].{
 		## each initializer it calls, overloaded (`button`).
 		method : Str,
 
-		## Its tag in the tree: `ui-hstack`.
+		## Its tag in the view: `ui-hstack`.
 		tag : Str,
 
 		## Its builder's name in Roc: `hstack`.

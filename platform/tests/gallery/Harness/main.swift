@@ -1,5 +1,5 @@
 // The gallery driven as its iOS host drives it, on the Mac: each turn's patches go into
-// packages/ui's `RocTree`, which reads every element's words (a word the host does not draw
+// packages/ui's `RocViews`, which reads every element's words (a word the host does not draw
 // stops the test), and each tap or keystroke goes back by the route the element carries.
 import Foundation
 
@@ -18,11 +18,11 @@ func check(_ what: String, _ ok: Bool, _ otherwise: @autoclosure () -> String = 
 /// The screen as the patches leave it, read as the host reads it before it draws.
 @MainActor
 final class Screen {
-    private(set) var tree = RocTree()
+    private(set) var tree = RocViews()
 
     /// Applies one turn's patches to the tree at the top.
     func apply(_ bytes: [UInt8]) {
-        tree.apply(TreePatch.parse(bytes), in: .top)
+        tree.apply(ViewPatch.parse(bytes), in: .top)
     }
 
     /// The tree at the top, read: every element, every tab's page among them.
@@ -85,7 +85,7 @@ func run() async {
     let roc = RocThread(stackSize: 8 << 20)
     do {
         let files = FakeFileImport()
-        let app = TreeApp(
+        let app = RocApp(
             services: .fake(fileImport: files),
             roc: roc, info: [:], draw: screen.apply)
         await app.idle()

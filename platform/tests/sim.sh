@@ -17,12 +17,12 @@ trap cleanup EXIT
 # `sim_project app file…`: the archive and glue of `app` (its main.roc, from platform/), and an Xcode
 # project of them from the test's project.yml, what they all share (sim.yml) and its own `file`s.
 sim_project() {
-    local app=$1 tree="$root/packages/tree" roc="${ROC:-$root/scripts/roc.sh}" file
+    local app=$1 view="$root/packages/view" roc="${ROC:-$root/scripts/roc.sh}" file
     shift
     "$roc" build --opt=dev --target=arm64mac --output="$work/mac.a" "$platform/$app" > /dev/null
-    "$tree/scripts/ios-archive.sh" "$work/mac.a" "$work/app.a" > /dev/null
+    "$view/scripts/ios-archive.sh" "$work/mac.a" "$work/app.a" > /dev/null
     "$roc" glue "$root/glue/SwiftGlue.roc" "$work" "$platform/main.roc" > /dev/null
-    cp "$tree/runtime/Runtime.c" "$work/Runtime.c"
+    cp "$view/runtime/Runtime.c" "$work/Runtime.c"
     mkdir "$work/project"
     for file in "$@"; do cp "$here/$file" "$work/project/"; done
     for file in "$here/project.yml" "$platform/tests/sim.yml"; do
@@ -34,7 +34,7 @@ sim_project() {
 # `sim_build scheme`: the project's scheme built for a new simulator, `device`, which starts
 # meanwhile and is up when this returns.
 sim_build() {
-    device=$(xcrun simctl create "Tree platform $1" "iPhone Air")
+    device=$(xcrun simctl create "View platform $1" "iPhone Air")
     # A busy Mac can be too slow to start one ("launchd failed to respond"); it is up a try later.
     local tries=1
     until xcrun simctl boot "$device"; do

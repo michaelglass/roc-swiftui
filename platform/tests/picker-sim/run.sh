@@ -14,7 +14,7 @@ set -euo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"
 source "$here/../sim.sh"
 
-bundle=example.tree-platform.contacts-window
+bundle=example.view-platform.contacts-window
 sim_project examples/contacts/main.roc App.swift Info.plist PickerUITests.swift
 sim_build ContactsWindow
 xcrun simctl install "$device" "$work/derived/Build/Products/Debug-iphonesimulator/ContactsWindow.app"

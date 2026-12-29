@@ -1,12 +1,12 @@
 #!/usr/bin/env bash
 # Fails when an app's Roc calls one of packages/ui's `Ui` helpers made public only for the
 # generated Elements.roc. Roc has no package-private, so these are members of `Ui` that any
-# module may name; this check keeps them out of apps, as scripts/draw-only.sh keeps `Tree` out.
+# module may name; this check keeps them out of apps, as scripts/draw-only.sh keeps `View` out.
 #   scripts/ui-helpers.sh [directory …]   (default: platform/examples)
 # Every .roc file under each directory is read. Each line is read with its string and character
 # literals blanked, then its comment dropped (as draw-only.sh reads them), and refused when it
 # names `Ui.<helper>`, called or not, for a helper below, or imports `ui.Ui` other than exactly
-# `import ui.Ui` (an alias would hide `Ui.<helper>`, as draw-only.sh refuses one of `tree.Tree`).
+# `import ui.Ui` (an alias would hide `Ui.<helper>`, as draw-only.sh refuses one of `view.View`).
 # The helpers:
 helpers=(
     insets_word

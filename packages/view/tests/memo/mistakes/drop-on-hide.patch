@@ -1,0 +1,17 @@
+# Leaving the screen drops what the platform keeps of the memo (here its
+# held input), so the next showing makes the data again though nothing moved.
+# testLeavingKeepsTheData must fail.
+--- a/packages/view/tests/memo/Harness/MemoTests.swift
++++ b/packages/view/tests/memo/Harness/MemoTests.swift
+@@ -173,7 +173,10 @@
+     }
+ 
+     @discardableResult func show() -> Fixture { step(.show) }
+-    @discardableResult func hide() -> Fixture { step(.hide) }
++    @discardableResult func hide() -> Fixture {
++        slot = MemoSlot()
++        return step(.hide)
++    }
+     /// A pick: what the screen shows changes, its memo's input does not.
+     @discardableResult func pick() -> Fixture { step(.pick) }
+ 

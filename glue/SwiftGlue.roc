@@ -636,7 +636,7 @@ named_records_in = |table, duplicates, known, visiting, context, type_id|
 				(name, origin) = if record.anonymous {
 					(context.name, "the ${kind} ${context.place}")
 				} else {
-					(Str.concat(record.name, table.shape_suffix(duplicates, record.name, type_id)), "the Roc type `${record.name}`")
+					(Str.concat(swift_type_name(record.name), table.shape_suffix(duplicates, record.name, type_id)), "the Roc type `${record.name}`")
 				}
 				_ = checked_name(known, name, origin)?
 				var $known = known
@@ -662,7 +662,7 @@ named_records_in = |table, duplicates, known, visiting, context, type_id|
 						if is_anonymous_union(union) {
 							(context.name, "the anonymous tag union ${context.place}", Union)
 						} else {
-							(Str.concat(union.name, table.shape_suffix(duplicates, union.name, type_id)), "the Roc type `${union.name}`", Union)
+							(Str.concat(swift_type_name(union.name), table.shape_suffix(duplicates, union.name, type_id)), "the Roc type `${union.name}`", Union)
 						}
 				}
 				checked = checked_name(known, name, origin)?
@@ -697,7 +697,7 @@ named_records_in = |table, duplicates, known, visiting, context, type_id|
 checked_name : List(Named), Str, Str -> Try(Str, Str)
 checked_name = |known, name, origin| {
 	for segment in name.split_on(".") {
-		if !is_type_segment(segment) {
+		if !is_type_segment(segment) and !(segment == "RocView" and !origin.starts_with("the Roc type `RocView")) {
 			return Err("SwiftGlue: ${origin} would be named `${name}` in Swift, which it cannot declare (each part must be an ASCII UpperCamel name, and not ${Str.join_with(reserved_type_names, ", ")} or a name starting with Roc)")
 		}
 	}
@@ -733,6 +733,12 @@ is_type_segment = |segment| {
 ## spells: a Roc type of one of these names would shadow it.
 reserved_type_names : List(Str)
 reserved_type_names = ["Any", "Array", "Bool", "Decimal", "Double", "Equatable", "Error", "Hashable", "Int", "Int128", "Int16", "Int32", "Int64", "Int8", "MemoryLayout", "Never", "Optional", "Protocol", "Result", "Self", "Sendable", "String", "Type", "UInt128", "UInt16", "UInt32", "UInt64", "UInt8", "UnsafeMutablePointer", "UnsafeMutableRawPointer", "UnsafeRawPointer", "Void"]
+
+## A Roc type's name in Swift: its own, but `View` (and what is nested in it) is `RocView`. A Swift
+## type of the host's own module named `View` would hide SwiftUI's, and every `struct S: View` with
+## it. No Roc type has the name already: one starting with `Roc` is refused.
+swift_type_name : Str -> Str
+swift_type_name = |name| if (name == "View" or name.starts_with("View.")) "Roc${name}" else name
 
 ## Whether a record field is a tuple's positional field: `_0`, `_1`, ….
 is_tuple_field : Str -> Bool
@@ -3749,6 +3755,10 @@ expect argument_context("pair", "pair_for_host", 1, 0).name == "Pair"
 expect argument_context("pair", "pair_for_host", 2, 1).name == "PairArg1"
 expect is_type_segment("Entry") and !is_type_segment("String") and !is_type_segment("RocList") and !is_type_segment("entry")
 expect namespaces([{ shape: 0, name: "A.B.C", type_id: 0, origin: "", kind: Record }, { shape: 1, name: "A", type_id: 1, origin: "", kind: Record }], []) == ["A.B"]
+
+expect swift_type_name("View") == "RocView" and swift_type_name("View.Attr") == "RocView.Attr" and swift_type_name("Viewed") == "Viewed" and swift_type_name("Foo.View") == "Foo.View"
+expect checked_name([], "RocView.Attr", "the Roc type `View.Attr`") == Ok("RocView.Attr")
+expect checked_name([], "RocView", "the Roc type `RocView`").is_err()
 
 ## A typed box nests like a named type, and is declared, so a type nested in it needs no
 ## namespace of the same name.

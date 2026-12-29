@@ -1,0 +1,13 @@
+# Debug check 3 gone: a remake that changed nothing is not counted.
+# testARemakeOfTheSameDataIsCounted must fail.
+--- a/packages/view/host/MemoChecks.swift
++++ b/packages/view/host/MemoChecks.swift
+@@ -34,7 +34,7 @@
+ 
+         /// Counts a remake of memo `name` that made what was kept.
+         static func wasted(memo name: String) {
+-            wastedRemakes[name, default: 0] += 1
++            _ = name
+         }
+     #endif
+ }

@@ -24,7 +24,7 @@ EmitRoc := [].{
 	elements : List(Resolve.Element) -> Str
 	elements = |resolved| {
 		blocks = resolved.join_map(|e| [props(e), attrs(e), builder(e)])
-		"import tree.Tree\nimport Ui\nimport Values\n\nElements := [].{\n${Str.join_with(blocks, "\n")}}\n"
+		"import view.View\nimport Ui\nimport Values\n\nElements := [].{\n${Str.join_with(blocks, "\n")}}\n"
 	}
 }
 
@@ -236,7 +236,7 @@ builder = |e| {
 		}
 	(kids_type, kids_name) =
 		match e.shows {
-			Holds => (["List(Tree.Node(msg))"], ["kids"])
+			Holds => (["List(View(msg))"], ["kids"])
 			Titled(_) | Bare => ([], [])
 		}
 	# Rule 16: each argument a `Str`, by its label in snake_case, sent before the props'
@@ -250,24 +250,24 @@ builder = |e| {
 	# The attributes: what it is given and its bound value (as pairs), then its props'.
 	sent_attrs = |pairs|
 		if pairs.is_empty() {
-			"Ui.tree_attrs(${props_attrs})"
+			"Ui.view_attrs(${props_attrs})"
 		} else {
-			"Ui.tree_attrs([${Str.join_with(pairs, ", ")}].concat(${props_attrs}))"
+			"Ui.view_attrs([${Str.join_with(pairs, ", ")}].concat(${props_attrs}))"
 		}
 	given_pairs = given.map(|(n, attr)| "(${attr}, ${n})")
 	doc = Doc.lines("\t", "##", e.builder_doc)
 	match e.tells {
 		Silent => {
 			(types, names) = signature([], [])
-			"${doc}\t${e.builder} : ${types} -> Tree.Node(msg)\n\t${e.builder} = |${names}| Tree.element(\"${e.tag}\", ${sent_attrs(given_pairs)}, ${children})\n"
+			"${doc}\t${e.builder} : ${types} -> View(msg)\n\t${e.builder} = |${names}| View.element(\"${e.tag}\", ${sent_attrs(given_pairs)}, ${children})\n"
 		}
 		Sends(sends) => {
 			word = Case.word(sends.label)
 			(types, names) = signature([], [("msg", "msg")])
 			(inert_types, inert_names) = signature([], [])
-			tree_attrs = sent_attrs(given_pairs)
-			heard = "${doc}\t${e.builder} : ${types} -> Tree.Node(msg)\n\t${e.builder} = |${names}| Tree.hearing(\"${e.tag}\", ${tree_attrs}, [Tree.tap(\"${word}\", msg)], ${children})\n"
-			inert = "${Doc.lines("\t", "##", "As `${e.builder}`, but its `${sends.label}` sends no message.")}\t${e.builder}_inert : ${inert_types} -> Tree.Node(msg)\n\t${e.builder}_inert = |${inert_names}| Tree.hearing(\"${e.tag}\", ${tree_attrs}, [Tree.inert(\"${word}\")], ${children})\n"
+			view_attrs = sent_attrs(given_pairs)
+			heard = "${doc}\t${e.builder} : ${types} -> View(msg)\n\t${e.builder} = |${names}| View.hearing(\"${e.tag}\", ${view_attrs}, [View.tap(\"${word}\", msg)], ${children})\n"
+			inert = "${Doc.lines("\t", "##", "As `${e.builder}`, but its `${sends.label}` sends no message.")}\t${e.builder}_inert : ${inert_types} -> View(msg)\n\t${e.builder}_inert = |${inert_names}| View.hearing(\"${e.tag}\", ${view_attrs}, [View.inert(\"${word}\")], ${children})\n"
 			"${heard}\n${inert}"
 		}
 		Binds(b) => {
@@ -279,7 +279,7 @@ builder = |e| {
 				}
 			(types, names) = signature([(value_type, "value")], [("(${value_type} -> msg)", "made")])
 			bound_attrs = sent_attrs(given_pairs.append("(${Case.tag(b.label)}, ${value_word})"))
-			"${doc}\t${e.builder} : ${types} -> Tree.Node(msg)\n\t${e.builder} = |${names}| Tree.hearing(\"${e.tag}\", ${bound_attrs}, [Tree.typed(\"${word}\", ${heard})], ${children})\n"
+			"${doc}\t${e.builder} : ${types} -> View(msg)\n\t${e.builder} = |${names}| View.hearing(\"${e.tag}\", ${bound_attrs}, [View.typed(\"${word}\", ${heard})], ${children})\n"
 		}
 	}
 }
@@ -558,7 +558,7 @@ expect
 expect
 	EmitRoc.elements([hstack])
 		==
-		\\import tree.Tree
+		\\import view.View
 		\\import Ui
 		\\import Values
 		\\
@@ -584,8 +584,8 @@ expect
 		\\			.concat(Ui.frame_attrs({ width: p.width, height: p.height }))
 		\\
 		\\	## Children side by side, laid out by `props`.
-		\\	hstack : Elements.HStackProps, List(Tree.Node(msg)) -> Tree.Node(msg)
-		\\	hstack = |props, kids| Tree.element("ui-hstack", Ui.tree_attrs(Elements.hstack_attrs(props)), kids)
+		\\	hstack : Elements.HStackProps, List(View(msg)) -> View(msg)
+		\\	hstack = |props, kids| View.element("ui-hstack", Ui.view_attrs(Elements.hstack_attrs(props)), kids)
 		\\}
 		\\
 
@@ -623,7 +623,7 @@ button = {
 expect
 	EmitRoc.elements([button])
 		==
-		\\import tree.Tree
+		\\import view.View
 		\\import Ui
 		\\import Values
 		\\
@@ -643,24 +643,24 @@ expect
 		\\			.concat(Ui.test_attrs(p.test_id))
 		\\
 		\\	## A button titled `title`: a tap sends `msg`.
-		\\	button : Str, Elements.ButtonProps, msg -> Tree.Node(msg)
-		\\	button = |title, props, msg| Tree.hearing("ui-button", Ui.tree_attrs(Elements.button_attrs(props)), [Tree.tap("action", msg)], [Text(title)])
+		\\	button : Str, Elements.ButtonProps, msg -> View(msg)
+		\\	button = |title, props, msg| View.hearing("ui-button", Ui.view_attrs(Elements.button_attrs(props)), [View.tap("action", msg)], [Text(title)])
 		\\
 		\\	## As `button`, but its `action` sends no message.
-		\\	button_inert : Str, Elements.ButtonProps -> Tree.Node(msg)
-		\\	button_inert = |title, props| Tree.hearing("ui-button", Ui.tree_attrs(Elements.button_attrs(props)), [Tree.inert("action")], [Text(title)])
+		\\	button_inert : Str, Elements.ButtonProps -> View(msg)
+		\\	button_inert = |title, props| View.hearing("ui-button", Ui.view_attrs(Elements.button_attrs(props)), [View.inert("action")], [Text(title)])
 		\\}
 		\\
 
 # Children and a closure (a row's shape): props, then the message, then the kids.
 expect
 	builder({ ..hstack, tells: Sends({ label: "action", type: "@MainActor () -> Void", route: "select" }) })
-		.contains("\thstack : Elements.HStackProps, msg, List(Tree.Node(msg)) -> Tree.Node(msg)\n\thstack = |props, msg, kids| Tree.hearing(\"ui-hstack\", Ui.tree_attrs(Elements.hstack_attrs(props)), [Tree.tap(\"action\", msg)], kids)\n")
+		.contains("\thstack : Elements.HStackProps, msg, List(View(msg)) -> View(msg)\n\thstack = |props, msg, kids| View.hearing(\"ui-hstack\", Ui.view_attrs(Elements.hstack_attrs(props)), [View.tap(\"action\", msg)], kids)\n")
 
 # Bare and silent: props only, and no children.
 expect
 	builder({ ..hstack, shows: Bare })
-		.contains("\thstack : Elements.HStackProps -> Tree.Node(msg)\n\thstack = |props| Tree.element(\"ui-hstack\", Ui.tree_attrs(Elements.hstack_attrs(props)), [])\n")
+		.contains("\thstack : Elements.HStackProps -> View(msg)\n\thstack = |props| View.element(\"ui-hstack\", Ui.view_attrs(Elements.hstack_attrs(props)), [])\n")
 
 # Rule 15: whole points at least one, made only by `from_points`, sent as the bare digits.
 expect

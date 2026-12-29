@@ -1,7 +1,7 @@
-## A platform for any app drawn as a tree (`Tree`): the app picks its model and its message
+## A platform for apps that use The Elm Architecture: the app picks its model and its message
 ## (`program`), and the host holds both in one box it never opens. The host starts the app,
 ## applies each list of changes Roc sends (patches), and hands a tap or keystroke back by the
-## node's path; Roc finds its message, updates the model, draws the next tree and sends the
+## node's path; Roc finds its message, updates the model, draws the next view and sends the
 ## changes. Like Elm's `(model, Cmd msg)`, `init` and `update` return the next model with the
 ## effects the host is to do (`Effect`); each effect names the message its answer comes back
 ## as, and the host sends each answer back as a turn of its own, through the entry for that
@@ -12,7 +12,7 @@ platform ""
 		[Model : model, Msg : msg] for program : {
 			init : () -> (model, List(Effect(msg))),
 			update : model, msg -> (model, List(Effect(msg))),
-			view : model -> Tree.Node(msg),
+			view : model -> View(msg),
 			services : List(Service),
 			opening : FileImport.Opening(msg),
 			foreground : Foreground(msg),
@@ -21,7 +21,7 @@ platform ""
 	exposes [AddressBook, Dates, Effect, FakeHost, FileImport, Foreground, Notifications, Service, Storage]
 	# readme: packages
 	packages {
-		tree: "../packages/tree/roc/main.roc",
+		view: "../packages/view/roc/main.roc",
 	}
 	# readme: end
 	provides {
@@ -49,8 +49,8 @@ platform ""
 		"roc_storage_loaded_drop": storage_loaded_drop_for_host,
 		"roc_storage_saved": storage_saved_for_host,
 		"roc_storage_saved_drop": storage_saved_drop_for_host,
-		"roc_tree_fixture": tree_fixture_for_host,
-		"roc_tree_fixture_drop": tree_fixture_drop_for_host,
+		"roc_view_fixture": view_fixture_for_host,
+		"roc_view_fixture_drop": view_fixture_drop_for_host,
 	}
 	targets: {
 		arm64mac: {
@@ -68,11 +68,11 @@ import Foreground
 import Notifications
 import Service
 import Storage
-import tree.Tree
+import view.View
 
-## What the host holds between turns: the model, and the tree last drawn from it (its handlers
+## What the host holds between turns: the model, and the view last drawn from it (its handlers
 ## are how a tap finds its message).
-Held : Box({ model : Model, tree : Tree.Node(Msg) })
+Held : Box({ model : Model, view : View(Msg) })
 
 ## An effect as the host does it: what to do, and the app's continuation boxed, which the host
 ## hands back once with the answer, through the entry for that kind of answer. The asker and
@@ -117,7 +117,7 @@ AllowedWork := { done : Notifications.Access -> Msg }
 ## A set to schedule, until what came of it comes back (`roc_notifications_scheduled`).
 ScheduleWork := { done : Try(Notifications.Scheduled, Notifications.Unscheduled) -> Msg }
 
-## The app started: what to hold, the changes that draw its first tree, and its first effects.
+## The app started: what to hold, the changes that draw its first view, and its first effects.
 Started := { held : Held, mount : List(U8), effects : List(HostEffect) }
 
 ## A turn: what to hold next, the changes, and the effects, in order.
@@ -128,9 +128,9 @@ Turn := { held : Held, patches : List(U8), effects : List(HostEffect) }
 ## box only as a record field.
 EventStep := [Ignored({ held : Held }), Turned(Turn)]
 
-## Tests only: the first tree as a value, so the glue names `Tree.Node` (`Roc_Tree_Node`) for
+## Tests only: the first view as a value, so the glue names `View` (`Roc_View`) for
 ## the C diff, and Roc's own mount of it, for the C diff's bytes to match.
-TreeFixture := { tree : Tree.Node(Msg), mount : List(U8) }
+ViewFixture := { view : View(Msg), mount : List(U8) }
 
 ## Each effect as the host does it. One of a service the app did not declare stops the app: the
 ## host checked the Info.plist words of the declared ones only.
@@ -158,34 +158,34 @@ for_host = |effects|
 access_work : (AddressBook.Access -> Msg) -> Box(AccessWork)
 access_work = |done| Box.box({ done: done })
 
-## The turn from `tree`, last drawn, to what `update` returned.
-turned : Tree.Node(Msg), (Model, List(Effect(Msg))) -> Turn
+## The turn from `view`, last drawn, to what `update` returned.
+turned : View(Msg), (Model, List(Effect(Msg))) -> Turn
 turned = |old, (model, effects)| {
-	tree = (program.view)(model)
-	{ held: Box.box({ model, tree }), patches: Tree.diff(old, tree), effects: for_host(effects) }
+	view = (program.view)(model)
+	{ held: Box.box({ model, view }), patches: View.diff(old, view), effects: for_host(effects) }
 }
 
 ## The turn a message makes.
 heard : Held, Msg -> Turn
 heard = |held, msg| {
-	{ model, tree } = Box.unbox(held)
-	turned(tree, (program.update)(model, msg))
+	{ model, view } = Box.unbox(held)
+	turned(view, (program.update)(model, msg))
 }
 
-## The app started: its first tree's mount, and its first effects (`roc_program_init`).
+## The app started: its first view's mount, and its first effects (`roc_program_init`).
 init_for_host : () -> Started
 init_for_host = || {
 	(model, effects) = (program.init)()
-	tree = (program.view)(model)
-	{ held: Box.box({ model, tree }), mount: Tree.mount(tree), effects: for_host(effects) }
+	view = (program.view)(model)
+	{ held: Box.box({ model, view }), mount: View.mount(view), effects: for_host(effects) }
 }
 
-## A tap or keystroke on the node at `path`, heard as the tree last drawn has it
+## A tap or keystroke on the node at `path`, heard as the view last drawn has it
 ## (`roc_program_event`).
 event_for_host : Held, List(U16), Str, List(U8) -> EventStep
 event_for_host = |held, path, event, payload| {
-	{ tree, .. } = Box.unbox(held)
-	match Tree.dispatch(tree, path, event, payload) {
+	{ view, .. } = Box.unbox(held)
+	match View.dispatch(view, path, event, payload) {
 		Ignored => Ignored({ held: held })
 		Msg(msg) => Turned(heard(held, msg))
 	}
@@ -234,7 +234,7 @@ returned_for_host = |held|
 	}
 
 ## A file opened into the app, heard as the message `program.opening` makes; ignored, as a tap no
-## node hears is, by an app that takes no files. `TreeApp` refuses such a file before reading it,
+## node hears is, by an app that takes no files. `RocApp` refuses such a file before reading it,
 ## and its launch check keeps iOS from opening one into the app, but another host may hand one.
 file_opened_for_host : Held, FileImport.Opened -> EventStep
 file_opened_for_host = |held, opened|
@@ -297,15 +297,15 @@ drop_for_host = |_held| {}
 
 # readme: end
 
-## Tests only: the app's first tree, for the C diff to mount.
-tree_fixture_for_host : () -> TreeFixture
-tree_fixture_for_host = || {
+## Tests only: the app's first view, for the C diff to mount.
+view_fixture_for_host : () -> ViewFixture
+view_fixture_for_host = || {
 	(model, _effects) = (program.init)()
-	tree = (program.view)(model)
-	{ tree, mount: Tree.mount(tree) }
+	view = (program.view)(model)
+	{ view, mount: View.mount(view) }
 }
 
 ## Tests only: the fixture, given back. It moves in and Roc frees it on return, its handlers'
 ## boxes with it; the body has nothing more to do.
-tree_fixture_drop_for_host : TreeFixture -> {}
-tree_fixture_drop_for_host = |_fixture| {}
+view_fixture_drop_for_host : ViewFixture -> {}
+view_fixture_drop_for_host = |_fixture| {}

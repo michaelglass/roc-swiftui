@@ -1,14 +1,14 @@
 ## A counter: a number, a button to add one, one to take one away, and a note. The smallest app
-## on the tree platform, and its test's fixture.
+## on the view platform, and its test's fixture.
 # readme: header
-app [program] { pf: platform "../../main.roc", tree: "../../../packages/tree/roc/main.roc" }
+app [program] { pf: platform "../../main.roc", view: "../../../packages/view/roc/main.roc" }
 # readme: end
 
 import pf.Effect
 import pf.FileImport
 import pf.Foreground
 import pf.Service
-import tree.Tree
+import view.View
 
 # readme: program
 Model : { count : I64, note : Str }
@@ -43,15 +43,15 @@ update = |model, msg|
 		Noted(text) => ({ ..model, note: text }, [])
 	}
 
-view : Model -> Tree.Node(Msg)
+view : Model -> View(Msg)
 view = |model|
-	Tree.element(
+	View.element(
 		"ui-vstack",
 		[],
 		[
-			Tree.element("ui-text", [], [Text(model.count.to_str())]),
-			Tree.hearing("ui-button", [], [Tree.tap("action", Added)], [Text("+")]),
-			Tree.hearing("ui-button", [], [Tree.tap("action", Taken)], [Text("-")]),
-			Tree.hearing("ui-text-area", [("text", model.note)], [Tree.typed("text", |text| Noted(text))], []),
+			View.element("ui-text", [], [Text(model.count.to_str())]),
+			View.hearing("ui-button", [], [View.tap("action", Added)], [Text("+")]),
+			View.hearing("ui-button", [], [View.tap("action", Taken)], [Text("-")]),
+			View.hearing("ui-text-area", [("text", model.note)], [View.typed("text", |text| Noted(text))], []),
 		],
 	)

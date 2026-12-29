@@ -1,21 +1,21 @@
 // The generic platform's counter, driven as the iOS host drives a page: started, then taps and
-// a keystroke by path, each turn's changes read with the host's own reader (TreePatch).
+// a keystroke by path, each turn's changes read with the host's own reader (ViewPatch).
 import Foundation
 
 /// The failures so far; the process exits 1 if there are any.
 final class Checks {
     var failures = 0
 
-    func expect(_ what: String, _ got: [TreePatch], _ want: [TreePatch]) {
+    func expect(_ what: String, _ got: [ViewPatch], _ want: [ViewPatch]) {
         check(what, got == want, "got \(got), want \(want)")
     }
 
     /// A step that must turn, with these changes; it gives back the box to hold next. An ignored
     /// step fails as ignored, not as an empty list of changes, and a turn with none fails on `want`.
-    func turned(_ what: String, _ step: consuming EventStep, _ want: [TreePatch]) -> RocOpaqueBox {
+    func turned(_ what: String, _ step: consuming EventStep, _ want: [ViewPatch]) -> RocOpaqueBox {
         switch consume step {
         case .turned(let turn):
-            expect(what, TreePatch.parse(turn.patches), want)
+            expect(what, ViewPatch.parse(turn.patches), want)
             check("\(what), asking nothing of the host", turn.effects.isEmpty, "it asked \(turn.effects.count)")
             return turn.held
         case .ignored(let held):
@@ -39,7 +39,7 @@ func main() {
     let started = Roc.programInit()
     checks.expect(
         "init mounts the count, two buttons and a note",
-        TreePatch.parse(started.mount),
+        ViewPatch.parse(started.mount),
         [
             .mount(
                 .element(
@@ -74,19 +74,19 @@ func main() {
     }
 
     // The C diff reads the app's tree through the glue's header, whatever its message type.
-    let fixture = roc_tree_fixture()
-    var tree = fixture.tree
-    var counts = TreeDiffCounts()
+    let fixture = roc_view_fixture()
+    var view = fixture.view
+    var counts = ViewDiffCounts()
     var out = [UInt8](repeating: 0, count: 4096)
-    let written = withUnsafePointer(to: &tree) { node in tree_diff(nil, node, &out, out.count, &counts) }
+    let written = withUnsafePointer(to: &view) { node in view_diff(nil, node, &out, out.count, &counts) }
     let mount = RocCore.readArray(fixture.mount, as: UInt8.self) { $0 }
-    // `tree_diff` says SIZE_MAX when its changes do not fit; Swift reads that `size_t` as an Int, -1.
+    // `view_diff` says SIZE_MAX when its changes do not fit; Swift reads that `size_t` as an Int, -1.
     let fits = (0...out.count).contains(written)
     checks.check(
         "the C diff mounts Roc's bytes", fits && Array(out[0..<written]) == mount,
         fits ? "the bytes differ" : "they did not fit in \(out.count) bytes")
     // Its handlers are boxes only Roc can free: the fixture goes back whole.
-    roc_tree_fixture_drop(fixture)
+    roc_view_fixture_drop(fixture)
 
     Roc.programDrop(held.pointer)
     checks.check("nothing leaks", counter_live_blocks() == 0, "\(counter_live_blocks()) blocks live")

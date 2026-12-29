@@ -1,5 +1,5 @@
 ## The native elements a SwiftUI host draws: their looks, and the attributes each sends
-## (`*_attrs`), which `Draw`'s builders write on a tree (`packages/tree`). Each element's look is a
+## (`*_attrs`), which `Draw`'s builders write on a view (`packages/view`). Each element's look is a
 ## Roc record or union; each `*_attrs` turns it into `(name, value)` pairs, each name one of
 ## `AttrName`'s and each value a plain string the host parses once into its own type.
 ##
@@ -19,7 +19,7 @@
 ## What is pinned where: the tests below pin each look's words and the attributes each
 ## `*_attrs` sends.
 
-import tree.Tree
+import view.View
 import Values
 
 Ui := [].{
@@ -435,7 +435,7 @@ Ui := [].{
 	tracked_attrs = |kerning, p| Ui.text_attrs(p).append((Kerning, Values.kerning_word(kerning)))
 
 	## Added: an attribute as a page writes it: its name, one of the host's, and its value.
-	## `Ui.tree_attrs` spells each name as the host reads it.
+	## `Ui.view_attrs` spells each name as the host reads it.
 	Attr : (Ui.AttrName, Str)
 
 	## Added: every attribute name the host reads. Closed, so a misspelt name fails `roc check`;
@@ -675,8 +675,8 @@ Ui := [].{
 	}
 
 	## Added: `attrs` as the host reads them, each name spelled.
-	tree_attrs : List(Ui.Attr) -> List(Tree.Attr)
-	tree_attrs = |attrs| attrs.map(|(name, value)| (name.to_str(), value))
+	view_attrs : List(Ui.Attr) -> List(View.Attr)
+	view_attrs = |attrs| attrs.map(|(name, value)| (name.to_str(), value))
 
 	## Added: a `box`'s attributes.
 	box_attrs : BoxProps -> List(Ui.Attr)

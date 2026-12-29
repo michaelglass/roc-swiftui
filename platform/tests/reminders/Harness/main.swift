@@ -20,9 +20,9 @@ let roc = RocThread(stackSize: 8 << 20)
 
 /// The app launched on `notifications`, before any answer.
 @MainActor
-func start(_ notifications: FakeNotifications) -> (TreeApp, Shown) {
+func start(_ notifications: FakeNotifications) -> (RocApp, Shown) {
     let shown = Shown()
-    let app = TreeApp(
+    let app = RocApp(
         services: .fake(notifications: notifications),
         roc: roc, info: [:], draw: shown.apply)
     return (app, shown)
@@ -30,13 +30,13 @@ func start(_ notifications: FakeNotifications) -> (TreeApp, Shown) {
 
 /// The person leaves the app and comes back.
 @MainActor
-func leaveAndReturn(_ app: TreeApp) {
+func leaveAndReturn(_ app: RocApp) {
     for phase: ScenePhase in [.inactive, .background, .inactive, .active] { app.scene(phase) }
 }
 
 /// The same, and every answer has come.
 @MainActor
-func returned(_ app: TreeApp) async {
+func returned(_ app: RocApp) async {
     leaveAndReturn(app)
     await app.idle()
 }
@@ -76,7 +76,7 @@ func run() async {
     }
     do {
         let phone = FakeNotifications(.allowed)
-        var app: TreeApp? = start(phone).0
+        var app: RocApp? = start(phone).0
         await app?.idle()
         phone.delays = [50]
         if let app { leaveAndReturn(app) }

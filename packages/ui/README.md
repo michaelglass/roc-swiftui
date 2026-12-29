@@ -1,14 +1,14 @@
 # ui
 
-A native vocabulary for trees drawn as plain data ([`packages/tree`](../tree/README.md)): the
+A native vocabulary for views drawn as plain data ([`packages/view`](../view/README.md)): the
 elements a SwiftUI host draws (stacks, boxes, texts, buttons, fields, charts, sheets, a tab bar
 and more), each element's props as a Roc record or union, and the attributes each sends. An
 attribute is a name and a value, a plain string the host parses once into its own type.
 
 - `roc/`: the Roc package. `Ui` holds the props, the attribute names (`AttrName`) and each
-  element's attributes (`*_attrs`). `Draw` has a builder for each element. `Find` finds a tree's
+  element's attributes (`*_attrs`). `Draw` has a builder for each element. `Find` finds a view's
   controls, and an element by its test id.
-- `host/`: the host half, in Swift. `RocTree.swift` mirrors the trees drawn, one per slot, from
+- `host/`: the host half, in Swift. `RocViews.swift` mirrors the views drawn, one per slot, from
   the patches. `RocElement.swift` parses each element's attributes into Swift values.
   `RocScreen.swift`, `RocControls.swift` and `RocSwipe.swift` draw them with SwiftUI and Swift
   Charts; `Swipe.swift` says how far or fast a drag is a swipe.
@@ -25,22 +25,22 @@ added for a phone is marked "Added:" in `Ui.roc`.
 
 ## Using it
 
-1. **List `tree` and `ui` in the app's header**, and import what it uses:
+1. **List `view` and `ui` in the app's header**, and import what it uses:
 <!-- snippet: platform/examples/gallery/main.roc#header -->
 ```roc
-app [program] { pf: platform "../../main.roc", tree: "../../../packages/tree/roc/main.roc", ui: "../../../packages/ui/roc/main.roc" }
+app [program] { pf: platform "../../main.roc", ui: "../../../packages/ui/roc/main.roc", view: "../../../packages/view/roc/main.roc" }
 
 import pf.Effect
 import pf.FileImport
 import pf.Foreground
 import pf.Service
-import tree.Tree
+import view.View
 import ui.Draw
 import ui.Find
 import ui.Ui
 ```
-2. **Build trees only with `Draw`.** Roc has no package-private, so `Tree.element` and
-   `Tree.hearing` stay public, but a tree built by hand can send attributes the host does not
+2. **Build views only with `Draw`.** Roc has no package-private, so `View.element` and
+   `View.hearing` stay public, but a view built by hand can send attributes the host does not
    draw.
    This repository checks its own app with `scripts/draw-only.sh`.
 3. **Make each number the host draws with its `from_…`, once, as a top-level value.** `Percent`,
@@ -65,22 +65,22 @@ Draw.decimal_field(litres, model.litres, { placeholder: Placeholder("0.0"), desi
 ## `model` after the control known as `id` hears `event` with `payload`.
 heard : Model, Str, Str, List(U8) -> Model
 heard = |model, id, event, payload|
-	match Tree.dispatch(view(model), Find.path_of(view(model), id), event, payload) {
+	match View.dispatch(view(model), Find.path_of(view(model), id), event, payload) {
 		Msg(msg) => update(model, msg).0
 		Ignored => crash "test: ${id} ignored ${event}"
 	}
 ```
 6. **Name the app's slots on the host.** The app declares an enum of its slots, conforming to
-   `TreeSlots`, and names it `AppSlot`. It must have `top`, where the tree at the top of the view
+   `ViewSlots`, and names it `AppSlot`. It must have `top`, where the view at the top
    is drawn; each other slot is one `Draw.slot` names, and needs a platform that draws more than
-   one tree. A slot name the app does not have stops the app.
+   one view. A slot name the app does not have stops the app.
 <!-- snippet: platform/examples/gallery/ios/GallerySlot.swift#slots -->
 ```swift
-/// Where the gallery's trees are drawn: its one tree at the top, and the footer slot its Words page
-/// holds (`Draw.slot("footer")`). This platform draws one tree, so the footer stays empty; a
+/// Where the gallery's views are drawn: its one view at the top, and the footer slot its Words page
+/// holds (`Draw.slot("footer")`). This platform draws one view, so the footer stays empty; a
 /// platform that draws more fills each slot `Draw.slot` names.
-enum GallerySlot: String, Sendable, TreeSlots {
-    /// The slot whose tree is at the top of the view.
+enum GallerySlot: String, Sendable, ViewSlots {
+    /// The slot whose view is at the top.
     case top
     /// The slot the Words page holds.
     case footer
@@ -103,41 +103,41 @@ extension ClockWords {
     }
 }
 ```
-8. **Compile the host half into the app** with `packages/tree/host`'s `TreePatch.swift` and
-   `RocThread.swift` (and its `TreeDiff.c` in a debug build, for `RocThread.stackProbe`), for
+8. **Compile the host half into the app** with `packages/view/host`'s `ViewPatch.swift` and
+   `RocThread.swift` (and its `ViewDiff.c` in a debug build, for `RocThread.stackProbe`), for
    iOS 18 or later. The host half has no C of its own.
-9. **Feed each turn's patches into a `RocTree`**, in the `top` slot, and have SwiftUI redraw.
+9. **Feed each turn's patches into a `RocViews`**, in the `top` slot, and have SwiftUI redraw.
    `root()` parses what changed; `reach` turns an event's route into the path Roc dispatches on
-   (none once its element has gone). The gallery keeps its tree in an `@Observable` class:
+   (none once its element has gone). The gallery keeps its view in an `@Observable` class:
 <!-- snippet: platform/examples/gallery/ios/main.swift#screen-class -->
 ```swift
-/// The tree Roc drew, as the patches leave it; SwiftUI redraws on each turn.
+/// The view Roc drew, as the patches leave it; SwiftUI redraws on each turn.
 @MainActor
 @Observable
 final class Screen {
-    @ObservationIgnored private var tree = RocTree()
+    @ObservationIgnored private var views = RocViews()
     /// The turns drawn so far: reading the root reads this, so a turn redraws.
     private(set) var turns = 0
 
-    /// Applies one turn's patches to the tree at the top.
+    /// Applies one turn's patches to the view at the top.
     func apply(_ bytes: [UInt8]) {
-        tree.apply(TreePatch.parse(bytes), in: .top)
+        views.apply(ViewPatch.parse(bytes), in: .top)
         turns += 1
     }
 
-    /// The tree at the top, read (each element only if it changed).
+    /// The view at the top, read (each element only if it changed).
     func root() -> RocChild {
         _ = turns
-        return tree.root()
+        return views.root()
     }
 
     /// Where `route` reaches now, as the path Roc dispatches on; none once its element went.
     func path(_ route: Route) -> [UInt16]? {
-        tree.reach(route).map { $0.map(UInt16.init) }
+        views.reach(route).map { $0.map(UInt16.init) }
     }
 }
 ```
-10. **Show the screen with `RocScreen`.** Its children are the tree's root (`screen.root()`
+10. **Show the screen with `RocScreen`.** Its children are the view's root (`screen.root()`
     above); each tap or keystroke comes back with its route:
 <!-- snippet: platform/examples/gallery/ios/main.swift#screen -->
 ```swift
@@ -215,8 +215,8 @@ Draw.toggle("Remind me", model.reminded, { test_id: TestId("remind") }, |on| Rem
 ## Tests
 
 - `mise run roc -- test packages/ui/roc/main.roc`: the attributes each element's props send, and
-  `Find` on a sample tree.
-- `mise run platform-test`: the gallery's own tests; then its tree read by `RocTree` and
+  `Find` on a sample view.
+- `mise run platform-test`: the gallery's own tests; then its view read by `RocViews` and
   `RocElement` on the Mac (an attribute the host does not draw fails it), driven by route; then
   the gallery built for the iOS simulator.
 - `mise run ui-gen-check`: the generated files are what the spec and the trimmed list make; the

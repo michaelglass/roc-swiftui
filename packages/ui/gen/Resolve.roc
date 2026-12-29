@@ -107,7 +107,7 @@ Resolve := [].{
 		## SwiftUI's name for its initializer's call: `HStack(alignment:spacing:content:)`.
 		swift : Str,
 
-		## Its tag in the tree.
+		## Its tag in the view.
 		tag : Str,
 
 		## Its builder's name in Roc.

@@ -1,6 +1,6 @@
 ## A count kept between launches: loaded as the app starts, saved after each tap. The example of
 ## the platform's storage, and its test's fixture.
-app [program] { pf: platform "../../main.roc", tree: "../../../packages/tree/roc/main.roc" }
+app [program] { pf: platform "../../main.roc", view: "../../../packages/view/roc/main.roc" }
 
 import pf.Effect
 import pf.FakeHost
@@ -8,7 +8,7 @@ import pf.FileImport
 import pf.Foreground
 import pf.Service
 import pf.Storage
-import tree.Tree
+import view.View
 
 ## The count, once loaded. A count that is there but cannot be read shows why, and has no button:
 ## counting on from zero would save over it.
@@ -72,12 +72,12 @@ kept_of = |saved|
 		Unsaved(why) => NotKept(why)
 	}
 
-view : Model -> Tree.Node(Msg)
+view : Model -> View(Msg)
 view = |model|
 	match model {
 		Loading => page([line("Loading")])
 		Unreadable(why) => page([line("Could not read the count: ${why}")])
-		Counting({ count, kept }) => page([line(count.to_str()), Tree.hearing("ui-button", [], [Tree.tap("action", Added)], [Text("+")]), line(kept_words(kept))])
+		Counting({ count, kept }) => page([line(count.to_str()), View.hearing("ui-button", [], [View.tap("action", Added)], [Text("+")]), line(kept_words(kept))])
 	}
 
 kept_words : Kept -> Str
@@ -88,11 +88,11 @@ kept_words = |kept|
 		NotKept(why) => "Not kept: ${why}"
 	}
 
-page : List(Tree.Node(Msg)) -> Tree.Node(Msg)
-page = |kids| Tree.element("ui-vstack", [], kids)
+page : List(View(Msg)) -> View(Msg)
+page = |kids| View.element("ui-vstack", [], kids)
 
-line : Str -> Tree.Node(Msg)
-line = |words| Tree.element("ui-text", [], [Text(words)])
+line : Str -> View(Msg)
+line = |words| View.element("ui-text", [], [Text(words)])
 
 expect FakeHost.settled(init(), program, [Loaded(NothingSaved)]) == Counting({ count: 0, kept: Kept })
 expect FakeHost.settled(init(), program, [Loaded(Loaded("41".to_utf8()))]) == Counting({ count: 41, kept: Kept })

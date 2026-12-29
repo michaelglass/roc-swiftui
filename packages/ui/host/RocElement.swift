@@ -3,18 +3,18 @@
 // (UPL-1.0): see LICENSES/UPL-1.0.txt.
 import Foundation
 
-// What Roc's screens show, parsed from `RocTree` (the words of `packages/ui/roc/Ui.roc`, cut down
+// What Roc's screens show, parsed from `RocViews` (the words of `packages/ui/roc/Ui.roc`, cut down
 // from Luke Boswell's): the values the SwiftUI renderer (RocScreen.swift) draws. Only the words
 // `Ui.roc` sends are read; an element, attribute, event or word the renderer does not draw is a
 // fatal error: Roc and Swift disagree, and a test should have caught it. A new word is added on
 // both sides.
 // The tree keeps each element's parse until it or something in it changes
-// (`RocTree.element(of:)`).
+// (`RocViews.element(of:)`).
 
 /// An element and its node, so SwiftUI keeps each element's view's identity while Roc moves it.
 struct RocChild: Identifiable, Equatable, Sendable {
     /// The node the element stands at, which keys its view.
-    let id: RocTree.Key
+    let id: RocViews.Key
     /// What the node shows.
     let element: RocElement
 }
@@ -767,7 +767,7 @@ enum DotSize: Equatable, Sendable, RawRepresentable {
 
 // MARK: Parsing
 
-extension RocTree {
+extension RocViews {
     /// What Roc's view shows: the tree at the top. Each element is parsed only if it or
     /// something in it changed since it was last parsed.
     mutating func root() -> RocChild {
@@ -777,14 +777,14 @@ extension RocTree {
         return RocChild(id: top, element: element(of: top))
     }
 
-    /// The elements in `element`. A `ui-tree-slot` (where a screen is drawn as plain data, its
+    /// The elements in `element`. A `ui-view-slot` (where a screen is drawn as plain data, its
     /// only attribute the slot's name) stands for the elements in it, in its place.
     private func elements(in element: Element) -> [Key] {
         element.children.flatMap { child -> [Key] in
             switch nodes[child] {
             case .element(let inner) where inner.name == Self.slotName:
                 guard Array(inner.attributes.keys) == [Self.slotAttribute], inner.events.isEmpty else {
-                    Self.fatal("ui-tree-slot with attributes other than its name, or events")
+                    Self.fatal("ui-view-slot with attributes other than its name, or events")
                 }
                 return elements(in: inner)
             case .element: return [child]
@@ -978,7 +978,7 @@ struct Attributes {
     private var events: [String: Route]
 
     /// The attributes and events of `element`, none read yet.
-    init(_ element: RocTree.Element) {
+    init(_ element: RocViews.Element) {
         self.element = element.name
         self.attributes = element.attributes
         self.events = element.events
@@ -987,7 +987,7 @@ struct Attributes {
     /// The end of reading: a fatal error if an attribute or event is left unread.
     func done() {
         guard attributes.isEmpty, events.isEmpty else {
-            RocTree.fatal(
+            RocViews.fatal(
                 "\(element) has \(attributes.keys.sorted()) and events \(events.keys.sorted()) the renderer does not read"
             )
         }
@@ -1002,14 +1002,14 @@ struct Attributes {
     /// The attribute `name`, which Ui.roc always sends; a fatal error without it. Internal for
     /// RocGenerated.swift's parsing.
     mutating func string(_ name: String) -> String {
-        guard let value = optional(name) else { RocTree.fatal("\(element) without \(name)") }
+        guard let value = optional(name) else { RocViews.fatal("\(element) without \(name)") }
         return value
     }
 
     /// Where the event `type` goes; a fatal error without a listener for it.
     mutating func event(_ type: String) -> Route {
         guard let route = events.removeValue(forKey: type) else {
-            RocTree.fatal("\(element) without a \(type) listener")
+            RocViews.fatal("\(element) without a \(type) listener")
         }
         return route
     }
@@ -1017,7 +1017,7 @@ struct Attributes {
     /// A fatal error for `value`, the attribute `name`, which the renderer does not draw.
     /// Internal for RocGenerated.swift's parsing.
     func wrong(_ name: String, _ value: String) -> Never {
-        RocTree.fatal("\(name)=\"\(value)\" on \(element), which the renderer does not draw")
+        RocViews.fatal("\(name)=\"\(value)\" on \(element), which the renderer does not draw")
     }
 
     /// An attribute whose only word `Ui.roc` sends is `only`.

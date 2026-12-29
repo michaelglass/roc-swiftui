@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- feat!: the builders make a `View(msg)` (was `Tree.Node(msg)`). On the host, `RocTree` is `RocViews`
+  and `TreeSlots` is `ViewSlots`.
 - feat: generate the value types SwiftUI names (`Weight`, `TextStyle`, `BoxAlign`,
   `ButtonRole`, `Detent`: `Values`, and the host's enums with their `swiftUI`) from a committed
   snapshot of SwiftUI's list of names (`mise run ui-gen`; `ui-gen-refresh` re-reads Xcode's).

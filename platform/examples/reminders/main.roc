@@ -1,6 +1,6 @@
 ## Cards to post, and a notification for each on its day, scheduled anew each time the app is
 ## opened. The example of the platform's notifications.
-app [program] { pf: platform "../../main.roc", tree: "../../../packages/tree/roc/main.roc" }
+app [program] { pf: platform "../../main.roc", view: "../../../packages/view/roc/main.roc" }
 
 import pf.Dates
 import pf.Effect
@@ -9,7 +9,7 @@ import pf.FileImport
 import pf.Foreground
 import pf.Notifications
 import pf.Service
-import tree.Tree
+import view.View
 
 ## The cards, and how their reminders stand.
 Model : { cards : List(Notifications.Notification), reminders : Reminders }
@@ -86,14 +86,14 @@ nine = Dates.Time.of(9, 0) ?? crash "reminders: nine is a time"
 real : U16, Dates.Month, U8 -> Dates.Date
 real = |year, month, day| Dates.Date.of(year, month, day) ?? crash "reminders: the cards' dates are real"
 
-view : Model -> Tree.Node(Msg)
+view : Model -> View(Msg)
 view = |model|
-	Tree.element(
+	View.element(
 		"ui-vstack",
 		[],
 		match model.reminders {
 			Checking => [line("Checking")]
-			NotAsked(asker) => [line("Not asked"), Tree.hearing("ui-button", [], [Tree.tap("action", Allow(asker))], [Text("Remind me")])]
+			NotAsked(asker) => [line("Not asked"), View.hearing("ui-button", [], [View.tap("action", Allow(asker))], [Text("Remind me")])]
 			Asking => [line("Asking")]
 			Off => [line("Notifications are off")]
 			On({ last, .. }) => [line(last_words(last))]
@@ -108,8 +108,8 @@ last_words = |last|
 		Failed(why) => "Failed: ${why}"
 	}
 
-line : Str -> Tree.Node(Msg)
-line = |words| Tree.element("ui-text", [], [Text(words)])
+line : Str -> View(Msg)
+line = |words| View.element("ui-text", [], [Text(words)])
 
 ## The words on the screen's first line.
 says : Model -> Str

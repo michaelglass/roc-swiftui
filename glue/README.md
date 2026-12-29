@@ -67,6 +67,7 @@ The host defines these symbols, as any Roc host does: `roc_alloc`, `roc_realloc`
 - records and tuples
 - tag unions, including recursive ones and `Try`
 - `{}` as an argument (nothing is passed), and a tag whose one payload is `{}`
+- a type named `View`, which Swift gets as `RocView`, so it does not hide SwiftUI's `View`
 - opaque boxes, and lists of boxes of an integer (host handles)
 - an opaque box as a record field (`RocOpaqueBox`)
 - a typed opaque box: a box of a named record (`Box(Held)`, with `Held := { … }`) is a Swift
@@ -162,7 +163,7 @@ rest.
 - To a function that only reads a box, lend it: each provided procedure taking a box has a
   `lending:` variant (`Roc.heldName(lending: box)`), which adds a reference for the call to take,
   and you keep yours. What Roc hands out of a lent box is shared with it: a memo input read from
-  a model (an `…Owned` variant, `Roc.screenInputOwned(lending: held)` in `packages/tree`'s memo
+  a model (an `…Owned` variant, `Roc.screenInputOwned(lending: held)` in `packages/view`'s memo
   example) is held by the model and by you.
 - A hosted function receives ownership of its arguments. The generated export copies them into
   Swift values and releases Roc's.
@@ -187,7 +188,7 @@ whether it moved without reading it. A type holding a typed box has no conforman
   and tags by value, `Str`, `List` and `Box` by their words, a small `Str` by its text. While one
   value is held, equal memory is the same value; unequal memory may still be an equal value,
   which costs a remake, never a wrong answer.
-- That a memo's function is pure is `packages/tree`'s `Memo.of`'s rule, not the glue's.
+- That a memo's function is pure is `packages/view`'s `Memo.of`'s rule, not the glue's.
 - `rocRefcounts` is for tests: the refcount of each allocation the value holds directly.
 
 ## Hosted functions
