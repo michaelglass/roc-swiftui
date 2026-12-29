@@ -1,0 +1,6 @@
+# Committed because apps take this repository by commit; `mise run ui-gen-check` keeps them current.
+packages/ui/roc/Elements.roc linguist-generated
+packages/ui/roc/Values.roc linguist-generated
+packages/ui/host/RocGenerated.swift linguist-generated
+packages/ui/host/RocGeneratedSwiftUI.swift linguist-generated
+packages/ui/gen/graph/*.json linguist-generated
