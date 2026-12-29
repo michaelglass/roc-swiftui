@@ -9,8 +9,7 @@ iOS controls. Your app's logic and tests stay in Roc.
 
 ## Status
 
-Early, and it changes often. It runs one real app so far, the workout tracker it was extracted
-from. There are no releases yet, so you build from a clone.
+basically alpha. this is all AI slop. use at your own risk :p 
 
 **What works:**
 
