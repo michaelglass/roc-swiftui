@@ -98,9 +98,9 @@ let info: [String: Any] = [
 @MainActor
 func launched(
     _ contacts: FakeAddressBook, files: FakeFileImport = FakeFileImport(), info: [String: Any] = info
-) async -> (TreeApp, Shown) {
+) async -> (RocApp, Shown) {
     let shown = Shown()
-    let app = TreeApp(
+    let app = RocApp(
         services: .fake(addressBook: contacts, settings: settings, fileImport: files),
         roc: roc, info: info, draw: shown.apply)
     await app.idle()
@@ -221,7 +221,7 @@ func run() async {
             made.append(name)
             return service
         }
-        let app = TreeApp(
+        let app = RocApp(
             services: .fake(
                 addressBook: noted("addressBook", FakeAddressBook(.denied)),
                 settings: noted("settings", FakeSettings()),
@@ -237,7 +237,7 @@ func run() async {
         // The prompt is up, never answered, when the app goes: the question's box goes with it.
         let before = contacts_live_blocks()
         let contacts = FakeAddressBook(.notDetermined, prompt: .leftUp)
-        var app: TreeApp? = TreeApp(
+        var app: RocApp? = RocApp(
             services: .fake(addressBook: contacts),
             roc: roc, info: info, draw: Shown().apply)
         await app?.idle()
@@ -252,7 +252,7 @@ func run() async {
         // The picker is up, never closed, when the app goes: the file's box goes with it.
         let before = contacts_live_blocks()
         let files = FakeFileImport(.leftUp)
-        var app: TreeApp? = TreeApp(
+        var app: RocApp? = RocApp(
             services: .fake(fileImport: files),
             roc: roc, info: info, draw: Shown().apply)
         await app?.idle()

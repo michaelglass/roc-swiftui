@@ -1,8 +1,8 @@
 import Foundation
 
-/// The phone's notifications as the generic host asks for them (`TreeApp.perform`): how access
+/// The phone's notifications as the generic host asks for them (`RocApp.perform`): how access
 /// stands, iOS's prompt, and the set to show. The live one is `LiveNotifications`; tests hand a
-/// fake. `TreeApp` schedules one set at a time, in the order Roc asked, so a service need not
+/// fake. `RocApp` schedules one set at a time, in the order Roc asked, so a service need not
 /// order them.
 @MainActor
 protocol NotificationsService {

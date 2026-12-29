@@ -2,12 +2,12 @@
 # readme: app
 app [program] {
 	pf: platform "../../main.roc",
-	tree: "../../../packages/tree/roc/main.roc",
 	ui: "../../../packages/ui/roc/main.roc",
+	view: "../../../packages/view/roc/main.roc",
 }
 
 import pf.Effect
-import tree.Tree
+import view.View
 import ui.Draw
 
 Model : { count : I64 }
@@ -26,7 +26,7 @@ update = |model, msg|
 		Decrement => ({ count: model.count - 1 }, [])
 	}
 
-view : Model -> Tree.Node(Msg)
+view : Model -> View(Msg)
 view = |model|
 	Draw.vstack(
 		{ spacing: Points(12) },

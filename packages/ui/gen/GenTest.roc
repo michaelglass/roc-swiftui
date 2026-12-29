@@ -673,7 +673,7 @@ expect Resolve.elements(fixture, [], [{ ..toggle_entry, tells: Binds({ label: "o
 # A titled flag: Toggle's builder is title, value, props, made.
 expect
 	match Resolve.elements(fixture, [], [toggle_entry]) {
-		Ok(es) => EmitRoc.elements(es).contains("toggle : Str, Bool, Elements.ToggleProps, (Bool -> msg) -> Tree.Node(msg)") and EmitRoc.elements(es).contains("Tree.typed(\"is-on\"")
+		Ok(es) => EmitRoc.elements(es).contains("toggle : Str, Bool, Elements.ToggleProps, (Bool -> msg) -> View(msg)") and EmitRoc.elements(es).contains("View.typed(\"is-on\"")
 		Err(_) => Bool.False
 	}
 
@@ -681,8 +681,8 @@ expect
 expect
 	match Resolve.elements(fixture, [], [toggle_entry, field_entry]) {
 		Ok(es) =>
-			EmitRoc.elements(es).contains("\ttoggle = |title, value, props, made| Tree.hearing(\"ui-toggle\", Ui.tree_attrs([(IsOn, Ui.bool_word(value))].concat(Elements.toggle_attrs(props))), [Tree.typed(\"is-on\", |sent| made(Ui.bool_of_word(sent)))], [Text(title)])\n")
-				and EmitRoc.elements(es).contains("\tfield = |value, props, made| Tree.hearing(\"ui-field\", Ui.tree_attrs([(Text, value)].concat(Elements.field_attrs(props))), [Tree.typed(\"text\", made)], [])\n")
+			EmitRoc.elements(es).contains("\ttoggle = |title, value, props, made| View.hearing(\"ui-toggle\", Ui.view_attrs([(IsOn, Ui.bool_word(value))].concat(Elements.toggle_attrs(props))), [View.typed(\"is-on\", |sent| made(Ui.bool_of_word(sent)))], [Text(title)])\n")
+				and EmitRoc.elements(es).contains("\tfield = |value, props, made| View.hearing(\"ui-field\", Ui.view_attrs([(Text, value)].concat(Elements.field_attrs(props))), [View.typed(\"text\", made)], [])\n")
 		Err(_) => Bool.False
 	}
 
@@ -747,7 +747,7 @@ symbol_entry = {
 
 expect
 	match Resolve.elements(fixture, [], [symbol_entry]) {
-		Ok(es) => EmitRoc.elements(es).contains("symbol : Str, Elements.SymbolProps -> Tree.Node(msg)") and EmitRoc.elements(es).contains("[(SystemName, system_name)]")
+		Ok(es) => EmitRoc.elements(es).contains("symbol : Str, Elements.SymbolProps -> View(msg)") and EmitRoc.elements(es).contains("[(SystemName, system_name)]")
 		Err(_) => Bool.False
 	}
 

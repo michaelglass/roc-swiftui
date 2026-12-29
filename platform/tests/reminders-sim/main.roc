@@ -1,6 +1,6 @@
 ## Notifications at times typed ("2026-12-31 09:00", a line each), for their test on a simulator
 ## (run.sh), which cannot wait for an example's set days.
-app [program] { pf: platform "../../main.roc", tree: "../../../packages/tree/roc/main.roc" }
+app [program] { pf: platform "../../main.roc", view: "../../../packages/view/roc/main.roc" }
 
 import pf.Dates
 import pf.Effect
@@ -9,7 +9,7 @@ import pf.FileImport
 import pf.Foreground
 import pf.Notifications
 import pf.Service
-import tree.Tree
+import view.View
 
 ## The set last typed, and how it stands.
 Model : { set : List(Notifications.Notification), stands : Stands }
@@ -79,21 +79,21 @@ card_at = |words|
 		_ => Err(NoTime)
 	}
 
-view : Model -> Tree.Node(Msg)
+view : Model -> View(Msg)
 view = |model|
-	Tree.element(
+	View.element(
 		"ui-vstack",
 		[],
 		match model.stands {
 			Waiting => [line("Waiting")]
-			NotAsked(asker) => [line("Not asked"), Tree.hearing("ui-button", [], [Tree.tap("action", Allow(asker))], [Text("Remind me")])]
+			NotAsked(asker) => [line("Not asked"), View.hearing("ui-button", [], [View.tap("action", Allow(asker))], [Text("Remind me")])]
 			Off => [line("Notifications are off")]
-			On({ scheduler, last }) => [line(last), Tree.hearing("ui-text-area", [], [Tree.typed("text", |words| Typed(scheduler, words))], [])]
+			On({ scheduler, last }) => [line(last), View.hearing("ui-text-area", [], [View.typed("text", |words| Typed(scheduler, words))], [])]
 		},
 	)
 
-line : Str -> Tree.Node(Msg)
-line = |words| Tree.element("ui-text", [], [Text(words)])
+line : Str -> View(Msg)
+line = |words| View.element("ui-text", [], [Text(words)])
 
 expect
 	match card_at("2026-12-31 09:05") {

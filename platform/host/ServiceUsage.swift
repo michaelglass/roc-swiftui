@@ -1,6 +1,6 @@
 // The words iOS shows when a service asks the person, which the app's Info.plist must hold for
 // every service it declares (`program.services`). iOS ends an app that asks without them, with a
-// privacy crash that names no line of the app's, so `TreeApp` checks them at launch instead.
+// privacy crash that names no line of the app's, so `RocApp` checks them at launch instead.
 import UniformTypeIdentifiers
 
 extension Service {

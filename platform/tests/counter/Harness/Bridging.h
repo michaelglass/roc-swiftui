@@ -1,3 +1,3 @@
 #include "roc_swift_abi.h"
-#include "TreeDiff.h"
+#include "ViewDiff.h"
 long counter_live_blocks(void);

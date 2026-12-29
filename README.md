@@ -7,6 +7,10 @@ iOS controls. Your app's logic and tests stay in Roc.
 
 [Example](#example) • [Getting started](#getting-started) • [Platform guide](platform/README.md) • [UI elements](packages/ui/README.md)
 
+**Building for the Mac?** Use Luke Boswell's
+[roc-native-macos](https://github.com/lukewilliamboswell/roc-native-macos). roc-swiftui only runs on
+iOS today.
+
 ## Status
 
 basically alpha. this is all AI slop. use at your own risk :p 
@@ -31,12 +35,12 @@ basically alpha. this is all AI slop. use at your own risk :p
 ```roc
 app [program] {
 	pf: platform "../../main.roc",
-	tree: "../../../packages/tree/roc/main.roc",
 	ui: "../../../packages/ui/roc/main.roc",
+	view: "../../../packages/view/roc/main.roc",
 }
 
 import pf.Effect
-import tree.Tree
+import view.View
 import ui.Draw
 
 Model : { count : I64 }
@@ -55,7 +59,7 @@ update = |model, msg|
 		Decrement => ({ count: model.count - 1 }, [])
 	}
 
-view : Model -> Tree.Node(Msg)
+view : Model -> View(Msg)
 view = |model|
 	Draw.vstack(
 		{ spacing: Points(12) },
@@ -99,12 +103,22 @@ The parts can be used separately:
 - [`platform`](platform/README.md): the Roc platform, its Swift host and the iOS services.
 - [`packages/ui`](packages/ui/README.md): the UI elements. Many are generated from SwiftUI's own
   API.
-- [`packages/tree`](packages/tree/README.md): finds what changed between two views.
+- [`packages/view`](packages/view/README.md): finds what changed between two views.
 - [`glue`](glue/README.md): generates typed Swift from a Roc platform.
 
 ## Contributing
 
 Issues and ideas are welcome. `mise run check` formats, lints, type checks and tests everything.
+
+## Thanks
+
+To [Luke Boswell](https://github.com/lukewilliamboswell), whose
+[roc-native-macos](https://github.com/lukewilliamboswell/roc-native-macos) and
+[roc-signals](https://github.com/lukewilliamboswell/roc-signals) this grew out of. Our UI
+vocabulary and Swift glue both started from Luke's code.
+
+To [Joy](https://github.com/niclas-ahden/joy), which showed that The Elm Architecture can be fast in
+Roc.
 
 ## Licence
 

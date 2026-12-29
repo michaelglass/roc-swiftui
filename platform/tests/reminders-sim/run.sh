@@ -17,7 +17,7 @@ ui_test() { sim_test -only-testing:"RemindersWindowUITests/RemindersUITests/$1" 
 # simulator's service can take minutes to start on a busy Mac, and it never learns of an app
 # installed before it did: iOS then shows the prompt, says "allowed", and refuses every
 # notification ("Source is not authorized"; its log, "local client does not exist").
-if ui_test testAnswers && xcrun simctl uninstall "$device" example.tree-platform.reminders-window && ui_test testReminders; then
+if ui_test testAnswers && xcrun simctl uninstall "$device" example.view-platform.reminders-window && ui_test testReminders; then
     grep -aE "Test Case .* passed" "$work/test.log" | sed -E 's/.*RemindersUITests ([A-Za-z]+)\].*/ok a notification: \1/'
 else
     echo "FAIL the notifications:"

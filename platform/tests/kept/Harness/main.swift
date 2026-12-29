@@ -18,9 +18,9 @@ let roc = RocThread(stackSize: 8 << 20)
 
 /// The app launched on `storage`, before any answer.
 @MainActor
-func start(_ storage: any StorageService) -> (TreeApp, Shown) {
+func start(_ storage: any StorageService) -> (RocApp, Shown) {
     let shown = Shown()
-    let app = TreeApp(
+    let app = RocApp(
         services: .fake(storage: storage),
         roc: roc, info: [:], draw: shown.apply)
     return (app, shown)
@@ -28,7 +28,7 @@ func start(_ storage: any StorageService) -> (TreeApp, Shown) {
 
 /// The app launched on `storage`, once its count is loaded.
 @MainActor
-func launched(_ storage: any StorageService) async -> (TreeApp, Shown) {
+func launched(_ storage: any StorageService) async -> (RocApp, Shown) {
     let (app, shown) = start(storage)
     await app.idle()
     return (app, shown)
@@ -65,7 +65,7 @@ func run() async {
         // The app goes with a save under way and another waiting: both land, and their boxes are freed.
         let before = contacts_live_blocks()
         let storage = FakeStorage()
-        var app: TreeApp? = start(storage).0
+        var app: RocApp? = start(storage).0
         await app?.idle()
         storage.delays = [50]
         app?.event([1], "action")

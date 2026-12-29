@@ -1,5 +1,5 @@
 // The contacts example with a window, for the document picker's UI test (run.sh): the generic
-// platform's host with the live services, and a file opened into the app handed to `TreeApp.open`.
+// platform's host with the live services, and a file opened into the app handed to `RocApp.open`.
 import SwiftUI
 
 /// The contacts example in a window.
@@ -8,14 +8,14 @@ struct ContactsWindowApp: App {
     /// What shows.
     @State private var screen: Screen
     /// The app, started: it owns Roc's model.
-    @State private var app: TreeApp
+    @State private var app: RocApp
 
     /// Starts the app, drawing its first tree into `screen`.
     init() {
         let screen = Screen()
         _screen = State(initialValue: screen)
         _app = State(
-            initialValue: TreeApp(
+            initialValue: RocApp(
                 services: .live(),
                 roc: RocThread(stackSize: 8 << 20),
                 // A boundary: Bundle's Info.plist is a property list, there for every app bundle.

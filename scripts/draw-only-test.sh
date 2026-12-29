@@ -24,8 +24,8 @@ expect_run() {
     fi
 }
 
-expect_run "Tree.element fails" 1 'x = Tree.element("ui-text", [], [])'
-expect_run "Tree.hearing fails" 1 'x = Tree.hearing("ui-button", [], [], [])'
+expect_run "View.element fails" 1 'x = View.element("ui-text", [], [])'
+expect_run "View.hearing fails" 1 'x = View.hearing("ui-button", [], [], [])'
 expect_run "an Element built fails" 1 '	Element({ tag: "ui-box", key: "", attrs: [], on: [], kids: [] })'
 expect_run "a raw Text child fails" 1 'x = Draw.vstack({}, [Text("hi")])'
 expect_run "a Text built after a match arrow fails" 1 '		Shown => Text("hi")'
@@ -36,15 +36,15 @@ expect_run "a comment passes" 0 '## built with Text("…") by hand once'
 expect_run "Draw's builders pass" 0 'x = Draw.box({}, Draw.text("hi", {}))'
 expect_run "a raw Text holding => fails" 1 'x = Draw.vstack({}, [Text("a => b")])'
 expect_run "a raw Text after a string holding # fails" 1 'x = Draw.vstack({}, [Draw.text("#", {}), Text("raw")])'
-expect_run "a qualified Tree.Node.Text fails" 1 'x = Tree.Node.Text("raw")'
-expect_run "a qualified Tree.Node.Element fails" 1 'x = Tree.Node.Element({ tag: "ui-box", key: "", attrs: [], on: [], kids: [] })'
-expect_run "Tree.element called in parentheses fails" 1 'x = (Tree.element)("ui-spacer", [], [])'
-expect_run "Tree.element as a value fails" 1 'mk = Tree.element'
-expect_run "tree.Tree imported under an alias fails" 1 'import tree.Tree as T'
-expect_run "tree.Tree imported as itself passes" 0 'import tree.Tree'
+expect_run "a qualified View.Text fails" 1 'x = View.Text("raw")'
+expect_run "a qualified View.Element fails" 1 'x = View.Element({ tag: "ui-box", key: "", attrs: [], on: [], kids: [] })'
+expect_run "View.element called in parentheses fails" 1 'x = (View.element)("ui-spacer", [], [])'
+expect_run "View.element as a value fails" 1 'mk = View.element'
+expect_run "view.View imported under an alias fails" 1 'import view.View as T'
+expect_run "view.View imported as itself passes" 0 'import view.View'
 expect_run "=>, # and Text( inside strings pass" 0 'x = Draw.text("a => Text(b) # c", {})
 y = Draw.text("say \"Text(\" => ok", {})'
-expect_run "a qualified pattern passes" 0 '		Tree.Node.Text(words) => [words]'
+expect_run "a qualified pattern passes" 0 '		View.Text(words) => [words]'
 expect_run "LayoutFixture.roc is allowed" 0 'x = Element({ tag: "ui-vstack" })' LayoutFixture.roc
 
 got=0

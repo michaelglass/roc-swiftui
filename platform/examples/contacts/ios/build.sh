@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Builds the contacts example for the iOS simulator, without Xcode:
 #   platform/examples/contacts/ios/build.sh <app bundle>   (say build/ContactsExample.app)
-# Roc builds the app for macOS, the tree package's ios-archive.sh makes that archive linkable for
+# Roc builds the app for macOS, the view package's ios-archive.sh makes that archive linkable for
 # iOS, the glue is generated from the platform, and swiftc compiles the platform's host (with the
 # live address book) and this example's launch against the iOS simulator SDK, into a signed
 # bundle with this Info.plist. run-sim.sh runs it on a simulator made for the run.
@@ -9,7 +9,7 @@ set -euo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"
 platform="$(cd "$here/../../.." && pwd)"
 root="$(cd "$platform/.." && pwd)"
-package="$root/packages/tree"
+package="$root/packages/view"
 roc="${ROC:-$root/scripts/roc.sh}"
 app=${1:?usage: build.sh <app bundle>}
 work=$(mktemp -d)
@@ -30,7 +30,7 @@ mkdir -p "$app"
 cp "$here/Info.plist" "$app/Info.plist"
 swiftc -swift-version 6 -warnings-as-errors -target "$target" -sdk "$sdk" \
     -import-objc-header "$platform/host/Bridging.h" -I "$work" -I "$package/host" \
-    "$work/RocGlue.swift" "$package/host/TreePatch.swift" "$package/host/RocThread.swift" \
+    "$work/RocGlue.swift" "$package/host/ViewPatch.swift" "$package/host/RocThread.swift" \
     "$platform"/host/*.swift "$here/Shown.swift" "$here/main.swift" "$work/Runtime.o" "$work/app.a" \
     -o "$app/$(/usr/libexec/PlistBuddy -c 'Print CFBundleExecutable' "$here/Info.plist")" 2> "$work/swiftc.log" || {
     cat "$work/swiftc.log" >&2

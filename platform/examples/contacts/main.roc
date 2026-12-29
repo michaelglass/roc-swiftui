@@ -1,8 +1,8 @@
 ## A contacts list: checks access at launch, asks when it was never asked, and lists the
 ## contacts it may see, each with its birthday and postal addresses; and a button that imports a
-## file the person picks and shows its size. The example of native services on the tree platform,
+## file the person picks and shows its size. The example of native services on the view platform,
 ## one behind a permission prompt and one where picking is the permission, and its test's fixture.
-app [program] { pf: platform "../../main.roc", tree: "../../../packages/tree/roc/main.roc" }
+app [program] { pf: platform "../../main.roc", view: "../../../packages/view/roc/main.roc" }
 
 import pf.AddressBook
 import pf.Dates
@@ -11,7 +11,7 @@ import pf.FakeHost
 import pf.FileImport
 import pf.Foreground
 import pf.Service
-import tree.Tree
+import view.View
 
 ## The address book's state and the file's, side by side: neither waits for the other.
 Model : { book : Book, file : File }
@@ -104,51 +104,51 @@ refused = |model, withheld|
 	}
 
 ## The address book above, the file below.
-view : Model -> Tree.Node(Msg)
-view = |model| Tree.element("ui-vstack", [], [book_view(model.book), file_view(model.file)])
+view : Model -> View(Msg)
+view = |model| View.element("ui-vstack", [], [book_view(model.book), file_view(model.file)])
 
-book_view : Book -> Tree.Node(Msg)
+book_view : Book -> View(Msg)
 book_view = |book|
 	match book {
 		Checking => said("Checking access to your contacts")
 		NotAsked(asker) =>
-			Tree.element(
+			View.element(
 				"ui-vstack",
 				[],
 				[
-					Tree.element("ui-text", [], [Text("This app lists your contacts.")]),
-					Tree.hearing("ui-button", [], [Tree.tap("action", Ask(asker))], [Text("Allow access")]),
+					View.element("ui-text", [], [Text("This app lists your contacts.")]),
+					View.hearing("ui-button", [], [View.tap("action", Ask(asker))], [Text("Allow access")]),
 				],
 			)
 		Asking => said("Asking")
 		Refused(Denied) =>
-			Tree.element(
+			View.element(
 				"ui-vstack",
 				[],
 				[
 					said("No access: allow it in Settings, Privacy, Contacts"),
-					Tree.hearing("ui-button", [], [Tree.tap("action", OpenSettings)], [Text("Open Settings")]),
+					View.hearing("ui-button", [], [View.tap("action", OpenSettings)], [Text("Open Settings")]),
 				],
 			)
 		Refused(Restricted) => said("No access: this device does not allow it")
 		Reading => said("Reading")
 		Listed({ reach, contacts }) =>
-			Tree.element(
+			View.element(
 				"ui-vstack",
 				[],
-				[said(heading(reach, contacts.len()))].concat(Tree.keyed(contacts, |contact| contact.id.to_str(), row)),
+				[said(heading(reach, contacts.len()))].concat(View.keyed(contacts, |contact| contact.id.to_str(), row)),
 			)
 		Broken(why) => said("Could not read your contacts: ${why}")
 	}
 
 ## The button that shows the picker, then what came of the last pick.
-file_view : File -> Tree.Node(Msg)
+file_view : File -> View(Msg)
 file_view = |file| {
-	button = Tree.hearing("ui-button", [], [Tree.tap("action", ImportFile)], [Text("Import a file")])
-	Tree.element("ui-vstack", [], [button].concat(file_said(file)))
+	button = View.hearing("ui-button", [], [View.tap("action", ImportFile)], [Text("Import a file")])
+	View.element("ui-vstack", [], [button].concat(file_said(file)))
 }
 
-file_said : File -> List(Tree.Node(Msg))
+file_said : File -> List(View(Msg))
 file_said = |file|
 	match file {
 		NotImported => []
@@ -167,7 +167,7 @@ heading = |reach, count|
 		Chosen => "${count.to_str()} contacts you chose"
 	}
 
-row : AddressBook.Contact -> Tree.Node(Msg)
+row : AddressBook.Contact -> View(Msg)
 row = |contact| said(row_words(contact))
 
 ## A contact on one line: name, phones, emails, birthday and addresses.
@@ -253,8 +253,8 @@ address_line = |address| {
 	"${label}${Str.join_with(filled, ", ")}"
 }
 
-said : Str -> Tree.Node(Msg)
-said = |words| Tree.element("ui-text", [], [Text(words)])
+said : Str -> View(Msg)
+said = |words| View.element("ui-text", [], [Text(words)])
 
 # ── Tests: the app driven through its effects by the platform's fake host (`FakeHost.settled`) ──
 # The fake host is named only inside `expect`s: anywhere else it would forge the permission only an

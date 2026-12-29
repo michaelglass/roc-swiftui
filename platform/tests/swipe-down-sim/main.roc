@@ -1,13 +1,13 @@
 ## A queue of cards that a swipe takes to either side or down, for their test on a simulator
 ## (run.sh). A card holds a scroll, whose words fit it or are taller than it, or is itself in a
 ## page that scrolls.
-app [program] { pf: platform "../../main.roc", tree: "../../../packages/tree/roc/main.roc", ui: "../../../packages/ui/roc/main.roc" }
+app [program] { pf: platform "../../main.roc", ui: "../../../packages/ui/roc/main.roc", view: "../../../packages/view/roc/main.roc" }
 
 import pf.Effect
 import pf.FileImport
 import pf.Foreground
 import pf.Service
-import tree.Tree
+import view.View
 import ui.Draw
 import ui.Find
 
@@ -40,7 +40,7 @@ update = |model, msg|
 		Scrolling(scrolls) => ({ ..model, scrolls }, [])
 	}
 
-view : Model -> Tree.Node(Msg)
+view : Model -> View(Msg)
 view = |model|
 	Draw.vstack(
 		{ padding: All(16), alignment: Fill, height: Fill },
@@ -57,7 +57,7 @@ view = |model|
 		],
 	)
 
-card : Tree.Node(Msg) -> Tree.Node(Msg)
+card : View(Msg) -> View(Msg)
 card = |held|
 	Draw.swipe(
 		{ left: "No", right: "Yes", test_id: TestId("card") },
@@ -68,12 +68,12 @@ card = |held|
 		),
 	)
 
-words : U64 -> Tree.Node(Msg)
+words : U64 -> View(Msg)
 words = |count| Draw.vstack({ width: Fill }, List.repeat("A line", count).map_with_index(|line, index| Draw.text("${line} ${index.to_str()}", {})))
 
 # Each way is heard, and VoiceOver's name for down goes with it.
 expect {
 	drawn = view(init().0)
-	went = |way| Tree.dispatch(drawn, Find.path_of(drawn, "card"), way, []) == Msg(Went(way))
+	went = |way| View.dispatch(drawn, Find.path_of(drawn, "card"), way, []) == Msg(Went(way))
 	went("left") and went("right") and went("down")
 }

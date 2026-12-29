@@ -1,9 +1,9 @@
-## Finding elements in a tree drawn with `Draw` as a person or a UI test would: the controls (each
+## Finding elements in a view drawn with `Draw` as a person or a UI test would: the controls (each
 ## element that hears an event), and an element by the name UI tests know it by (`Ui.TestId`,
-## sent as `data-testid`). The test id is `Ui`'s word, so finding by it is here: `packages/tree`
+## sent as `data-testid`). The test id is `Ui`'s word, so finding by it is here: `packages/view`
 ## knows no attribute name.
 
-import tree.Tree
+import view.View
 import Draw
 import Ui
 
@@ -12,21 +12,21 @@ Find := [].{
 	## An element that hears an event: its path, its test id (or none) and its events.
 	Control : { path : List(U16), test_id : Ui.TestId, events : List(Str) }
 
-	## Each element of `tree` that hears an event, root first. For tests, and to find a control
+	## Each element of `view` that hears an event, root first. For tests, and to find a control
 	## as a person would.
-	controls : Tree.Node(msg) -> List(Find.Control)
-	controls = |tree| controls_at(tree, [])
+	controls : View(msg) -> List(Find.Control)
+	controls = |view| controls_at(view, [])
 
-	## The path of the one control in `tree` UI tests know as `id`.
-	path_of : Tree.Node(msg), Str -> List(U16)
-	path_of = |tree, id|
-		match Find.controls(tree).keep_if(|c| c.test_id == TestId(id)) {
+	## The path of the one control in `view` UI tests know as `id`.
+	path_of : View(msg), Str -> List(U16)
+	path_of = |view, id|
+		match Find.controls(view).keep_if(|c| c.test_id == TestId(id)) {
 			[one] => one.path
 			_ => crash "test: not exactly one control known as ${id}"
 		}
 
 	## Whether `node` is an element UI tests know as `id`.
-	known_as : Tree.Node(msg), Str -> Bool
+	known_as : View(msg), Str -> Bool
 	known_as = |node, id|
 		match node {
 			Element({ attrs, .. }) => attrs.contains((test_name, id))
@@ -39,7 +39,7 @@ test_name : Str
 test_name = Ui.AttrName.to_str(TestId)
 
 ## Each element of `node` (at `path`) that hears an event, root first.
-controls_at : Tree.Node(msg), List(U16) -> List(Find.Control)
+controls_at : View(msg), List(U16) -> List(Find.Control)
 controls_at = |node, path|
 	match node {
 		Text(_) => []
@@ -57,7 +57,7 @@ controls_at = |node, path|
 # ── Tests ─────────────────────────────────────────────────────────────────────────────────────
 
 ## A box known as "card" holding a text, then a button known as "go" and one known by nothing.
-sample : Tree.Node([Go, Stop])
+sample : View([Go, Stop])
 sample =
 	Draw.vstack(
 		{},

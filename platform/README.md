@@ -1,21 +1,21 @@
 # platform
 
-A Roc platform for any iOS app drawn as a tree ([`packages/tree`](../packages/tree/README.md)).
-The app gives a model, its messages, a view and the native services it uses. The host draws each
-tree, sends taps and keystrokes back, and does the effects the app asks for: for now the
-address book (with each contact's birthday and postal addresses), the app's page in Settings,
+A Roc platform for iOS apps that use The Elm Architecture. The app gives a model, its messages, an
+`update`, a `view` ([`packages/view`](../packages/view/README.md)) and the native services it uses.
+The host draws each view, sends taps and keystrokes back, and does the effects the app asks for: for
+now the address book (with each contact's birthday and postal addresses), the app's page in Settings,
 a file the person picks, what the app keeps between launches, today's date, and notifications.
 
 - `main.roc`: the platform. `Effect.roc` holds the effects, `Service.roc` the services,
   `AddressBook.roc` the address book's types, `FileImport.roc` a picked file's,
   `Storage.roc` a load's and a save's, `Dates.roc` a date, `Notifications.roc` a notification, and `FakeHost.roc` a host for the app's own tests.
-- `host/`: the Swift host. `TreeApp` starts the app, applies its patches and does its effects;
+- `host/`: the Swift host. `RocApp` starts the app, applies its patches and does its effects;
   each service is a protocol (`AddressBookService`, `SettingsService`, `FileImportService`,
   `StorageService`, `DatesService`, `NotificationsService`) with a live one for iOS. `Bridging.h` is the Swift host's bridging header.
 - `examples/`: `counter`, the smallest app; `clicker`, the same drawn with `packages/ui` (the repository's README shows it); `contacts`, a list behind iOS's permission prompt,
   with birthdays and addresses, and a file imported; `kept`, a count kept between launches; `today`, the date, asked again on each return; `reminders`, notifications on set days; `gallery`, every element of
   [`packages/ui`](../packages/ui/README.md). The contacts and gallery examples' `ios/build.sh`
-  builds each for the iOS simulator. The counter uses only `packages/tree`, which has no
+  builds each for the iOS simulator. The counter uses only `packages/view`, which has no
   vocabulary of its own, so it writes its tags (`ui-text`, `ui-button`) by hand; an app with
   `packages/ui` builds them with `Draw`.
 - `tests/`: each example driven by a Swift harness on the Mac.
@@ -30,7 +30,7 @@ Paths below are from the repository's root.
    when the person comes back to it (`Ignored`: nothing).
 <!-- snippet: platform/examples/counter/main.roc#header -->
 ```roc
-app [program] { pf: platform "../../main.roc", tree: "../../../packages/tree/roc/main.roc" }
+app [program] { pf: platform "../../main.roc", view: "../../../packages/view/roc/main.roc" }
 ```
 <!-- snippet: platform/examples/counter/main.roc#program -->
 ```roc
@@ -107,7 +107,7 @@ update = |model, msg|
    launch (ignoring case, and by conformance: an app taking `public.text` takes a declared
    `public.vcard`), and stops naming each type that differs, or an entry declared by extension
    only. The host's app hands
-   `TreeApp.open(url)` each URL iOS opens it with (SwiftUI's `onOpenURL`, or a scene delegate's URL
+   `RocApp.open(url)` each URL iOS opens it with (SwiftUI's `onOpenURL`, or a scene delegate's URL
    contexts).
 <!-- snippet: platform/examples/contacts/main.roc#opening -->
 ```roc
@@ -186,7 +186,7 @@ update = |model, msg|
 		Told(date) => (Today(date), [])
 	}
 ```
-   The app's host tells `TreeApp` each change of SwiftUI's `scenePhase`; without this line the app
+   The app's host tells `RocApp` each change of SwiftUI's `scenePhase`; without this line the app
    never hears a return:
 <!-- snippet: platform/examples/gallery/ios/main.swift#phase -->
 ```swift
@@ -240,22 +240,22 @@ scheduling = |model, scheduler| (
 expect FakeHost.settled(init(), program, [Status(Full), Fetched(Read({ reach: All, cards: [ada] }))]).book == Listed({ reach: All, contacts: [AddressBook.contact_of(ada)] })
 ```
 11. **Define Roc's runtime symbols** (`roc_alloc`, `roc_realloc`, `roc_dealloc`, `roc_dbg`,
-   `roc_expect_failed`, `roc_crashed`): compile `packages/tree/runtime/Runtime.c` with clang and the
+   `roc_expect_failed`, `roc_crashed`): compile `packages/view/runtime/Runtime.c` with clang and the
    glue on its include path, or a file of the app's own, and use `host/Bridging.h` as the
    bridging header. A failed `expect` is reported and the app goes on; a `crash` stops it.
 <!-- snippet: platform/examples/gallery/ios/build.sh#runtime -->
 ```sh
-clang -c -target "$target" -isysroot "$sdk" -Wall -Wextra -Werror -I "$work" "$tree/runtime/Runtime.c" -o "$work/Runtime.o"
+clang -c -target "$target" -isysroot "$sdk" -Wall -Wextra -Werror -I "$work" "$view/runtime/Runtime.c" -o "$work/Runtime.o"
 ```
-12. **Start the app on iOS with `TreeApp`**, handing it the services, the thread Roc runs on,
+12. **Start the app on iOS with `RocApp`**, handing it the services, the thread Roc runs on,
    the app's `Info.plist` and what draws each turn's patches (here into `packages/ui`'s
-   `RocTree`). `Services.live()` is every live one; hand `Services(…)` each by name to put one of
+   `RocViews`). `Services.live()` is every live one; hand `Services(…)` each by name to put one of
    your own in. Whichever, the host makes only those the app declares. The file picker shows over
    the frontmost view controller of the scene in the foreground.
 <!-- snippet: platform/examples/gallery/ios/main.swift#start -->
 ```swift
 _app = State(
-    initialValue: TreeApp(
+    initialValue: RocApp(
         services: .live(),
         roc: RocThread(stackSize: 8 << 20),
         // A boundary: Bundle's Info.plist is a property list, there for every app bundle.

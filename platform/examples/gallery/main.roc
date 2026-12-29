@@ -1,16 +1,16 @@
 ## A gallery of `packages/ui`: every element `Draw` builds, on three tabs. Words shows texts, a
 ## day, clocks, a symbol, a box and an empty slot; Controls a number field, a choice, a note, a
 ## toggle, buttons, a sheet and a question before clearing; Log a chart over a list of days, a
-## page at a time, each day opened on a page of its own. The example of `ui` on the tree
+## page at a time, each day opened on a page of its own. The example of `ui` on the view
 ## platform, and its test's fixture.
 # readme: header
-app [program] { pf: platform "../../main.roc", tree: "../../../packages/tree/roc/main.roc", ui: "../../../packages/ui/roc/main.roc" }
+app [program] { pf: platform "../../main.roc", ui: "../../../packages/ui/roc/main.roc", view: "../../../packages/view/roc/main.roc" }
 
 import pf.Effect
 import pf.FileImport
 import pf.Foreground
 import pf.Service
-import tree.Tree
+import view.View
 import ui.Draw
 import ui.Find
 import ui.Ui
@@ -190,7 +190,7 @@ size_title = |size|
 
 # ── Views ──────────────────────────────────────────────────────────────────────────────────────
 
-view : Model -> Tree.Node(Msg)
+view : Model -> View(Msg)
 view = |model|
 	Draw.tab_bar(
 		{ tint: blue, background: Clear },
@@ -214,9 +214,9 @@ tab_title = |tab|
 	}
 
 ## Texts, a day, clocks, a symbol, a box and a slot. Nothing here hears a tap. The slot is where a
-## platform that draws more than one tree draws another (the host's `AppSlot.footer`); this
+## platform that draws more than one view draws another (the host's `AppSlot.footer`); this
 ## platform draws one, so the slot stays empty.
-words : Tree.Node(Msg)
+words : View(Msg)
 words =
 	Draw.scroll(
 		{ padding: All(16), height: Fill },
@@ -245,7 +245,7 @@ words =
 
 ## A number field, a glass poured into it, a choice, a note, a toggle and buttons; the sheet or the
 ## question when one is up.
-controls : Model -> Tree.Node(Msg)
+controls : Model -> View(Msg)
 controls = |model|
 	Draw.vstack(
 		{ padding: All(16), spacing: Points(16) },
@@ -295,19 +295,19 @@ of_goal = |drunk|
 	}
 
 ## The sheet or the question, keyed, so the controls beside them are never taken for them.
-presented : Over -> List(Tree.Node(Msg))
+presented : Over -> List(View(Msg))
 presented = |over|
 	match over {
-		Sheet => [Tree.keyed_one("sheet", Draw.sheet({ detent: Medium, padding: All(24) }, Dismissed, sheet_page))]
-		Asking => [Tree.keyed_one("asking", Draw.alert({ title: "Clear?", message: "The litres and the note go.", action: "Clear", cancel: "Keep", test_id: TestId("clear-asked") }, { confirm: Cleared, cancel: Kept }))]
+		Sheet => [View.keyed_one("sheet", Draw.sheet({ detent: Medium, padding: All(24) }, Dismissed, sheet_page))]
+		Asking => [View.keyed_one("asking", Draw.alert({ title: "Clear?", message: "The litres and the note go.", action: "Clear", cancel: "Keep", test_id: TestId("clear-asked") }, { confirm: Cleared, cancel: Kept }))]
 		Nothing | Opened(_) => []
 	}
 
-sheet_page : Tree.Node(Msg)
+sheet_page : View(Msg)
 sheet_page = Draw.vstack({}, [Draw.text("A sheet", { font: Style(Title2) }), Draw.button("Done", { bezel: BorderlessHeadline, test_id: TestId("done") }, Dismissed)])
 
 ## A chart of the days over the list of them, a page at a time; a day opened is pushed over it.
-log_page : Model -> Tree.Node(Msg)
+log_page : Model -> View(Msg)
 log_page = |model| {
 	pushed =
 		match model.over {
@@ -317,7 +317,7 @@ log_page = |model| {
 	Draw.navigation({ back: Back, root: days_list(model), pushed })
 }
 
-days_list : Model -> Tree.Node(Msg)
+days_list : Model -> View(Msg)
 days_list = |{ shown, litres: drunk, .. }| {
 	points = log.map(|day| { at: day.at, value: day.litres })
 	more = if (shown < log.len()) [Draw.more(More)] else []
@@ -338,16 +338,16 @@ days_list = |{ shown, litres: drunk, .. }| {
 					Draw.box({ fill: pale, radius: Points(12), padding: All(24), width: Fill }, Draw.text(of_goal(drunk), {})),
 				),
 				# readme: end
-				Draw.vstack({ alignment: Fill }, Tree.keyed(log.take_first(shown), |day| day.at.to_str(), day_row)),
+				Draw.vstack({ alignment: Fill }, View.keyed(log.take_first(shown), |day| day.at.to_str(), day_row)),
 			].concat(more),
 		),
 	)
 }
 
-day_row : Day -> Tree.Node(Msg)
+day_row : Day -> View(Msg)
 day_row = |day| Draw.row({ test_id: TestId("day-${day.at.to_str()}") }, Open(day), [Draw.day(day.at, {}), Draw.spacer(), Draw.text("${day.litres.to_str()} l", { design: Monospaced })])
 
-day_page : Day -> Tree.Node(Msg)
+day_page : Day -> View(Msg)
 day_page = |day| Draw.vstack({ padding: All(16) }, [Draw.day_after("Logged ", day.at, { font: Style(Title2) }), Draw.text("${day.litres.to_str()} litres", {})])
 
 # ── Tests: each control found as a UI test finds it (`Find`), and heard as the host sends it ──
@@ -356,7 +356,7 @@ day_page = |day| Draw.vstack({ padding: All(16) }, [Draw.day_after("Logged ", da
 ## `model` after the control known as `id` hears `event` with `payload`.
 heard : Model, Str, Str, List(U8) -> Model
 heard = |model, id, event, payload|
-	match Tree.dispatch(view(model), Find.path_of(view(model), id), event, payload) {
+	match View.dispatch(view(model), Find.path_of(view(model), id), event, payload) {
 		Msg(msg) => update(model, msg).0
 		Ignored => crash "test: ${id} ignored ${event}"
 	}
@@ -423,17 +423,17 @@ expect {
 	opened.over == Opened(newest) and update(opened, Back).0.over == Nothing
 }
 
-# The card is known by its test id. The tree a test reads hears nothing (`Tree.unheard`): its
+# The card is known by its test id. The view a test reads hears nothing (`View.unheard`): its
 # controls are all there, and a tap on one is ignored.
 expect {
-	unheard : Tree.Node([None])
-	unheard = Tree.unheard(view(start))
+	unheard : View([None])
+	unheard = View.unheard(view(start))
 	pour = Find.path_of(view(on_controls), "pour")
-	found(view(start), "card") and Find.controls(unheard) == Find.controls(view(start)) and Tree.dispatch(Tree.unheard(view(on_controls)), pour, "action", []) == Ignored
+	found(view(start), "card") and Find.controls(unheard) == Find.controls(view(start)) and View.dispatch(View.unheard(view(on_controls)), pour, "action", []) == Ignored
 }
 
 ## Whether `node`, or a node in it, is known as `id`.
-found : Tree.Node(msg), Str -> Bool
+found : View(msg), Str -> Bool
 found = |node, id|
 	if Find.known_as(node, id) {
 		Bool.True

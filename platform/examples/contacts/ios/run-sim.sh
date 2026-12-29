@@ -24,7 +24,7 @@ bundle=$(/usr/libexec/PlistBuddy -c "Print CFBundleIdentifier" "$here/Info.plist
 app="$work/ContactsExample.app"
 "$here/build.sh" "$app" > /dev/null
 
-device=$(xcrun simctl create "Tree platform contacts example" "iPhone Air")
+device=$(xcrun simctl create "View platform contacts example" "iPhone Air")
 xcrun simctl boot "$device"
 xcrun simctl bootstatus "$device" -b > /dev/null
 xcrun simctl addmedia "$device" "$here/contacts.vcf"

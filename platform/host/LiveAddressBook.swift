@@ -1,5 +1,5 @@
 // The address book on iOS, through Apple's Contacts framework. The app's Info.plist must hold
-// `NSContactsUsageDescription` (the words iOS shows in its prompt): `TreeApp` checks it at launch
+// `NSContactsUsageDescription` (the words iOS shows in its prompt): `RocApp` checks it at launch
 // for an app that declares the service (`Service.usageKeys`).
 import Contacts
 import Foundation

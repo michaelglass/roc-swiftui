@@ -2,7 +2,7 @@ import Charts
 import SwiftUI
 import UIKit
 
-/// A screen Roc draws (`RocTree.root`, parsed into `RocElement`s), shown with SwiftUI. Each tap
+/// A screen Roc draws (`RocViews.root`, parsed into `RocElement`s), shown with SwiftUI. Each tap
 /// or keystroke goes to `event` with its route and payload; the app sends it to Roc, which drops
 /// it if its view has gone.
 ///
@@ -234,7 +234,7 @@ private struct RocElementView: View {
 /// A sheet Roc holds, known by its node: what its level presents.
 private struct HeldSheet: Identifiable {
     /// The sheet's node.
-    let id: RocTree.Key
+    let id: RocViews.Key
     /// Its padding, fill and height.
     let props: SheetProps
     /// What it shows.
@@ -348,7 +348,7 @@ private struct RocScroll: View {
     /// Where taps and keystrokes go.
     let event: @MainActor (Route, [UInt8]) -> Void
     /// The text area with focus in this scroll, if one has it.
-    @State private var focused: RocTree.Key?
+    @State private var focused: RocViews.Key?
 
     /// The children in a scroll view that keeps the focused text area in view.
     var body: some View {
@@ -379,10 +379,10 @@ private struct RocScroll: View {
 /// The text area that has focus, by its key (none if no text area has it).
 private struct FocusedTextArea: PreferenceKey {
     /// No text area has focus.
-    static let defaultValue: RocTree.Key? = nil
+    static let defaultValue: RocViews.Key? = nil
 
     /// The first text area with focus.
-    static func reduce(value: inout RocTree.Key?, nextValue: () -> RocTree.Key?) {
+    static func reduce(value: inout RocViews.Key?, nextValue: () -> RocViews.Key?) {
         value = value ?? nextValue()
     }
 }
@@ -397,7 +397,7 @@ private struct FocusedTextArea: PreferenceKey {
 /// Internal, not private, so a test can host it alone and count what it sends.
 struct RocTextArea: View {
     /// The text area's node, by which its scroll finds it.
-    let key: RocTree.Key
+    let key: RocViews.Key
     /// Its placeholder, lines and frame.
     let props: TextAreaProps
     /// Roc's text.
@@ -681,7 +681,7 @@ extension UIColor {
 
 /// How a clock's time reads (`1:24`): the app's words, which the host does not pick. The app
 /// gives them in an extension of its own, `static func of(_ seconds: Int) -> String`, as it
-/// gives `MemoChecks.checking(named:)` (packages/tree/host); a clock does not compile without it.
+/// gives `MemoChecks.checking(named:)` (packages/view/host); a clock does not compile without it.
 enum ClockWords {}
 
 /// The day `unixSeconds` falls on, as the phone words it (`Mon 30 Nov`).

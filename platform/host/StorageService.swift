@@ -1,5 +1,5 @@
-/// What the app keeps between launches, as the generic host asks for it (`TreeApp.perform`): bytes
-/// under a name. The live one is `LiveStorage`; tests hand a fake. `TreeApp` asks one thing at a
+/// What the app keeps between launches, as the generic host asks for it (`RocApp.perform`): bytes
+/// under a name. The live one is `LiveStorage`; tests hand a fake. `RocApp` asks one thing at a
 /// time, in the order Roc asked, so a service need not order them.
 @MainActor
 protocol StorageService {

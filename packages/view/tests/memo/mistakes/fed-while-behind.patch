@@ -1,0 +1,37 @@
+# The host feeds the memo's slot while the screen is behind, through a second, lent entry that
+# answers the input whether the screen shows or not (the split the one-value input replaces).
+# The slot moves while Roc's data stays as it was made, so the next showing answers `same` and
+# draws the old data. testAChangeBehindIsDrawnOnShowing must fail (trusting, so the test, not
+# the debug check, catches it).
+--- a/packages/view/tests/memo/platform.roc
++++ b/packages/view/tests/memo/platform.roc
+@@ -25,6 +25,7 @@
+ 		"roc_sum_drop": sum_drop_for_host,
+ 		"roc_sum_event": sum_event_for_host,
+ 		"roc_sum_memo_input": sum_memo_input_for_host,
++		"roc_sum_items": sum_items_for_host,
+ 		"roc_sum_start": sum_start_for_host,
+ 		"roc_sum_turn": sum_turn_for_host,
+ 		"roc_wide_drop": wide_drop_for_host,
+@@ -73,6 +74,10 @@
+ mapped_memo_input_for_host : SumHeld -> SumInput
+ mapped_memo_input_for_host = |held| memo_input(mapped, Box.unbox(held).model)
+ 
++## The list, shown or not: the split the one-value input replaces.
++sum_items_for_host : SumHeld -> Items
++sum_items_for_host = |held| { items: Memo.input(sum, Box.unbox(held).model) }
++
+ ## `memo`'s input from `model`, only while the screen shows.
+ memo_input : Memo(Screens.Model, List(U64), U64), Screens.Model -> SumInput
+ memo_input = |memo, model|
+--- a/packages/view/tests/memo/Harness/MemoTests.swift
++++ b/packages/view/tests/memo/Harness/MemoTests.swift
+@@ -202,7 +202,7 @@
+     private func turn() {
+         let shown = MemoChecks.selected(memo: memo.name) { memo.input(held) }
+         switch shown.cases() {
+-        case .behind: return  // no input: the slot is untouched, nothing made or drawn
++        case .behind: _ = slot.next(Roc.sumItemsOwned(lending: held))
+         case .showing(let items):
+             let step = memo.turn(held.pointer, told(slot.next(items)))
+             held = step.held

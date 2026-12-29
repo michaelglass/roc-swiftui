@@ -4,11 +4,11 @@
 @MainActor
 final class Shown {
     /// The tree on the screen, none before the first mount.
-    private(set) var root: TreeSubtree?
+    private(set) var root: ViewNode?
 
     /// Applies one turn's patches, in order.
     func apply(_ bytes: [UInt8]) {
-        for patch in TreePatch.parse(bytes) {
+        for patch in ViewPatch.parse(bytes) {
             switch patch {
             case .mount(let tree): root = tree
             case .insert(let path, let tree): root = root.map { edited($0, path, inserting: tree) }
@@ -23,14 +23,14 @@ final class Shown {
     /// Every text on the screen, in order.
     var texts: [String] { root.map(Self.texts) ?? [] }
 
-    private static func texts(_ node: TreeSubtree) -> [String] {
+    private static func texts(_ node: ViewNode) -> [String] {
         switch node {
         case .text(let words): [words]
         case .element(_, _, _, _, let kids): kids.flatMap(texts)
         }
     }
 
-    private func replaced(_ node: TreeSubtree, _ path: [Int], _ change: (TreeSubtree) -> TreeSubtree) -> TreeSubtree {
+    private func replaced(_ node: ViewNode, _ path: [Int], _ change: (ViewNode) -> ViewNode) -> ViewNode {
         guard let first = path.first else { return change(node) }
         guard case .element(let tag, let key, let attributes, let events, var kids) = node else {
             fatalError("a patch reaches into a text at \(path)")
@@ -40,7 +40,7 @@ final class Shown {
     }
 
     /// The node at `path`'s parent, with a child inserted at the path's last index, or removed.
-    private func edited(_ node: TreeSubtree, _ path: [Int], inserting child: TreeSubtree?) -> TreeSubtree {
+    private func edited(_ node: ViewNode, _ path: [Int], inserting child: ViewNode?) -> ViewNode {
         replaced(node, Array(path.dropLast())) { parent in
             guard case .element(let tag, let key, let attributes, let events, var kids) = parent, let at = path.last
             else { fatalError("an insert or remove at \(path)") }

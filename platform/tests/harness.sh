@@ -9,7 +9,7 @@ name=$1
 shift
 platform="$(cd "$(dirname "$0")/.." && pwd)"
 root="$(cd "$platform/.." && pwd)"
-tree="$root/packages/tree"
+view="$root/packages/view"
 fakes="$platform/tests/contacts/Harness"
 roc="${ROC:-$root/scripts/roc.sh}"
 work=$(mktemp -d)
@@ -20,12 +20,12 @@ echo "ok the $name example's Roc tests"
 "$roc" build --opt=dev --target=arm64mac --output="$work/app.a" "$platform/examples/$name/main.roc" > /dev/null
 "$roc" glue "$root/glue/SwiftGlue.roc" "$work" "$platform/main.roc" > /dev/null
 clang -c -Wall -Wextra -Werror "$fakes/Runtime.c" -o "$work/Runtime.o"
-clang -c -Wall -Wextra -Werror -I "$work" "$tree/host/TreeDiff.c" -o "$work/TreeDiff.o"
+clang -c -Wall -Wextra -Werror -I "$work" "$view/host/ViewDiff.c" -o "$work/ViewDiff.o"
 source "$platform/tests/host-files.sh"
 for file in "$@"; do host+=("$platform/host/$file"); done
 swiftc -swift-version 6 -warnings-as-errors -D DEBUG -import-objc-header "$fakes/Bridging.h" \
-    -I "$work" -I "$tree/host" "${host[@]}" "$platform/examples/contacts/ios/Shown.swift" "$fakes"/Fake*.swift \
-    "$platform/tests/$name/Harness/main.swift" "$work/Runtime.o" "$work/TreeDiff.o" "$work/app.a" \
+    -I "$work" -I "$view/host" "${host[@]}" "$platform/examples/contacts/ios/Shown.swift" "$fakes"/Fake*.swift \
+    "$platform/tests/$name/Harness/main.swift" "$work/Runtime.o" "$work/ViewDiff.o" "$work/app.a" \
     -o "$work/$name-test" 2> "$work/swiftc.log" || {
     cat "$work/swiftc.log" >&2
     exit 1

@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- feat: a Roc type named `View` is `RocView` in Swift, so it does not hide SwiftUI's `View`.
 Vendored from roc-native-macos at `1b4142f`, which has hosted functions in Swift (`RocHosted`)
 and `…Guarded` variants. Added:
 
