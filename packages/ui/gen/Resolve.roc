@@ -270,7 +270,7 @@ Resolve := [].{
 	## Every path the spec looks up, whether or not the graph has it: each value's owner and
 	## each member under it, each modifier and the initializer of each `Always`, and each
 	## element's initializer. The snapshot keeps the symbols at these paths and no others.
-	paths : Spec.Spec -> List(List(Str))
+	paths : Spec.Vocabulary -> List(List(Str))
 	paths = |spec| {
 		of_values = spec.values.join_map(|entry| [entry.swift].concat(entry.members.map(|name| entry.swift.append(name))))
 		of_modifiers = spec.modifiers.join_map(

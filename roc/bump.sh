@@ -6,7 +6,9 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 home=${ROC_NIGHTLY_HOME:-$HOME/.local/share/roc-nightly}
 if [ "${1:-}" = "--latest" ]; then
-    tag=$(gh release view -R roc-lang/nightlies --json tagName -q .tagName)
+    # Not a `-safe` release: it is the same compiler built slower, and has no source archive.
+    tag=$(gh release list -R roc-lang/nightlies --limit 20 --json tagName \
+        -q '[.[].tagName | select(endswith("-safe") | not)][0]')
 else
     tag=$(tr -d '[:space:]' < roc/NIGHTLY)
 fi

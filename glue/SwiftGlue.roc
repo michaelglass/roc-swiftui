@@ -2228,7 +2228,8 @@ value_struct = |table, names, named| {
 	# A record holding a typed box moves as the box does; making its Roc value consumes it.
 	conformances = if (moves) "~Copyable, Sendable" else "Equatable, Hashable, Sendable"
 	make_head = if (moves) "consuming func makeRoc()" else "func makeRoc()"
-	nested = nested_decl(named.name, |last| "struct ${last}: ${conformances} {\n${$props}}\n")
+	props = $props
+	nested = nested_decl(named.name, |last| "struct ${last}: ${conformances} {\n${props}}\n")
 	reads = if ($reads.len() == 1) Str.join_with($reads, "") else Str.join_with($reads.map(|r| "\n            ${r}"), ",")
 	Ok(
 		\\
@@ -2792,11 +2793,12 @@ memo_conformance = |table, names, named| {
 						unreachable = "        // The C type holds every discriminant value, but Roc writes only these.\n        default: fatalError(\"Roc: \\(a.discriminant) is not a discriminant of `${named.name}`\")\n"
 						# Every tag has its case, and the rest stops, as in the comparison. A union
 						# none of whose tags holds an allocation has nothing to switch on.
+						tags = $tags
 						switched = |pick|
-							if $tags.all(|t| pick(t).is_empty()) {
+							if tags.all(|t| pick(t).is_empty()) {
 								[]
 							} else {
-								lines = $tags.map(
+								lines = tags.map(
 									|t|
 										match pick(t) {
 											[] => "        case ${t.discriminant.to_str()}: break\n"
@@ -2980,8 +2982,9 @@ union_view = |table, names, named| {
 		_ => ("\nextension ${named.name} {\n${indented(viewed_decl)}}\n", "", "${named.name}.Viewed")
 	}
 	unreachable = |d| "        // The C type holds every discriminant value, but Roc writes only these.\n        default: fatalError(\"Roc: \\(${d}) is not a discriminant of `${v.swift}`\")\n"
+	reads = $reads
 	switched = |d| {
-		lines = Str.join_with($reads.map(|r| "        case ${r.discriminant.to_str()}: return ${r.construct}\n"), "")
+		lines = Str.join_with(reads.map(|r| "        case ${r.discriminant.to_str()}: return ${r.construct}\n"), "")
 		"        let discriminant = ${d}\n        switch discriminant {\n${lines}${unreachable("discriminant")}        }\n"
 	}
 	body =

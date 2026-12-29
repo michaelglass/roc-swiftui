@@ -13,11 +13,11 @@ if [ ! -x "$roc" ]; then
     echo "Roc $tag is not installed: run mise run roc-bump" >&2
     exit 1
 fi
-# A segfault (exit 139) is usually one of two known nightly crashes, not a fault in the code: a
-# race between compiler jobs on a fresh cache (likely roc#13662), and a crash in place of a type
-# error while the cache is on (likely roc#14014). Both pass with `--no-cache --jobs=1`, so a check, test or
-# build that segfaults runs once more that way (glue takes only --no-cache); the second run's
-# answer, a real type error included, is the one given.
+# A segfault (exit 139) is usually a known nightly crash, not a fault in the code: a race between
+# compiler jobs (likely roc#13662, open in nightly-2026-12-28). It passes with `--jobs=1`, so a
+# check, test or build that segfaults runs once more with `--no-cache --jobs=1` (glue takes only
+# --no-cache); the second run's answer, a real type error included, is the one given. Some type
+# errors crash that run too (roc#14275, open), which the hint below is for.
 status=0
 "$roc" "$@" || status=$?
 if [ "$status" -eq 139 ] && [ "$#" -gt 0 ]; then

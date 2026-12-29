@@ -38,7 +38,7 @@ Spec := [].{
 	## `semibold`.
 	Member : Str
 
-	Spec : { values : List(Spec.Value), modifiers : List(Spec.Modifier), elements : List(Spec.Element) }
+	Vocabulary : { values : List(Spec.Value), modifiers : List(Spec.Modifier), elements : List(Spec.Element) }
 
 	## A SwiftUI modifier the host applies, sent as the one attribute `attr`.
 	Modifier : {
@@ -210,7 +210,7 @@ Spec := [].{
 	## (`alignment.horizontal`: `Fill` is ours) or a constant (`.vertical`).
 	Fed : { param : Str, swift : Str }
 
-	spec : Spec.Spec
+	spec : Spec.Vocabulary
 	spec = {
 		values: [
 			{ swift: ["Font", "Weight"], roc: "Weight", host: "Weight", doc: "A weight over the text style's.", members: ["semibold", "bold", "heavy"], absent: DefaultSendsNothing },

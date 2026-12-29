@@ -21,7 +21,7 @@ Gen := [].{
 	## with the origin header, and ui-gen-keep.txt, the paths the spec looked up (each one's parts
 	## joined by a tab, one a line, sorted, none twice), which only `ui-gen.sh --refresh` reads, to
 	## trim the snapshot; or the first thing the graph refuses.
-	files : List(Str), Spec.Spec -> Try(List(Gen.File), [Refused(Str)])
+	files : List(Str), Spec.Vocabulary -> Try(List(Gen.File), [Refused(Str)])
 	files = |texts, spec| {
 		symbols = match Graph.parse(texts) {
 			Ok(parsed) => parsed
@@ -56,7 +56,7 @@ header = |comment|
 
 ## ui-gen-keep.txt's text: every path the spec looks up, its parts joined by a tab, one a line,
 ## sorted by bytes, none twice.
-kept : Spec.Spec -> Str
+kept : Spec.Vocabulary -> Str
 kept = |spec| {
 	sorted = Resolve.paths(spec).map(|path| Str.join_with(path, "\t")).sort_with(by_bytes)
 	var $lines = []

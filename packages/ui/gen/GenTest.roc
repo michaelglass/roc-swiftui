@@ -564,7 +564,7 @@ expect
 expect kept({ values: [role], modifiers: [], elements: [button] }) == Ok("Button\tinit(_:role:action:)\nButton\tinit(role:action:label:)\nButtonRole\nButtonRole\tdestructive\n")
 
 # Gen.
-weight_spec : Spec.Spec
+weight_spec : Spec.Vocabulary
 weight_spec = { values: [weight], modifiers: [], elements: [] }
 
 roc_header : Str
@@ -607,7 +607,7 @@ expect
 expect Gen.files([Fixture.core], { ..weight_spec, values: [{ ..weight, members: ["semibld"] }] }) == Err(Refused("Font.Weight has no member semibld"))
 
 ## ui-gen-keep.txt's text for a spec, or the refusal.
-kept : Spec.Spec -> Try(Str, [Refused(Str)])
+kept : Spec.Vocabulary -> Try(Str, [Refused(Str)])
 kept = |spec|
 	match Gen.files([Fixture.core, Fixture.ui], spec) {
 		Ok(files) => Ok(files.keep_if(|f| f.name == "ui-gen-keep.txt").map(|f| f.content).first() ?? "")
