@@ -19,7 +19,7 @@ struct ContactsWindowApp: App {
                 services: .live(),
                 roc: RocThread(stackSize: 8 << 20),
                 // A boundary: Bundle's Info.plist is a property list, there for every app bundle.
-                info: Bundle.main.infoDictionary ?? [:], draw: screen.apply))
+                info: Bundle.main.infoDictionary ?? [:], draw: screen.apply, move: { _ in }))
     }
 
     /// The one window: the example's screen, and each file opened into the app handed to it.

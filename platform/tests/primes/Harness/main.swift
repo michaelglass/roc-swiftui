@@ -28,7 +28,7 @@ func run() async {
     let clock = ContinuousClock()
     do {
         let shown = Shown()
-        let app = RocApp(services: .fake(), roc: roc, workers: workers, info: [:], draw: shown.apply)
+        let app = RocApp(services: .fake(), roc: roc, workers: workers, info: [:], draw: shown.apply, move: shown.move)
         let start = clock.now
         app.event([3], "action")
         let asked = clock.now - start
@@ -53,7 +53,7 @@ func run() async {
     }
     do {
         let shown = Shown()
-        let app = RocApp(services: .fake(), roc: roc, workers: workers, info: [:], draw: shown.apply)
+        let app = RocApp(services: .fake(), roc: roc, workers: workers, info: [:], draw: shown.apply, move: shown.move)
         app.event([3], "action")
         while shown.texts[2].hasPrefix("0 primes") { await Task.yield() }
         let start = clock.now
@@ -76,14 +76,14 @@ func run() async {
     var gone: Duration = .zero
     do {
         // One worker: the first count runs, and the rest wait their turn.
-        let app = RocApp(services: .fake(), roc: roc, workers: workers, info: [:]) { _ in }
+        let app = RocApp(services: .fake(), roc: roc, workers: workers, info: [:], draw: { _ in }, move: { _ in })
         for _ in 0..<40 { app.event([3], "action") }
         gone = clock.measure {}
     }
     gone += await clock.measure { await drained(workers) }
     var one: Duration = .zero
     do {
-        let app = RocApp(services: .fake(), roc: roc, workers: workers, info: [:]) { _ in }
+        let app = RocApp(services: .fake(), roc: roc, workers: workers, info: [:], draw: { _ in }, move: { _ in })
         app.event([3], "action")
         one = await clock.measure { await app.idle() }
     }

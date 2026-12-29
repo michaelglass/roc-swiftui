@@ -47,7 +47,7 @@ FakeHost := [].{
 			Start({ job: After({ msg, .. }), .. }) => [msg]
 			Start({ job: Fetch({ done, .. }), .. }) => [done(responded_in(answers))]
 			Start({ job: Work(work), .. }) => said_by(work, [])
-			Stop(_) => []
+			Stop(_) | Move(_) => []
 		}
 	}
 

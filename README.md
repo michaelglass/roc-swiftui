@@ -17,16 +17,16 @@ basically alpha. this is all AI slop. use at your own risk :p
 
 **What works:**
 
-- **UI:** stacks, text, buttons, fields, toggles, sheets, alerts, tabs, navigation, swipes and
-  charts.
+- **UI:** stacks, text, buttons, fields, toggles, sheets, alerts, tabs, navigation, swipes,
+  charts and lists of any length.
 - **iOS services:** web requests, contacts, files, storage, notifications and today's date. An app can't read
   contacts or schedule a notification until iOS has said yes: the types don't allow it.
 - **Jobs:** timers, web requests and long work in the background, which you can replace or stop.
-- **Testing:** test whole flows in Roc, with a fake iOS that gives the answers you choose.
+- **Testing:** test whole flows in Roc, with a fake iOS that gives the answers you choose. The same
+  UI test can also run on a simulator, with real taps.
 
 **What doesn't yet:**
 
-- An Xcode project template. Each app has its own build script for now.
 - Your own SwiftUI views, without changing this repo.
 
 ## Example
@@ -87,12 +87,13 @@ You need an Apple silicon Mac, Xcode, [mise](https://mise.jdx.dev) and the
 [GitHub CLI](https://cli.github.com). Clone this repo, then:
 
 1. Install the Roc version this repo uses: `mise run roc-bump`
-2. Build the gallery: `platform/examples/gallery/ios/build.sh build/GalleryExample.app`
-3. Start an iPhone simulator, then install it:
-   `xcrun simctl install booted build/GalleryExample.app`
+2. Make an app: `scripts/app.sh new ../my-app "My App"`
+3. Open it in a simulator: `scripts/app.sh run ../my-app`
 
-Open the gallery from the simulator's Home Screen. To write your own app, follow the
-[platform guide](platform/README.md).
+Your app is `main.roc` and an `Info.plist`. To put it on your iPhone,
+`scripts/app.sh project ../my-app` makes an Xcode project (this needs
+[XcodeGen](https://github.com/yonaskolb/XcodeGen)). The [platform guide](platform/README.md) covers the
+rest.
 
 ## How it works
 

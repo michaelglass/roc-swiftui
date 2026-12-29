@@ -26,6 +26,8 @@ run = [
     "scripts/roc.sh check platform/examples/reminders/main.roc",
     "scripts/roc.sh check platform/tests/reminders-sim/main.roc",
     "scripts/roc.sh check platform/tests/swipe-down-sim/main.roc",
+    "scripts/roc.sh check platform/tests/screen-sim/main.roc",
+    "scripts/roc.sh check platform/template/main.roc",
     "scripts/roc.sh check platform/examples/gallery/main.roc",
     "scripts/roc.sh check packages/ui/roc/main.roc",
     "scripts/roc.sh check packages/ui/gen/Gen.roc",
@@ -39,6 +41,8 @@ run = [
     "scripts/roc.sh test platform/examples/clicker/main.roc",
     "scripts/roc.sh test platform/tests/reminders-sim/main.roc",
     "scripts/roc.sh test platform/tests/swipe-down-sim/main.roc",
+    "scripts/roc.sh test platform/tests/screen-sim/main.roc",
+    "scripts/roc.sh test platform/template/main.roc",
     "scripts/roc.sh test packages/ui/gen/GenTest.roc",
     "scripts/roc.sh test glue/SwiftGlue.roc",
 ]
@@ -96,6 +100,7 @@ run = [
     "platform/tests/today/run.sh",
     "platform/tests/primes/run.sh",
     "platform/tests/search/run.sh",
+    "platform/tests/template/run.sh",
     "platform/tests/background-stress/run.sh",
     "platform/tests/reminders/run.sh",
     "platform/examples/contacts/ios/build.sh build/platform/ContactsExample.app",
@@ -117,6 +122,18 @@ run = "platform/tests/swipe-sim/run.sh"
 [tasks.platform-swipe-down-sim]
 description = "A card swiped down by an XCUITest: far, fast, short, with drift, and over words that scroll, on a simulator made for the run (not in check; run it under a lock that keeps other simulator runs out)"
 run = "platform/tests/swipe-down-sim/run.sh"
+
+[tasks.platform-screen-sim]
+description = "Focus, scrolls and the keyboard moved by Roc, and a list of ten thousand rows, driven by an XCUITest on a simulator made for the run (not in check; run it under a lock that keeps other simulator runs out)"
+run = "platform/tests/screen-sim/run.sh"
+
+[tasks.platform-gallery-sim]
+description = "The gallery's UI tests, written in Roc, by real taps on a simulator made for the run (not in check; run it under a lock that keeps other simulator runs out)"
+run = "platform/tests/gallery-sim/run.sh"
+
+[tasks.platform-template-sim]
+description = "An app made from the template, opened on a simulator made for the run (not in check; run it under a lock that keeps other simulator runs out)"
+run = "platform/tests/template-sim/run.sh"
 
 [tasks.platform-reminders-sim]
 description = "Notifications seen as banners by an XCUITest, on a simulator made for the run (about five minutes; not in check; run it under a lock that keeps other simulator runs out)"

@@ -22,7 +22,7 @@ func start(_ storage: any StorageService) -> (RocApp, Shown) {
     let shown = Shown()
     let app = RocApp(
         services: .fake(storage: storage),
-        roc: roc, info: [:], draw: shown.apply)
+        roc: roc, info: [:], draw: shown.apply, move: shown.move)
     return (app, shown)
 }
 

@@ -18,7 +18,7 @@ platform ""
 			foreground : Foreground(msg),
 		}
 	}
-	exposes [AddressBook, Dates, Effect, FakeHost, FileImport, Foreground, Http, Job, Notifications, Service, Storage]
+	exposes [AddressBook, Dates, Effect, FakeHost, FileImport, Foreground, Http, Job, Notifications, ScreenMove, Service, Storage]
 	# readme: packages
 	packages {
 		view: "../packages/view/roc/main.roc",
@@ -76,6 +76,7 @@ import Foreground
 import Http
 import Job
 import Notifications
+import ScreenMove
 import Service
 import Storage
 import view.View
@@ -103,6 +104,7 @@ HostEffect := [
 	Fetch({ work : Box(HttpWork), request : Http.Request, place : Place }),
 	InBackground({ work : Box(BackgroundWork), place : Place }),
 	Stop({ name : Str }),
+	Move({ to : ScreenMove }),
 ]
 
 ## A question about access asked, until its answer comes back (`roc_contacts_access`). A box
@@ -188,6 +190,7 @@ for_host = |effects|
 				Start({ job: Fetch({ request, done }), place }) => Fetch({ work: Box.box({ done: done }), request, place: place_for_host(place) })
 				Start({ job: Work(run), place }) => InBackground({ work: Box.box({ run: run }), place: place_for_host(place) })
 				Stop(name) => Stop({ name: name })
+				Move(to) => Move({ to: to })
 				ScheduleNotifications({ set, done, .. }) => ScheduleNotifications({ work: Box.box({ done: done }), set: set.map(Notifications.planned) })
 			}
 		},

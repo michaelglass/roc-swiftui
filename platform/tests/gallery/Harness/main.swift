@@ -40,10 +40,13 @@ final class Screen {
 func elements(_ child: RocChild) -> [RocElement] {
     let kids: [RocChild] =
         switch child.element {
-        case .vstack(_, let kids), .hstack(_, let kids), .box(_, let kids), .scroll(_, let kids): kids
+        case .vstack(_, let kids), .hstack(_, let kids), .box(_, let kids), .scroll(_, let kids),
+            .longList(_, _, let kids, _):
+            kids
         case .row(_, let kids, _): kids
         case .navigation(let root, let pushed, _): [root] + pushed
-        case .sheet(_, let content, _), .until(_, let content), .swipe(_, let content, _, _, _): [content]
+        case .sheet(_, let content, _), .until(_, let content), .named(_, let content), .swipe(_, let content, _, _, _):
+            [content]
         case .tabBar(_, let above, let tabs): [above] + tabs.all.flatMap(\.content)
         case .text, .button, .textArea, .toggle, .segmented, .spacer, .more, .alert, .day, .symbol, .clock,
             .decimalField,
@@ -79,6 +82,26 @@ func texts(_ root: RocChild) -> [String] {
     elements(root).compactMap { if case .text(_, let words) = $0 { words } else { nil } }
 }
 
+/// Which rows a long list asks for.
+@MainActor
+func longLists() {
+    typealias Rows = LongListRows
+    check(
+        "a long list asks for rows only near the end of those built",
+        Rows.wanted(showing: 0..<10, built: 0..<40, count: 100) == nil
+            && Rows.wanted(showing: 34..<44, built: 0..<40, count: 100) == 14..<64
+            && Rows.wanted(showing: 90..<100, built: 60..<100, count: 100) == nil)
+    check(
+        "cut short under what showed, it asks for rows it has",
+        Rows.wanted(showing: 400..<420, built: 30..<30, count: 30) == 30..<30
+            || Rows.wanted(showing: 400..<420, built: 30..<30, count: 30) == nil)
+    check(
+        "what shows is within the list, scrolled past either end or empty",
+        Rows.showing(offset: -80, room: 400, height: 40, count: 100) == 0..<8
+            && Rows.showing(offset: 9999, room: 400, height: 40, count: 100) == 100..<100
+            && Rows.showing(offset: 0, room: 400, height: 40, count: 0) == 0..<0)
+}
+
 @MainActor
 func run() async {
     let screen = Screen()
@@ -87,7 +110,7 @@ func run() async {
         let files = FakeFileImport()
         let app = RocApp(
             services: .fake(fileImport: files),
-            roc: roc, info: [:], draw: screen.apply)
+            roc: roc, info: [:], draw: screen.apply, move: { _ in })
         await app.idle()
         app.open(URL(filePath: "/tmp/ada.vcf"))
         await app.idle()
@@ -184,5 +207,6 @@ func run() async {
     check("nothing leaks", contacts_live_blocks() == 0, "\(contacts_live_blocks()) blocks live")
 }
 
+longLists()
 await run()
 exit(failures == 0 ? 0 : 1)

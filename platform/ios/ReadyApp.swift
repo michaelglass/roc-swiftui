@@ -1,6 +1,6 @@
-// The gallery on iOS: the generic platform's host (`RocApp`) runs the app, each turn's patches go
-// into packages/ui's `RocViews`, and `RocScreen` draws it with SwiftUI. Each tap or keystroke
-// goes back to Roc by its route; one whose element has gone is dropped.
+// A whole iOS app for a Roc one, ready to use (scripts/app.sh): the platform's host (`RocApp`) runs
+// it, each turn's patches go into packages/ui's `RocViews`, and `RocScreen` draws it with SwiftUI.
+// Each tap or keystroke goes back to Roc by its route; one whose element has gone is dropped.
 import SwiftUI
 
 // readme: clock
@@ -24,6 +24,18 @@ final class Screen {
     /// The turns drawn so far: reading the root reads this, so a turn redraws.
     private(set) var turns = 0
 
+    /// What Roc asks of the screen beside what it draws.
+    let moves = ScreenMoves()
+
+    /// Does one thing Roc asks of the screen.
+    func move(_ to: ScreenMove) {
+        switch to {
+        case .focus(let name): moves.focus(name)
+        case .scrollTo(let name): moves.scroll(to: name)
+        case .hideKeyboard: moves.hideKeyboard()
+        }
+    }
+
     /// Applies one turn's patches to the view at the top.
     func apply(_ bytes: [UInt8]) {
         views.apply(ViewPatch.parse(bytes), in: .top)
@@ -43,9 +55,9 @@ final class Screen {
 }
 // readme: end
 
-/// The gallery app: started once, drawn by `RocScreen`.
+/// The app: started once, drawn by `RocScreen`.
 @main
-struct GalleryApp: App {
+struct ReadyApp: App {
     /// What shows.
     @State private var screen: Screen
     /// The app, started: it owns Roc's model.
@@ -63,7 +75,7 @@ struct GalleryApp: App {
                 services: .live(),
                 roc: RocThread(stackSize: 8 << 20),
                 // A boundary: Bundle's Info.plist is a property list, there for every app bundle.
-                info: Bundle.main.infoDictionary ?? [:], draw: screen.apply))
+                info: Bundle.main.infoDictionary ?? [:], draw: screen.apply, move: screen.move))
         // readme: end
     }
 
@@ -71,11 +83,13 @@ struct GalleryApp: App {
     var body: some Scene {
         WindowGroup {
             // readme: screen
-            RocScreen(children: [screen.root()]) { route, payload in
+            RocScreen(children: [screen.root()], moves: screen.moves) { route, payload in
                 guard let path = screen.path(route) else { return }
                 app.event(path, route.event, payload)
             }
             // readme: end
+            // A file opened into the app, which Roc hears if it takes any (`program.opening`).
+            .onOpenURL { app.open($0) }
         }
         // readme: phase
         .onChange(of: phase) { app.scene(phase) }

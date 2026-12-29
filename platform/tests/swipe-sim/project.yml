@@ -5,7 +5,7 @@ targets:
   GalleryWindow:
     templates: [App]
     sources:
-      - path: ROOT/platform/examples/gallery/ios/main.swift
+      - path: ROOT/platform/ios/ReadyApp.swift
       - path: ROOT/platform/examples/gallery/ios/GallerySlot.swift
       - path: ROOT/packages/ui/host
     settings:
@@ -14,7 +14,7 @@ targets:
         PRODUCT_BUNDLE_IDENTIFIER: example.view-platform.gallery
         PRODUCT_NAME: GalleryExample
         PRODUCT_MODULE_NAME: GalleryExample
-        # main.swift holds an `@main` type.
+        # ReadyApp.swift holds an `@main` type.
         OTHER_SWIFT_FLAGS: -parse-as-library
         GENERATE_INFOPLIST_FILE: "NO"
   GalleryWindowUITests:

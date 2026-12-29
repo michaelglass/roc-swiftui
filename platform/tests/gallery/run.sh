@@ -23,7 +23,7 @@ clang -c -Wall -Wextra -Werror "$fakes/Runtime.c" -o "$work/Runtime.o"
 clang -c -Wall -Wextra -Werror -I "$work" "$view/host/ViewDiff.c" -o "$work/ViewDiff.o"
 source "$here/../host-files.sh"
 swiftc -swift-version 6 -warnings-as-errors -D DEBUG -import-objc-header "$fakes/Bridging.h" \
-    -I "$work" -I "$view/host" "${host[@]}" "$ui/host/RocViews.swift" "$ui/host/RocElement.swift" "$ui/host/RocGenerated.swift" "$ui/host/Swipe.swift" \
+    -I "$work" -I "$view/host" "${host[@]}" "$ui/host/RocViews.swift" "$ui/host/RocElement.swift" "$ui/host/RocGenerated.swift" "$ui/host/Swipe.swift" "$ui/host/LongListRows.swift" \
     "$example/ios/GallerySlot.swift" "$fakes"/Fake*.swift "$here/Harness/main.swift" \
     "$work/Runtime.o" "$work/ViewDiff.o" "$work/app.a" -o "$work/gallery-test" 2> "$work/swiftc.log" || {
     cat "$work/swiftc.log" >&2

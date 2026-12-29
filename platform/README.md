@@ -189,7 +189,7 @@ update = |model, msg|
 ```
    The app's host tells `RocApp` each change of SwiftUI's `scenePhase`; without this line the app
    never hears a return:
-<!-- snippet: platform/examples/gallery/ios/main.swift#phase -->
+<!-- snippet: platform/ios/ReadyApp.swift#phase -->
 ```swift
 .onChange(of: phase) { app.scene(phase) }
 ```
@@ -273,7 +273,17 @@ counting = |end|
 	})
 ```
    `FakeHost` ends a wait at once and does background work itself; answer a request with `Responded`.
-11. **Test the app with `FakeHost`**, which answers each effect as the host would, until none is
+11. **Move the screen** with effects, by the names the view gives its parts (`Draw.named`): focus in a
+   field, a scroll to a part, the keyboard away. A name not on the screen within a second is let be:
+<!-- snippet: platform/tests/screen-sim/main.roc#focus -->
+```roc
+# The field comes with this turn, and takes focus.
+AddNote => ({ ..model, field: There }, [Effect.focus("note")])
+Noted(note) => ({ ..model, note }, [])
+Done => (model, [Effect.hide_keyboard])
+ToEnd => (model, [Effect.scroll_to("end")])
+```
+12. **Test the app with `FakeHost`**, which answers each effect as the host would, until none is
    left. A test gives only the answers its app asks for (`FakeHost.Answer`: `Status` for access,
    `Fetched` for a read, in the host's words, `Imported` for a picked file, `Loaded`, `Saved`, `Date`, `NotificationStatus`,
    `NotificationOutcome`), and the fake stops,
@@ -286,7 +296,46 @@ counting = |end|
 # Granted: checked at launch, then read, listed whole.
 expect FakeHost.settled(init(), program, [Status(Full), Fetched(Read({ reach: All, cards: [ada] }))]).book == Listed({ reach: All, contacts: [AddressBook.contact_of(ada)] })
 ```
-12. **Define Roc's runtime symbols** (`roc_alloc`, `roc_realloc`, `roc_dealloc`, `roc_dbg`,
+13. **Test its screens as a person uses them** with `UiTest` (packages/ui): steps, each a thing done or
+   a thing seen.
+<!-- snippet: platform/examples/gallery/Tour.roc#ui-test -->
+```roc
+tests : List(UiTest)
+tests = [
+	{
+		name: "a glass poured, then cleared",
+		steps: [
+			OpenTab("Controls"),
+			See("0.5 of 2.0 litres"),
+			Choose({ of: "size", choice: "Large" }),
+			Tap("pour"),
+			See("1.0 of 2.0 litres"),
+			Tap("clear"),
+			Answer("Keep"),
+			See("1.0 of 2.0 litres"),
+			Tap("clear"),
+			Answer("Clear"),
+			See("Nothing yet of 2.0 litres"),
+		],
+	},
+```
+   `UiTest.run` takes the steps at once, in `roc test`:
+<!-- snippet: platform/examples/gallery/main.roc#ui-test-run -->
+```roc
+expect {
+	tried = |test| UiTest.run(test, { model: start, view, hear: |model, msg| FakeHost.settled(update(model, msg), program, []) })
+	Tour.tests.map(tried).all(|end| end.is_ok())
+}
+```
+   The same tests run on a simulator, by real taps, from
+   [`RocUITests.swift`](../packages/ui/uitest/RocUITests.swift) in the app's UI test target.
+   [`ui-tests.roc`](examples/gallery/ui-tests.roc) writes them out for it, and
+   [`gallery-sim`](tests/gallery-sim/run.sh) shows the whole run.
+
+`scripts/app.sh` does the steps from here for you: it builds and opens an app that is only a `main.roc`
+and an `Info.plist`. Do them yourself to put Roc screens in a Swift app of your own.
+
+14. **Define Roc's runtime symbols** (`roc_alloc`, `roc_realloc`, `roc_dealloc`, `roc_dbg`,
    `roc_expect_failed`, `roc_crashed`): compile `packages/view/runtime/Runtime.c` with clang and the
    glue on its include path, or a file of the app's own, and use `host/Bridging.h` as the
    bridging header. A failed `expect` is reported and the app goes on; a `crash` stops it.
@@ -294,19 +343,19 @@ expect FakeHost.settled(init(), program, [Status(Full), Fetched(Read({ reach: Al
 ```sh
 clang -c -target "$target" -isysroot "$sdk" -Wall -Wextra -Werror -I "$work" "$view/runtime/Runtime.c" -o "$work/Runtime.o"
 ```
-13. **Start the app on iOS with `RocApp`**, handing it the services, the thread Roc runs on,
+15. **Start the app on iOS with `RocApp`**, handing it the services, the thread Roc runs on,
    the app's `Info.plist` and what draws each turn's patches (here into `packages/ui`'s
    `RocViews`). `Services.live()` is every live one; hand `Services(…)` each by name to put one of
    your own in. Whichever, the host makes only those the app declares. The file picker shows over
    the frontmost view controller of the scene in the foreground.
-<!-- snippet: platform/examples/gallery/ios/main.swift#start -->
+<!-- snippet: platform/ios/ReadyApp.swift#start -->
 ```swift
 _app = State(
     initialValue: RocApp(
         services: .live(),
         roc: RocThread(stackSize: 8 << 20),
         // A boundary: Bundle's Info.plist is a property list, there for every app bundle.
-        info: Bundle.main.infoDictionary ?? [:], draw: screen.apply))
+        info: Bundle.main.infoDictionary ?? [:], draw: screen.apply, move: screen.move))
 ```
 
 ## Tests

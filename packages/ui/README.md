@@ -31,6 +31,7 @@ added for a phone is marked "Added:" in `Ui.roc`.
 app [program] { pf: platform "../../main.roc", ui: "../../../packages/ui/roc/main.roc", view: "../../../packages/view/roc/main.roc" }
 
 import pf.Effect
+import pf.FakeHost
 import pf.FileImport
 import pf.Foreground
 import pf.Service
@@ -91,7 +92,7 @@ typealias AppSlot = GallerySlot
 ```
 7. **Say how a clock reads**, in an extension of `ClockWords`. The host half does not compile
    without it, clock or none:
-<!-- snippet: platform/examples/gallery/ios/main.swift#clock -->
+<!-- snippet: platform/ios/ReadyApp.swift#clock -->
 ```swift
 /// How a clock reads: hours, minutes and seconds, as `1:02:03`.
 extension ClockWords {
@@ -109,7 +110,7 @@ extension ClockWords {
 9. **Feed each turn's patches into a `RocViews`**, in the `top` slot, and have SwiftUI redraw.
    `root()` parses what changed; `reach` turns an event's route into the path Roc dispatches on
    (none once its element has gone). The gallery keeps its view in an `@Observable` class:
-<!-- snippet: platform/examples/gallery/ios/main.swift#screen-class -->
+<!-- snippet: platform/ios/ReadyApp.swift#screen-class -->
 ```swift
 /// The view Roc drew, as the patches leave it; SwiftUI redraws on each turn.
 @MainActor
@@ -118,6 +119,18 @@ final class Screen {
     @ObservationIgnored private var views = RocViews()
     /// The turns drawn so far: reading the root reads this, so a turn redraws.
     private(set) var turns = 0
+
+    /// What Roc asks of the screen beside what it draws.
+    let moves = ScreenMoves()
+
+    /// Does one thing Roc asks of the screen.
+    func move(_ to: ScreenMove) {
+        switch to {
+        case .focus(let name): moves.focus(name)
+        case .scrollTo(let name): moves.scroll(to: name)
+        case .hideKeyboard: moves.hideKeyboard()
+        }
+    }
 
     /// Applies one turn's patches to the view at the top.
     func apply(_ bytes: [UInt8]) {
@@ -139,9 +152,9 @@ final class Screen {
 ```
 10. **Show the screen with `RocScreen`.** Its children are the view's root (`screen.root()`
     above); each tap or keystroke comes back with its route:
-<!-- snippet: platform/examples/gallery/ios/main.swift#screen -->
+<!-- snippet: platform/ios/ReadyApp.swift#screen -->
 ```swift
-RocScreen(children: [screen.root()]) { route, payload in
+RocScreen(children: [screen.root()], moves: screen.moves) { route, payload in
     guard let path = screen.path(route) else { return }
     app.event(path, route.event, payload)
 }

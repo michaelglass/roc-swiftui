@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- feat: write UI tests in Roc (`UiTest`): run at once in `roc test`, or by real taps on a simulator
+  (`uitest/RocUITests.swift`).
+- feat: a scroll of any number of rows, of which only those about the screen are built
+  (`Draw.long_list`); a part of the view named for the app's effects (`Draw.named`), which the host's
+  `ScreenMoves`, given to `RocScreen`, focuses or scrolls to.
 - feat!: the builders make a `View(msg)` (was `Tree.Node(msg)`). On the host, `RocTree` is `RocViews`
   and `TreeSlots` is `ViewSlots`.
 - feat: generate the value types SwiftUI names (`Weight`, `TextStyle`, `BoxAlign`,

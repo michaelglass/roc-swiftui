@@ -3,6 +3,10 @@
 ## Unreleased
 
 - feat!: `view` returns a `View(msg)` (was `Tree.Node(msg)`). On the host, `TreeApp` is `RocApp`.
+- feat: make and run an app from a `main.roc` and an `Info.plist` (`scripts/app.sh`), on the ready-made
+  Swift app in `platform/ios`.
+- feat!: move the screen from Roc: `Effect.focus`, `Effect.scroll_to` (parts named by `Draw.named`) and
+  `Effect.hide_keyboard`. `RocApp` takes a `move`, which does them (`ScreenMoves` in packages/ui).
 - feat: start a job that may be stopped or replaced (`Effect.start`, `latest`, `stop`): a wait
   (`Job.after`), a web request (`Job.fetch`, service `Http`), or long work away from the thread that
   updates and draws (`Job.in_background`), in steps that say how far it has got (`Job.in_steps`).

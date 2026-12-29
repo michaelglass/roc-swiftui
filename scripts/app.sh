@@ -1,0 +1,177 @@
+#!/usr/bin/env bash
+# Makes, runs and packs an app whose folder holds only its main.roc and Info.plist (and, if it has
+# any, Swift files of its own in ios/). Everything else is this repository's.
+#   scripts/app.sh new <folder> <name>          a new app: a counter, to change into yours
+#   scripts/app.sh build <folder> <app bundle>  built for the iOS simulator
+#   scripts/app.sh run <folder> [simulator]     built, and opened in a simulator (by default one
+#                                               that is on, or else the first iPhone)
+#   scripts/app.sh project <folder>             an Xcode project in <folder>/build, for your phone:
+#                                               open it, pick your team and press Run (needs XcodeGen)
+# Needs Xcode. `OPT=speed` builds the Roc half optimised (`project` always does).
+set -euo pipefail
+root="$(cd "$(dirname "$0")/.." && pwd)"
+roc="${ROC:-$root/scripts/roc.sh}"
+
+stop() {
+    echo "app.sh: $1" >&2
+    exit 1
+}
+
+# `folder_of path`: the app's folder, whole.
+folder_of() {
+    [ -f "$1/main.roc" ] || stop "$1 has no main.roc"
+    [ -f "$1/Info.plist" ] || stop "$1 has no Info.plist"
+    (cd "$1" && pwd)
+}
+
+# `plist folder key`: a value in the app's Info.plist.
+plist() { /usr/libexec/PlistBuddy -c "Print $2" "$1/Info.plist"; }
+
+# `roc_half folder work opt`: the app's archive for iOS, its glue and Roc's runtime symbols in `work`.
+roc_half() {
+    "$roc" build --opt="$3" --target=arm64mac --output="$2/mac.a" "$1/main.roc" > /dev/null
+    "$root/packages/view/scripts/ios-archive.sh" "$2/mac.a" "$2/app.a" > /dev/null
+    rm "$2/mac.a"
+    "$roc" glue "$root/glue/SwiftGlue.roc" "$2" "$root/platform/main.roc" > /dev/null
+    cp "$root/packages/view/runtime/Runtime.c" "$2/Runtime.c"
+}
+
+# `swift_files folder`: every Swift file of an app, one a line: this repository's, then its own. An
+# app with slots of its own (ios/Slots.swift) has them in place of the one at the top.
+swift_files() {
+    printf '%s\n' "$root/packages/view/host/ViewPatch.swift" "$root/packages/view/host/RocThread.swift" \
+        "$root"/platform/host/*.swift "$root"/packages/ui/host/*.swift "$root/platform/ios/ReadyApp.swift"
+    [ -f "$1/ios/Slots.swift" ] || echo "$root/platform/ios/ReadySlot.swift"
+    if [ -d "$1/ios" ]; then find "$1/ios" -name '*.swift' | sort; fi
+}
+
+new() {
+    local folder=$1 name=$2 word
+    word=$(printf '%s' "$name" | tr -cd '[:alnum:]')
+    [ -n "$word" ] || stop "the name needs a letter or a digit"
+    [ ! -e "$folder" ] || stop "$folder is there already"
+    case "$name" in *[\<\>\&]*) stop "the name cannot hold <, > or &" ;; esac
+    mkdir -p "$folder"
+    folder="$(cd "$folder" && pwd)"
+    # Roc takes a path relative to main.roc.
+    local library
+    library=$(python3 -c 'import os, sys; print(os.path.relpath(sys.argv[1], sys.argv[2]))' "$root" "$(cd "$folder" && pwd -P)")
+    LIBRARY=$library perl -pe 's{\.\./\.\./(?=platform/|packages/)}{$ENV{LIBRARY}/}g' "$root/platform/template/main.roc" > "$folder/main.roc"
+    NAME=$name WORD=$word perl -pe 's/Template Name/$ENV{NAME}/; s/TemplateApp/$ENV{WORD}/g' \
+        "$root/platform/template/Info.plist" > "$folder/Info.plist"
+    echo "build/" > "$folder/.gitignore"
+    echo "app.sh: made $folder. Next: scripts/app.sh run $folder"
+}
+
+build() {
+    local folder app=$2 work target=arm64-apple-ios18.0-simulator sdk files=() file
+    folder=$(folder_of "$1")
+    work=$(mktemp -d)
+    # shellcheck disable=SC2064 # the folder as it is now
+    trap "rm -rf '$work'" EXIT
+    sdk=$(xcrun --sdk iphonesimulator --show-sdk-path)
+    roc_half "$folder" "$work" "${OPT:-dev}"
+    clang -c -target "$target" -isysroot "$sdk" -I "$work" "$work/Runtime.c" -o "$work/Runtime.o"
+    clang -c -target "$target" -isysroot "$sdk" -I "$work" "$root/packages/view/host/ViewDiff.c" -o "$work/ViewDiff.o"
+    while IFS= read -r file; do files+=("$file"); done < <(swift_files "$folder")
+    rm -rf "$app"
+    mkdir -p "$app"
+    cp "$folder/Info.plist" "$app/Info.plist"
+    /usr/libexec/PlistBuddy -c "Add CFBundleSupportedPlatforms array" \
+        -c "Add CFBundleSupportedPlatforms:0 string iPhoneSimulator" "$app/Info.plist"
+    swiftc -swift-version 6 -parse-as-library -target "$target" -sdk "$sdk" -D DEBUG \
+        -import-objc-header "$root/platform/host/Bridging.h" -I "$work" -I "$root/packages/view/host" \
+        "$work/RocGlue.swift" "${files[@]}" "$work/Runtime.o" "$work/ViewDiff.o" "$work/app.a" \
+        -o "$app/$(plist "$folder" CFBundleExecutable)" 2> "$work/swiftc.log" || {
+        cat "$work/swiftc.log" >&2
+        exit 1
+    }
+    codesign -s - "$app" 2> /dev/null
+}
+
+# The simulator to run on: one that is on, or else the first iPhone.
+simulator() {
+    xcrun simctl list devices available --json | python3 -c '
+import json, sys
+phones = [d for of in json.load(sys.stdin)["devices"].values() for d in of if "iPhone" in d["name"]]
+on = [d for d in phones if d["state"] == "Booted"]
+print((on + phones)[0]["udid"] if phones else "")'
+}
+
+# `show simulator`: its window, in this Xcode's app for that: Simulator, or Device Hub from Xcode 27.
+show() {
+    local xcode app
+    xcode=$(xcode-select -p)
+    for app in "$xcode/Applications/Simulator.app" "$xcode/../Applications/DeviceHub.app"; do
+        if [ -d "$app" ]; then
+            open "$app" --args -CurrentDeviceUDID "$1"
+            return
+        fi
+    done
+    echo "app.sh: found no app in $xcode to show the simulator: open it yourself" >&2
+}
+
+run() {
+    local folder device=${2:-}
+    folder=$(folder_of "$1")
+    [ -n "$device" ] || device=$(simulator)
+    [ -n "$device" ] || stop "Xcode has no iPhone simulator: add one in its Settings, under Components"
+    build "$folder" "$folder/build/simulator.app"
+    xcrun simctl bootstatus "$device" -b > /dev/null
+    xcrun simctl install "$device" "$folder/build/simulator.app"
+    show "$device"
+    xcrun simctl launch --terminate-running-process "$device" "$(plist "$folder" CFBundleIdentifier)"
+}
+
+project() {
+    local folder name work
+    command -v xcodegen > /dev/null || stop "project needs XcodeGen (brew install xcodegen)"
+    folder=$(folder_of "$1")
+    name=$(plist "$folder" CFBundleExecutable)
+    work="$folder/build/ios"
+    mkdir -p "$work"
+    roc_half "$folder" "$work" speed
+    {
+        cat << YML
+name: $name
+options: { deploymentTarget: { iOS: "18.0" } }
+targets:
+  $name:
+    type: application
+    platform: iOS
+    sources:
+      - path: "$work/RocGlue.swift"
+      - path: "$work/Runtime.c"
+      - path: "$root/packages/view/host/ViewDiff.c"
+YML
+        swift_files "$folder" | sed 's/.*/      - path: "&"/'
+        cat << YML
+    settings:
+      base:
+        SWIFT_VERSION: "6.0"
+        ARCHS: arm64
+        CODE_SIGN_STYLE: Automatic
+        PRODUCT_NAME: $name
+        PRODUCT_BUNDLE_IDENTIFIER: $(plist "$folder" CFBundleIdentifier)
+        INFOPLIST_FILE: "$folder/Info.plist"
+        GENERATE_INFOPLIST_FILE: "NO"
+        OTHER_SWIFT_FLAGS: -parse-as-library
+        SWIFT_OBJC_BRIDGING_HEADER: "$root/platform/host/Bridging.h"
+        HEADER_SEARCH_PATHS: ["\"$work\"", "\"$root/packages/view/host\""]
+        OTHER_LDFLAGS: ["\"$work/app.a\""]
+YML
+    } > "$work/project.yml"
+    xcodegen generate --spec "$work/project.yml" --quiet
+    echo "app.sh: wrote $work/$name.xcodeproj. Run this again after a change to the Roc code."
+}
+
+case "${1:-} $#" in
+    "new 3") new "$2" "$3" ;;
+    "build 3") build "$2" "$3" ;;
+    "run 2" | "run 3") run "${@:2}" ;;
+    "project 2") project "$2" ;;
+    *)
+        sed -n '2,12p' "$0" | sed 's/^# \{0,1\}//' >&2
+        exit 2
+        ;;
+esac

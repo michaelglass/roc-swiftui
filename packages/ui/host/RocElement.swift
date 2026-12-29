@@ -63,6 +63,10 @@ indirect enum RocElement: Equatable, Sendable {
     case clock(TextFace, Counting)
     /// What it holds until the second `seconds` (Unix), then nothing.
     case until(seconds: Int64, RocChild)
+    /// What it holds, known to Roc's effects by a name (`ScreenMoves`).
+    case named(String, RocChild)
+    /// A scroll of `count` rows, of which those from `from` are built: it asks for others by `rows`.
+    case longList(count: Int, from: Int, [RocChild], rows: Route)
     /// A one-line field for a decimal number: the numbers it takes, and the one it holds.
     case decimalField(DecimalFieldProps, range: FieldRange, number: FieldNumber, change: Route)
     /// A chart Swift Charts draws, days along and values up: each plot over the ones before.
@@ -936,6 +940,11 @@ extension RocViews {
         case "ui-clock":
             guard element.children.isEmpty else { Self.fatal("ui-clock holds \(element.children)") }
             shown = .clock(read.textFace(), read.clock())
+        case "ui-named":
+            shown = .named(read.string("name"), child(in: element))
+        case "ui-long-list":
+            shown = .longList(
+                count: read.count("count"), from: read.count("from"), children(in: element), rows: read.event("rows"))
         case "ui-until":
             shown = .until(seconds: read.seconds("seconds"), child(in: element))
         case "ui-decimal-field":
@@ -1163,6 +1172,13 @@ struct Attributes {
     /// `lead`, sent only for a day after words.
     mutating func dayLead() -> DayLead {
         optional("lead").map(DayLead.after) ?? .alone
+    }
+
+    /// A `U64` that counts rows, as Roc writes it: decimal digits.
+    mutating func count(_ name: String) -> Int {
+        let value = string(name)
+        guard let count = Int(value), count >= 0 else { wrong(name, value) }
+        return count
     }
 
     /// Unix seconds, as Roc writes an `I64`: an optional minus, then decimal digits.

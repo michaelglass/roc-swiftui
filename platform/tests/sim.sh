@@ -1,5 +1,5 @@
 # Sourced by the tests that run an example on an iOS simulator made for the run (picker-sim,
-# reminders-sim, swipe-sim, swipe-down-sim), after `set -euo pipefail` and with $here, the test's folder. It never
+# reminders-sim, swipe-sim, swipe-down-sim, screen-sim), after `set -euo pipefail` and with $here, the test's folder. It never
 # touches a simulator it did not make, and deletes that one at the end.
 platform="$(cd "$here/../.." && pwd)"
 root="$(cd "$platform/.." && pwd)"

@@ -1,0 +1,24 @@
+# Focus, scrolls and a long list (main.roc) in the gallery's window, and the UI test of them.
+name: ScreenWindow
+include: [sim.yml]
+targets:
+  ScreenWindow:
+    templates: [App]
+    sources:
+      - path: ROOT/platform/ios/ReadyApp.swift
+      - path: ROOT/platform/examples/gallery/ios/GallerySlot.swift
+      - path: ROOT/packages/ui/host
+    settings:
+      base:
+        INFOPLIST_FILE: ROOT/platform/examples/gallery/ios/Info.plist
+        PRODUCT_BUNDLE_IDENTIFIER: example.view-platform.screen
+        PRODUCT_NAME: GalleryExample
+        PRODUCT_MODULE_NAME: GalleryExample
+        # ReadyApp.swift holds an `@main` type.
+        OTHER_SWIFT_FLAGS: -parse-as-library
+        GENERATE_INFOPLIST_FILE: "NO"
+  ScreenWindowUITests:
+    templates: [UITests]
+    templateAttributes: { app: ScreenWindow }
+    sources:
+      - path: ScreenUITests.swift

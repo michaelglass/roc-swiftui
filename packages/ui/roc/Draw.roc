@@ -64,6 +64,11 @@ Draw := [].{
 	until : I64, View(msg) -> View(msg)
 	until = |seconds, content| element("ui-until", Ui.until_attrs(seconds), [content])
 
+	## `content`, known to the app's effects as `name` (`Effect.focus`, `Effect.scroll_to`). To focus a
+	## field, name the field alone.
+	named : Str, View(msg) -> View(msg)
+	named = |name, content| element("ui-named", [(Name, name)], [content])
+
 	## The SF Symbol `system_name`, as a glyph in a text style's size. VoiceOver does not read it.
 	symbol : Str, Elements.SymbolProps -> View(msg)
 	symbol = |system_name, props| Elements.symbol(system_name, props)
@@ -120,6 +125,17 @@ Draw := [].{
 	## The end of a list shown a page at a time: it says `shown` when it is scrolled into view.
 	more : msg -> View(msg)
 	more = |shown| hearing("ui-more", [], [View.tap("shown", shown)], [])
+
+	## A scroll of `count` rows, however many, of which only those about the screen are built: `drawn`
+	## draws the row at an index. Keep the rows built in the model, from `Ui.first_rows`; as the person
+	## scrolls, `made` makes the message that brings the next ones. All rows have the first one's
+	## height. A row not built cannot be scrolled to by name.
+	long_list : { count : U64, built : Ui.Rows }, (Ui.Rows -> msg), (U64 -> View(msg)) -> View(msg)
+	long_list = |{ count, built }, made, drawn| {
+		{ from, to } = Ui.rows_in(built, count)
+		rows = List.repeat({}, to - from).map_with_index(|_, index| from + index)
+		hearing("ui-long-list", Ui.long_list_attrs({ count, built }), [View.typed("rows", |sent| made(Ui.rows_from_sent(sent)))], View.keyed(rows, U64.to_str, drawn))
+	}
 
 	## A card the person swipes away to one side, `left` or `right`, which each send their message.
 	## The host moves it with the finger; Roc hears only a swipe, far or fast enough, once it is

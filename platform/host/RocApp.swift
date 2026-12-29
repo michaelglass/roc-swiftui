@@ -89,6 +89,8 @@ final class RocApp {
     private let workers: RocWorkers
     /// Applies a turn's patches to the screen.
     private let draw: @MainActor ([UInt8]) -> Void
+    /// Does what Roc asks of the screen beside what it draws.
+    private let move: @MainActor (ScreenMove) -> Void
     /// The effects asked for and not yet answered, by the carrier of each one's work box: how to
     /// drop the box through Roc if the app goes first. Its answer takes the box and the entry out.
     private var inFlight: [ObjectIdentifier: @MainActor () -> Void] = [:]
@@ -110,10 +112,14 @@ final class RocApp {
     /// declares, and stops naming the keys it lacks: iOS would end the app at the service's first
     /// question, naming nothing.
     ///
+    /// Each turn's patches go to `draw`, and then what the turn asks of the screen (`Effect.focus`,
+    /// `scroll_to`, `hide_keyboard`) to `move`.
+    ///
     /// Background work runs on `workers`, whose threads are made when there is first work for them.
     init(
         services: Services, roc: RocThread, workers: RocWorkers = RocWorkers(stackSize: 8 << 20),
-        info: [String: Any], draw: @escaping @MainActor ([UInt8]) -> Void
+        info: [String: Any], draw: @escaping @MainActor ([UInt8]) -> Void,
+        move: @escaping @MainActor (ScreenMove) -> Void
     ) {
         let declared = roc.run { Roc.programServices() }
         let missing = Service.missingUsage(declared, in: info)
@@ -136,6 +142,7 @@ final class RocApp {
         self.roc = roc
         self.workers = workers
         self.draw = draw
+        self.move = move
         draw(started.mount)
         perform(started.effects)
     }
@@ -258,6 +265,9 @@ final class RocApp {
                 }
             case .stop(let name):
                 stop(name)
+            case .move(let to):
+                // After the turn's patches, so what it names may have come with them.
+                move(to)
             case .openSettings:
                 // No answer: nothing is in flight.
                 services.settings.open()

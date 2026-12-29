@@ -33,6 +33,8 @@ import UIKit
 ///   Roc's: the time since its start, or left until its end (rounded up, never below none).
 /// - `until` shows its child until its second (Unix), then nothing, with no turn of Roc's: a
 ///   `TimelineView` checks the time each second from when it is drawn.
+/// - A named part (`Draw.named`) looks as what it holds; Roc's effects find it by its name.
+/// - A long list is a scroll of rows of one height, the built ones among empty room (`RocLongList`).
 /// - A box VoiceOver reads as one sentence ignores what is inside it and says that sentence. A
 ///   symbol is hidden from VoiceOver: Roc sends it nothing to say.
 /// - A large pill button is `PillButtonStyle` in its fill and ink (56 pt, headline), after its
@@ -70,6 +72,8 @@ import UIKit
 struct RocScreen: View {
     /// What the screen shows, in order.
     let children: [RocChild]
+    /// The moves Roc asks of the screen, if the app asks any (`Effect.focus` and the like).
+    var moves: ScreenMoves?
     /// Where each tap and keystroke goes, with its route and payload.
     let event: @MainActor (Route, [UInt8]) -> Void
 
@@ -80,6 +84,7 @@ struct RocScreen: View {
             ForEach(children) { child in RocElementView(child: child, event: event) }
         }
         .presenting(children, event: event)
+        .environment(moves)
     }
 }
 
@@ -215,6 +220,15 @@ private struct RocElementView: View {
             TimelineView(.periodic(from: clock.second, by: 1)) { context in
                 Text(ClockWords.of(clock.seconds(at: context.date))).faced(face)
             }
+        case .named(let name, let content):
+            RocElementView(child: content, event: event)
+                .environment(\.part, PartName(name: name))
+                .id(PartName(name: name))
+        case .longList(let count, let from, let children, let rows):
+            RocLongList(
+                count: count, from: from, children: children,
+                rows: { event(rows, Array("\($0.lowerBound),\($0.upperBound)".utf8)) },
+                row: { RocElementView(child: $0, event: event) })
         case .until(let seconds, let content):
             // Checked each second from when it is drawn. A
             // timeline is first drawn at its schedule's first date, so `.explicit([end])` never
@@ -364,6 +378,7 @@ private struct RocScroll: View {
                 // SwiftUI calls this on the main thread; its signature is not main-actor isolated.
                 MainActor.assumeIsolated { focused = key }
             }
+            .scrolledByName(proxy)
             .onChange(of: focused) { reveal(proxy) }
             .onScrollGeometryChange(for: CGFloat.self, of: { $0.contentInsets.bottom }) { _, _ in reveal(proxy) }
         }
@@ -410,7 +425,7 @@ struct RocTextArea: View {
     var body: some View {
         TextAreaBound(props: props, value: text, send: input)
             .lineLimit(props.lines)
-            .focused($focused)
+            .focusedByName($focused)
             .id(key)
             .preference(key: FocusedTextArea.self, value: focused ? key : nil)
             .roc(props.frame)
@@ -508,11 +523,13 @@ private struct RocDecimalField: View {
     /// Called on each keystroke with what to send Roc: the number typed, or nothing.
     let change: (String) -> Void
     @State private var showing: DecimalFieldShown = .rocs
+    @FocusState private var focused: Bool
 
     /// A one-line field, its digits trailing.
     var body: some View {
         TextField(props.placeholder.text, text: Binding(get: { shown }, set: send))
             .keyboardType(range.keyboard)
+            .focusedByName($focused)
             .multilineTextAlignment(.trailing)
             .font(props.font.swift(weight: props.weight, design: props.design))
             .roc(props.frame)

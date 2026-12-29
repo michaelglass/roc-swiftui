@@ -27,7 +27,7 @@ func run() async {
     do {
         let web = FakeHttp()
         let shown = Shown()
-        let app = RocApp(services: .fake(http: web), roc: roc, info: [:], draw: shown.apply)
+        let app = RocApp(services: .fake(http: web), roc: roc, info: [:], draw: shown.apply, move: shown.move)
         let start = ContinuousClock.now
         for words in ["t", "te", "tea"] { app.event([0], "input", Array(words.utf8)) }
         await web.reached(1)
@@ -53,7 +53,7 @@ func run() async {
     }
     do {
         let web = FakeHttp()
-        let app = RocApp(services: .fake(http: web), roc: roc, info: [:]) { _ in }
+        let app = RocApp(services: .fake(http: web), roc: roc, info: [:], draw: { _ in }, move: { _ in })
         app.event([0], "input", Array("gone".utf8))
         await web.reached(1)
         app.event([0], "input", Array("gone too".utf8))

@@ -7,6 +7,7 @@
 app [program] { pf: platform "../../main.roc", ui: "../../../packages/ui/roc/main.roc", view: "../../../packages/view/roc/main.roc" }
 
 import pf.Effect
+import pf.FakeHost
 import pf.FileImport
 import pf.Foreground
 import pf.Service
@@ -15,6 +16,8 @@ import ui.Draw
 import ui.Find
 import ui.Ui
 # readme: end
+import ui.UiTest
+import Tour
 
 ## What the gallery shows. A sheet, the question and a day's page each stand over the page; only
 ## one can at a time.
@@ -368,6 +371,16 @@ start = init().0
 
 on_controls : Model
 on_controls = { ..start, tab: Controls }
+
+# Each of the gallery's UI tests, on the views Roc draws. On a simulator they are real taps
+# (platform/tests/gallery-sim).
+# readme: ui-test-run
+expect {
+	tried = |test| UiTest.run(test, { model: start, view, hear: |model, msg| FakeHost.settled(update(model, msg), program, []) })
+	Tour.tests.map(tried).all(|end| end.is_ok())
+}
+
+# readme: end
 
 # The field hears a number its range holds, as the host sends it; an empty field is no number.
 expect heard(on_controls, "litres", "change", Str.to_utf8("1.5")).litres == Ui.decimal_from_dec(litres, 1.5)

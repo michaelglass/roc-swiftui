@@ -13,7 +13,7 @@ func run() async {
         services: .live(),
         roc: RocThread(stackSize: 8 << 20),
         // A boundary: Bundle's Info.plist is a property list, there for every app bundle.
-        info: Bundle.main.infoDictionary ?? [:], draw: shown.apply)
+        info: Bundle.main.infoDictionary ?? [:], draw: shown.apply, move: shown.move)
     // readme: end
     await app.idle()
     print("SHOWN-BEGIN")

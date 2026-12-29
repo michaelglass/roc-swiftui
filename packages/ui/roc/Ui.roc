@@ -451,6 +451,7 @@ Ui := [].{
 		ChosenFill,
 		ChosenInk,
 		Color,
+		Count,
 		Counts,
 		TestId,
 		Design,
@@ -460,6 +461,7 @@ Ui := [].{
 		Enabled,
 		Fill,
 		FontSize,
+		From,
 		Height,
 		Icon,
 		Ink,
@@ -520,6 +522,7 @@ Ui := [].{
 				ChosenFill => "chosen-fill"
 				ChosenInk => "chosen-ink"
 				Color => "color"
+				Count => "count"
 				Counts => "counts"
 				TestId => "data-testid"
 				Design => "design"
@@ -529,6 +532,7 @@ Ui := [].{
 				Enabled => "enabled"
 				Fill => "fill"
 				FontSize => "font-size"
+				From => "from"
 				Height => "height"
 				Icon => "icon"
 				Ink => "ink"
@@ -703,6 +707,34 @@ Ui := [].{
 	## Added: an `until`'s attributes.
 	until_attrs : I64 -> List(Ui.Attr)
 	until_attrs = |seconds| [(Seconds, seconds.to_str())]
+
+	## Added: the rows of a long list the app has built, `from` until before `to`, counted from 0.
+	Rows := { from : U64, to : U64 }.{
+		is_eq : _
+	}
+
+	## Added: the rows a long list begins with: more than a screen shows.
+	first_rows : Ui.Rows
+	first_rows = { from: 0, to: 40 }
+
+	## Added: the rows of `built` that a list of `count` has.
+	rows_in : Ui.Rows, U64 -> Ui.Rows
+	rows_in = |built, count| {
+		to = U64.min(built.to, count)
+		{ from: U64.min(built.from, to), to }
+	}
+
+	## Added: a long list's attributes.
+	long_list_attrs : { count : U64, built : Ui.Rows } -> List(Ui.Attr)
+	long_list_attrs = |{ count, built }| [(Count, count.to_str()), (From, Ui.rows_in(built, count).from.to_str())]
+
+	## Added: the rows the host asks for, as it writes them: `from,to`.
+	rows_from_sent : Str -> Ui.Rows
+	rows_from_sent = |words|
+		match words.split_on(",").map(U64.from_str) {
+			[Ok(from), Ok(to)] => { from, to }
+			_ => crash "the host asked for the rows ${words}"
+		}
 
 	## Added: a decimal field's props, less its handler (`Draw.decimal_field`'s argument).
 	DecimalFieldProps := {

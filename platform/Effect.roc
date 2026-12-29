@@ -7,6 +7,7 @@ import Dates
 import FileImport
 import Job
 import Notifications
+import ScreenMove
 import Service
 import Storage
 
@@ -52,6 +53,9 @@ Effect(msg) := [
 
 	## The job under a name, stopped.
 	Stop(Str),
+
+	## Something asked of the screen itself.
+	Move(ScreenMove),
 ].{
 
 	## How the person has answered for the contacts so far; `done` makes the answer's message.
@@ -113,7 +117,20 @@ Effect(msg) := [
 	stop : Str -> Effect(msg)
 	stop = |name| Stop(name)
 
-	## The service an effect uses: none for a wait, or for work done in Roc.
+	## Focus in the field the view names `name` (`Draw.named`), which raises its keyboard. The field may
+	## come with this very turn.
+	focus : Str -> Effect(msg)
+	focus = |name| Move(Focus(name))
+
+	## The part the view names `name` scrolled to the top of what scrolls it, or as near as it goes.
+	scroll_to : Str -> Effect(msg)
+	scroll_to = |name| Move(ScrollTo(name))
+
+	## The keyboard away.
+	hide_keyboard : Effect(msg)
+	hide_keyboard = Move(HideKeyboard)
+
+	## The service an effect uses: none for a wait, a move of the screen, or work done in Roc.
 	service : Effect(msg) -> [Uses(Service), NoService]
 	service = |effect|
 		match effect {
@@ -124,6 +141,6 @@ Effect(msg) := [
 			Today(_) => Uses(Dates)
 			CheckNotifications(_) | AskNotifications(_) | ScheduleNotifications(_) => Uses(Notifications)
 			Start({ job: Fetch(_), .. }) => Uses(Http)
-			Start({ job: After(_), .. }) | Start({ job: Work(_), .. }) | Stop(_) => NoService
+			Start({ job: After(_), .. }) | Start({ job: Work(_), .. }) | Stop(_) | Move(_) => NoService
 		}
 }

@@ -102,7 +102,7 @@ func launched(
     let shown = Shown()
     let app = RocApp(
         services: .fake(addressBook: contacts, settings: settings, fileImport: files),
-        roc: roc, info: info, draw: shown.apply)
+        roc: roc, info: info, draw: shown.apply, move: shown.move)
     await app.idle()
     return (app, shown)
 }
@@ -227,7 +227,7 @@ func run() async {
                 settings: noted("settings", FakeSettings()),
                 fileImport: noted("fileImport", FakeFileImport()), storage: noted("storage", FakeStorage()),
                 dates: noted("dates", FakeDates()), notifications: noted("notifications", FakeNotifications())),
-            roc: roc, info: info, draw: Shown().apply)
+            roc: roc, info: info, draw: Shown().apply, move: { _ in })
         check(
             "a launch makes the services the app declares, used yet or not, and no other",
             made == ["addressBook", "settings", "fileImport"], "\(made)")
@@ -239,7 +239,7 @@ func run() async {
         let contacts = FakeAddressBook(.notDetermined, prompt: .leftUp)
         var app: RocApp? = RocApp(
             services: .fake(addressBook: contacts),
-            roc: roc, info: info, draw: Shown().apply)
+            roc: roc, info: info, draw: Shown().apply, move: { _ in })
         await app?.idle()
         app?.event([0, 1], "action")
         while contacts.asks == 0 { await Task.yield() }
@@ -254,7 +254,7 @@ func run() async {
         let files = FakeFileImport(.leftUp)
         var app: RocApp? = RocApp(
             services: .fake(fileImport: files),
-            roc: roc, info: info, draw: Shown().apply)
+            roc: roc, info: info, draw: Shown().apply, move: { _ in })
         await app?.idle()
         app?.event([1, 0], "action")
         while files.picks == 0 { await Task.yield() }

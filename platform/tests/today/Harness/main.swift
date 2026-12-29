@@ -26,7 +26,7 @@ func run() async {
         let shown = Shown()
         let app = RocApp(
             services: .fake(dates: dates),
-            roc: roc, info: [:], draw: shown.apply)
+            roc: roc, info: [:], draw: shown.apply, move: shown.move)
         // SwiftUI says a scene is active as it launches: no return.
         app.scene(.active)
         await app.idle()

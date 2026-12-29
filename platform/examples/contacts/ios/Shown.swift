@@ -6,6 +6,12 @@ final class Shown {
     /// The view on the screen, none before the first mount.
     private(set) var root: ViewNode?
 
+    /// What Roc asked of the screen beside what it drew, in order.
+    private(set) var moves: [ScreenMove] = []
+
+    /// Notes what Roc asked of the screen.
+    func move(_ to: ScreenMove) { moves.append(to) }
+
     /// Applies one turn's patches, in order.
     func apply(_ bytes: [UInt8]) {
         for patch in ViewPatch.parse(bytes) {

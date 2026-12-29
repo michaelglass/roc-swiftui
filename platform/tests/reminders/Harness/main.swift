@@ -24,7 +24,7 @@ func start(_ notifications: FakeNotifications) -> (RocApp, Shown) {
     let shown = Shown()
     let app = RocApp(
         services: .fake(notifications: notifications),
-        roc: roc, info: [:], draw: shown.apply)
+        roc: roc, info: [:], draw: shown.apply, move: shown.move)
     return (app, shown)
 }
 
