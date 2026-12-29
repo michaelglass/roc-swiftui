@@ -1,37 +1,112 @@
 # roc-swiftui
 
-Native iOS apps written in Roc, drawn by SwiftUI. Roc builds each screen as a tree of plain data
-from the app's model; a diff turns two trees into patches; a Swift host applies them and sends
-each tap and keystroke back to Roc. The app's effects (the address book, its page in Settings)
-are typed values, and a permission is a value only the host's answer can give.
+Build native iOS apps in [Roc](https://www.roc-lang.org), drawn by SwiftUI.
 
-It was extracted from an iOS app, its first user, and is early: the API moves with each Roc
-nightly.
+You write The Elm Architecture: a model, an `update` and a `view`, all plain functions. SwiftUI
+draws real iOS controls, and your app's logic and tests stay in Roc.
 
-## Parts
+[Example](#example) • [Getting started](#getting-started) • [Platform guide](platform/README.md) • [UI elements](packages/ui/README.md)
 
-- [`packages/tree`](packages/tree/README.md): the tree, its diff (in Roc and in C), the patch
-  format, the memo, and the runtime and archive script an iOS build needs.
-- [`packages/ui`](packages/ui/README.md): a vocabulary for the tree, the elements SwiftUI
-  draws, with a builder for each (`Draw`) and the Swift that draws them. Most of it is generated
-  from SwiftUI's symbol graph by [`packages/ui/gen`](packages/ui/gen).
-- [`platform`](platform/README.md): a Roc platform for any iOS app drawn as a tree, with its
-  Swift host and six examples (`counter`, `contacts`, `gallery`, `kept`,
-  `today`, `reminders`).
-- [`glue`](glue/README.md): a `roc glue` script that gives a Swift host typed values.
+## Status
 
-## Quick start
+Early, and it changes often. It runs one real app so far, the workout tracker it was extracted
+from. There are no releases yet, so you build from a clone.
 
-On an Apple silicon Mac with Xcode, [mise](https://mise.jdx.dev) and `gh`:
+**What works:**
 
-1. `mise run roc-bump` installs the Roc nightly pinned in `roc/NIGHTLY`.
-2. `mise run check` formats, lints, type checks and tests everything, and builds the contacts
-   and gallery examples for the iOS simulator.
-3. `platform/examples/gallery/ios/build.sh build/GalleryExample.app` builds the gallery alone;
-   install it with `xcrun simctl install booted build/GalleryExample.app`.
+- **UI:** stacks, text, buttons, fields, toggles, sheets, alerts, tabs, navigation, swipes and
+  charts.
+- **iOS services:** contacts, files, storage, notifications and today's date. An app can't read
+  contacts or schedule a notification until iOS has said yes: the types don't allow it.
+- **Testing:** test whole flows in Roc, with a fake iOS that gives the answers you choose.
 
-The smallest app is [`platform/examples/counter/main.roc`](platform/examples/counter/main.roc);
-the platform's README walks through it.
+**What doesn't yet:**
+
+- An Xcode project template. Each app has its own build script for now.
+- HTTP requests.
+- Your own SwiftUI views, without changing this repo.
+
+## Example
+
+<!-- snippet: platform/examples/clicker/main.roc#app -->
+```roc
+app [program] {
+	pf: platform "../../main.roc",
+	tree: "../../../packages/tree/roc/main.roc",
+	ui: "../../../packages/ui/roc/main.roc",
+}
+
+import pf.Effect
+import tree.Tree
+import ui.Draw
+
+Model : { count : I64 }
+
+Msg : [Increment, Decrement]
+
+program = { init, update, view, services: [], opening: Closed, foreground: Ignored }
+
+init : () -> (Model, List(Effect(Msg)))
+init = || ({ count: 0 }, [])
+
+update : Model, Msg -> (Model, List(Effect(Msg)))
+update = |model, msg|
+	match msg {
+		Increment => ({ count: model.count + 1 }, [])
+		Decrement => ({ count: model.count - 1 }, [])
+	}
+
+view : Model -> Tree.Node(Msg)
+view = |model|
+	Draw.vstack(
+		{ spacing: Points(12) },
+		[
+			Draw.button("+", {}, Increment),
+			Draw.text(model.count.to_str(), {}),
+			Draw.button("-", {}, Decrement),
+		],
+	)
+```
+
+More in [`platform/examples`](platform/examples):
+
+- [`gallery`](platform/examples/gallery/main.roc): every UI element.
+- [`contacts`](platform/examples/contacts/main.roc): asks for permission, then lists your contacts.
+- [`kept`](platform/examples/kept/main.roc): saves a count between launches.
+- [`today`](platform/examples/today/main.roc): shows today's date.
+- [`reminders`](platform/examples/reminders/main.roc): schedules notifications.
+
+## Getting started
+
+You need an Apple silicon Mac, Xcode, [mise](https://mise.jdx.dev) and the
+[GitHub CLI](https://cli.github.com). Clone this repo, then:
+
+1. Install the Roc version this repo uses: `mise run roc-bump`
+2. Build the gallery: `platform/examples/gallery/ios/build.sh build/GalleryExample.app`
+3. Start an iPhone simulator, then install it:
+   `xcrun simctl install booted build/GalleryExample.app`
+
+Open the gallery from the simulator's Home Screen. To write your own app, follow the
+[platform guide](platform/README.md).
+
+## How it works
+
+1. `view` turns your model into a tree of plain data.
+2. A diff compares it with the last tree and finds what changed.
+3. A Swift host applies the changes, and SwiftUI draws them.
+4. Each tap or keystroke goes back to `update` as a message.
+
+The parts can be used separately:
+
+- [`platform`](platform/README.md): the Roc platform, its Swift host and the iOS services.
+- [`packages/ui`](packages/ui/README.md): the UI elements. Many are generated from SwiftUI's own
+  API.
+- [`packages/tree`](packages/tree/README.md): the tree and its diff.
+- [`glue`](glue/README.md): generates typed Swift from a Roc platform.
+
+## Contributing
+
+Issues and ideas are welcome. `mise run check` formats, lints, type checks and tests everything.
 
 ## Licence
 

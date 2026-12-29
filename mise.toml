@@ -16,6 +16,7 @@ run = [
     "scripts/roc.sh check packages/tree/roc/main.roc",
     "scripts/roc.sh check packages/tree/examples/memo/app.roc",
     "scripts/roc.sh check platform/examples/counter/main.roc",
+    "scripts/roc.sh check platform/examples/clicker/main.roc",
     "scripts/roc.sh check platform/examples/contacts/main.roc",
     "scripts/roc.sh check platform/examples/kept/main.roc",
     "scripts/roc.sh check platform/examples/today/main.roc",
@@ -32,6 +33,7 @@ description = "Run the Roc expects and the glue spec's"
 run = [
     "scripts/roc.sh test packages/tree/roc/main.roc",
     "scripts/roc.sh test packages/ui/roc/main.roc",
+    "scripts/roc.sh test platform/examples/clicker/main.roc",
     "scripts/roc.sh test platform/tests/reminders-sim/main.roc",
     "scripts/roc.sh test platform/tests/swipe-down-sim/main.roc",
     "scripts/roc.sh test packages/ui/gen/GenTest.roc",

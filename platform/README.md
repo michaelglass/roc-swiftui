@@ -12,7 +12,7 @@ a file the person picks, what the app keeps between launches, today's date, and 
 - `host/`: the Swift host. `TreeApp` starts the app, applies its patches and does its effects;
   each service is a protocol (`AddressBookService`, `SettingsService`, `FileImportService`,
   `StorageService`, `DatesService`, `NotificationsService`) with a live one for iOS. `Bridging.h` is the Swift host's bridging header.
-- `examples/`: `counter`, the smallest app; `contacts`, a list behind iOS's permission prompt,
+- `examples/`: `counter`, the smallest app; `clicker`, the same drawn with `packages/ui` (the repository's README shows it); `contacts`, a list behind iOS's permission prompt,
   with birthdays and addresses, and a file imported; `kept`, a count kept between launches; `today`, the date, asked again on each return; `reminders`, notifications on set days; `gallery`, every element of
   [`packages/ui`](../packages/ui/README.md). The contacts and gallery examples' `ios/build.sh`
   builds each for the iOS simulator. The counter uses only `packages/tree`, which has no
