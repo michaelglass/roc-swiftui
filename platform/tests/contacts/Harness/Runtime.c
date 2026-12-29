@@ -1,10 +1,12 @@
 // The runtime symbols compiled Roc calls: the allocator (counting live blocks, for the leak
 // check), and what Roc says when it stops.
+#include <stdatomic.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 
-static long live = 0;
+// Atomic: background work allocates on a thread of its own.
+static atomic_long live = 0;
 long contacts_live_blocks(void) { return live; }
 
 typedef struct { size_t size; size_t pad; } Header;

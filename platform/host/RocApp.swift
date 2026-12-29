@@ -4,7 +4,8 @@
 // opens the app's model or messages: they stay in Roc's boxes. Roc is called from the main actor
 // on the app's `RocThread` (packages/view/host: a deep stack, one call at a time); a service's
 // work runs wherever the service puts it, and its answer comes back to the main actor to be a
-// turn, in the order the answers arrive.
+// turn, in the order the answers arrive. Background work is the exception to one call at a time: it
+// is Roc called on a thread of `RocWorkers` while turns go on, and it touches no model.
 import Foundation
 import SwiftUI
 
@@ -78,6 +79,8 @@ final class RocApp {
     private let opening: Opening
     /// The thread every Roc call runs on.
     private let roc: RocThread
+    /// The threads background work runs on (`Effect.in_background`).
+    private let workers: RocWorkers
     /// Applies a turn's patches to the screen.
     private let draw: @MainActor ([UInt8]) -> Void
     /// The effects asked for and not yet answered, by the carrier of each one's work box: how to
@@ -98,8 +101,11 @@ final class RocApp {
     /// (`Bundle.main.infoDictionary`), holds the words iOS shows for every service the app
     /// declares, and stops naming the keys it lacks: iOS would end the app at the service's first
     /// question, naming nothing.
+    ///
+    /// Background work runs on `workers`, whose threads are made when there is first work for them.
     init(
-        services: Services, roc: RocThread, info: [String: Any], draw: @escaping @MainActor ([UInt8]) -> Void
+        services: Services, roc: RocThread, workers: RocWorkers = RocWorkers(stackSize: 8 << 20),
+        info: [String: Any], draw: @escaping @MainActor ([UInt8]) -> Void
     ) {
         let declared = roc.run { Roc.programServices() }
         let missing = Service.missingUsage(declared, in: info)
@@ -120,6 +126,7 @@ final class RocApp {
         held = started.held
         self.services = services
         self.roc = roc
+        self.workers = workers
         self.draw = draw
         draw(started.mount)
         perform(started.effects)
@@ -230,6 +237,8 @@ final class RocApp {
                     let fetched = await services.addressBook.read()
                     return { app, work in app.answered(work, fetched) }
                 }
+            case .inBackground(let work):
+                inBackground(work)
             case .openSettings:
                 // No answer: nothing is in flight.
                 services.settings.open()
@@ -298,6 +307,26 @@ final class RocApp {
         }
         tasks[carrier] = task
         if let line { last[line] = task }
+    }
+
+    /// Runs `work` on a worker, and takes its answer's turn on the model as it then stands. If the
+    /// app goes first, work not begun never runs, and work begun runs to its end (Roc cannot be
+    /// stopped half way) and is dropped unheard.
+    private func inBackground(_ work: consuming BackgroundWork) {
+        let job = BackgroundJob(work)
+        let carrier = ObjectIdentifier(job)
+        inFlight[carrier] = { job.abandon() }
+        workers.run { [weak self] in
+            guard job.run() else { return }
+            Task { @MainActor [weak self] in
+                // The app went while the work ran: it abandoned the job as it went.
+                guard let self else { return }
+                inFlight[carrier] = nil
+                let pointer = held.pointer
+                took(roc.run(job.answer()) { Roc.backgroundHeard(pointer, $0) })
+                settled()
+            }
+        }
     }
 
     /// Resumes whoever waits in `idle`, once nothing is in flight.

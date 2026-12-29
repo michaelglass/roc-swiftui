@@ -22,7 +22,8 @@ FakeHost := [].{
 
 	## Tests and the platform only (`platform/scripts/leave-unforged.sh`): the messages a host
 	## would send back for `effect`, answering every question as `answers` say: one for a
-	## question, none for an effect with no answer. Each answer is made from the effect it answers,
+	## question, none for an effect with no answer. Background work is Roc, so it is done here and
+	## needs no answer from the test. Each answer is made from the effect it answers,
 	## so none can be for another. It takes the app's `program`, and stops, as the platform does, on
 	## an effect of a service its `services` do not declare: a test cannot hand it another list. It
 	## stops too, naming the kind, when the app asks a question `answers` has no answer for.
@@ -41,6 +42,7 @@ FakeHost := [].{
 			CheckNotifications(done) => [done(Notifications.allowed_of(notification_status_in(answers)))]
 			AskNotifications({ done, .. }) => [done(Notifications.allowed_of(notification_status_in(answers)))]
 			ScheduleNotifications({ done, .. }) => [done(Notifications.scheduled_of(notification_outcome_in(answers)))]
+			InBackground(work) => [work()]
 		}
 	}
 

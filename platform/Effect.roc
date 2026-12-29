@@ -45,6 +45,9 @@ Effect(msg) := [
 	## The whole set of notifications to show, in place of the one before. Needs the `Scheduler`
 	## only `Allowed` holds.
 	ScheduleNotifications({ scheduler : Notifications.Scheduler, set : List(Notifications.Notification), done : Try(Notifications.Scheduled, Notifications.Unscheduled) -> msg }),
+
+	## A slow Roc function, run away from the thread that updates and draws.
+	InBackground(() -> msg),
 ].{
 
 	## How the person has answered for the contacts so far; `done` makes the answer's message.
@@ -92,15 +95,24 @@ Effect(msg) := [
 	schedule_notifications : Notifications.Scheduler, List(Notifications.Notification), (Try(Notifications.Scheduled, Notifications.Unscheduled) -> msg) -> Effect(msg)
 	schedule_notifications = |scheduler, set, done| ScheduleNotifications({ scheduler, set, done })
 
-	## The service an effect uses.
-	service : Effect(msg) -> Service
+	## `work` run on a background thread, so taps and drawing go on meanwhile; `done` makes its
+	## answer's message. Give `work` what it needs from the model: it sees the model as it was when
+	## asked, copies nothing, and cannot change it. Several can run at once, and their answers come
+	## in the order they finish, so an app that may ask again before an answer says in the message
+	## what it was for.
+	in_background : (() -> answer), (answer -> msg) -> Effect(msg)
+	in_background = |work, done| InBackground(|| done(work()))
+
+	## The service an effect uses: none for work done in Roc.
+	service : Effect(msg) -> [Uses(Service), NoService]
 	service = |effect|
 		match effect {
-			CheckContacts(_) | AskContacts(_) | ReadContacts(_) => AddressBook
-			OpenSettings => Settings
-			ImportFile(_) => FileImport
-			Load(_) | Save(_) => Storage
-			Today(_) => Dates
-			CheckNotifications(_) | AskNotifications(_) | ScheduleNotifications(_) => Notifications
+			CheckContacts(_) | AskContacts(_) | ReadContacts(_) => Uses(AddressBook)
+			OpenSettings => Uses(Settings)
+			ImportFile(_) => Uses(FileImport)
+			Load(_) | Save(_) => Uses(Storage)
+			Today(_) => Uses(Dates)
+			CheckNotifications(_) | AskNotifications(_) | ScheduleNotifications(_) => Uses(Notifications)
+			InBackground(_) => NoService
 		}
 }

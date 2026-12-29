@@ -26,14 +26,18 @@ Service := [AddressBook, Settings, FileImport, Storage, Dates, Notifications].{
 			Notifications => "Notifications"
 		}
 
-	## Stops the app when `service` is not among `declared` (`program.services`): the host checked
+	## Stops the app when the service an effect uses (`Effect.service`) is not among `declared` (`program.services`): the host checked
 	## the Info.plist words of the declared ones only. The platform and its fake host both stop so,
 	## so an app's own `roc test` meets an undeclared service before a phone does.
-	declared : Service, List(Service) -> {}
-	declared = |service, services|
-		if services.contains(service) {
-			{}
-		} else {
-			crash "the app asks the host for ${Service.to_str(service)}, which program.services does not declare"
+	declared : [Uses(Service), NoService], List(Service) -> {}
+	declared = |used, services|
+		match used {
+			NoService => {}
+			Uses(service) =>
+				if services.contains(service) {
+					{}
+				} else {
+					crash "the app asks the host for ${Service.to_str(service)}, which program.services does not declare"
+				}
 		}
 }

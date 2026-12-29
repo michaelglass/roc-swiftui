@@ -25,6 +25,10 @@ platform ""
 	}
 	# readme: end
 	provides {
+		"roc_background_heard": background_heard_for_host,
+		"roc_background_heard_drop": background_heard_drop_for_host,
+		"roc_background_run": background_run_for_host,
+		"roc_background_run_drop": background_run_drop_for_host,
 		"roc_contacts_access": contacts_access_for_host,
 		"roc_contacts_access_drop": contacts_access_drop_for_host,
 		"roc_contacts_read": contacts_read_for_host,
@@ -89,6 +93,7 @@ HostEffect := [
 	CheckNotifications({ work : Box(AllowedWork) }),
 	AskNotifications({ work : Box(AllowedWork) }),
 	ScheduleNotifications({ work : Box(ScheduleWork), set : List(Notifications.Planned) }),
+	InBackground({ work : Box(BackgroundWork) }),
 ]
 
 ## A question about access asked, until its answer comes back (`roc_contacts_access`). A box
@@ -116,6 +121,16 @@ AllowedWork := { done : Notifications.Access -> Msg }
 
 ## A set to schedule, until what came of it comes back (`roc_notifications_scheduled`).
 ScheduleWork := { done : Try(Notifications.Scheduled, Notifications.Unscheduled) -> Msg }
+
+## Work to run on a background thread (`roc_background_run`).
+BackgroundWork := { run : () -> Msg }
+
+## Work that has run: the message it made, until the app hears it (`roc_background_heard`). The
+## message is boxed so the glue, which knows no app's `Msg`, can give the record a Swift type.
+BackgroundAnswer := { msg : Box(Msg) }
+
+## What running gave: its answer's box, in a record because the glue types a box only as a field.
+BackgroundRan := { answer : Box(BackgroundAnswer) }
 
 ## The app started: what to hold, the changes that draw its first view, and its first effects.
 Started := { held : Held, mount : List(U8), effects : List(HostEffect) }
@@ -150,6 +165,7 @@ for_host = |effects|
 				Today(done) => Today({ work: Box.box({ done: done }) })
 				CheckNotifications(done) => CheckNotifications({ work: Box.box({ done: done }) })
 				AskNotifications({ done, .. }) => AskNotifications({ work: Box.box({ done: done }) })
+				InBackground(run) => InBackground({ work: Box.box({ run: run }) })
 				ScheduleNotifications({ set, done, .. }) => ScheduleNotifications({ work: Box.box({ done: done }), set: set.map(Notifications.planned) })
 			}
 		},
@@ -224,6 +240,15 @@ notifications_access_for_host = |held, work, status| heard(held, (Box.unbox(work
 notifications_scheduled_for_host : Held, Box(ScheduleWork), Notifications.Outcome -> Turn
 notifications_scheduled_for_host = |held, work, outcome| heard(held, (Box.unbox(work).done)(Notifications.scheduled_of(outcome)))
 
+## Background work, run. It holds no model, so the host calls it on a thread of its own while
+## turns go on (Roc's reference counts are atomic for whatever the host has held).
+background_run_for_host : Box(BackgroundWork) -> BackgroundRan
+background_run_for_host = |work| { answer: Box.box({ msg: Box.box((Box.unbox(work).run)()) }) }
+
+## Background work's answer, as the message it made.
+background_heard_for_host : Held, Box(BackgroundAnswer) -> Turn
+background_heard_for_host = |held, answer| heard(held, Box.unbox(Box.unbox(answer).msg))
+
 ## The person came back to the app, heard as the message `program.foreground` names; ignored by an
 ## app that names none.
 returned_for_host : Held -> EventStep
@@ -288,6 +313,14 @@ notifications_access_drop_for_host = |_work| {}
 ## A set still being scheduled when the app goes: the host finishes it, and no one hears.
 notifications_scheduled_drop_for_host : Box(ScheduleWork) -> {}
 notifications_scheduled_drop_for_host = |_work| {}
+
+## Background work not begun when the app goes.
+background_run_drop_for_host : Box(BackgroundWork) -> {}
+background_run_drop_for_host = |_work| {}
+
+## Background work that ran, and whose app had gone.
+background_heard_drop_for_host : Box(BackgroundAnswer) -> {}
+background_heard_drop_for_host = |_answer| {}
 
 # readme: drop
 ## The model, when the app goes: the box moves in and Roc frees it on return; the body has

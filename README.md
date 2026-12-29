@@ -21,6 +21,7 @@ basically alpha. this is all AI slop. use at your own risk :p
   charts.
 - **iOS services:** contacts, files, storage, notifications and today's date. An app can't read
   contacts or schedule a notification until iOS has said yes: the types don't allow it.
+- **Background work:** run a slow Roc function without freezing the screen.
 - **Testing:** test whole flows in Roc, with a fake iOS that gives the answers you choose.
 
 **What doesn't yet:**
@@ -78,6 +79,7 @@ More in [`platform/examples`](platform/examples):
 - [`kept`](platform/examples/kept/main.roc): saves a count between launches.
 - [`today`](platform/examples/today/main.roc): shows today's date.
 - [`reminders`](platform/examples/reminders/main.roc): schedules notifications.
+- [`primes`](platform/examples/primes/main.roc): counts primes in the background.
 
 ## Getting started
 
