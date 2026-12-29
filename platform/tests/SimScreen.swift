@@ -17,7 +17,7 @@ final class Screen {
         turns += 1
     }
 
-    /// The tree on the screen.
+    /// The view on the screen.
     var root: ViewNode? {
         _ = turns
         return shown.root
@@ -30,7 +30,7 @@ struct Typing {
     let words: () -> String
 }
 
-/// A node of the app's tree, at `path`. What the person does goes to `send`: the node's path, the
+/// A node of the app's view, at `path`. What the person does goes to `send`: the node's path, the
 /// event's name and its payload.
 struct NodeView: View {
     let node: ViewNode

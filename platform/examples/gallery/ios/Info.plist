@@ -3,7 +3,7 @@
 <plist version="1.0">
 <dict>
 	<key>CFBundleIdentifier</key>
-	<string>example.tree-platform.gallery</string>
+	<string>example.view-platform.gallery</string>
 	<key>CFBundleExecutable</key>
 	<string>GalleryExample</string>
 	<key>CFBundleName</key>

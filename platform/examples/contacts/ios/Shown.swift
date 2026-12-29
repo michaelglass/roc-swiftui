@@ -1,19 +1,19 @@
-// The screen as the patches leave it, kept as a tree of nodes, so the run (and the example's
+// The screen as the patches leave it, kept as a view of nodes, so the run (and the example's
 // test) can read what shows: every text, in order. The contacts example draws no view.
 
 @MainActor
 final class Shown {
-    /// The tree on the screen, none before the first mount.
+    /// The view on the screen, none before the first mount.
     private(set) var root: ViewNode?
 
     /// Applies one turn's patches, in order.
     func apply(_ bytes: [UInt8]) {
         for patch in ViewPatch.parse(bytes) {
             switch patch {
-            case .mount(let tree): root = tree
-            case .insert(let path, let tree): root = root.map { edited($0, path, inserting: tree) }
+            case .mount(let view): root = view
+            case .insert(let path, let view): root = root.map { edited($0, path, inserting: view) }
             case .remove(let path): root = root.map { edited($0, path, inserting: nil) }
-            case .replace(let path, let tree): root = root.map { replaced($0, path) { _ in tree } }
+            case .replace(let path, let view): root = root.map { replaced($0, path) { _ in view } }
             case .setText(let path, let words): root = root.map { replaced($0, path) { _ in .text(words) } }
             case .setAttribute, .removeAttribute, .setEvents: break
             }

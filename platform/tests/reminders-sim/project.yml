@@ -10,7 +10,7 @@ targets:
       - path: ROOT/platform/examples/contacts/ios/Shown.swift
     settings:
       base:
-        PRODUCT_BUNDLE_IDENTIFIER: example.tree-platform.reminders-window
+        PRODUCT_BUNDLE_IDENTIFIER: example.view-platform.reminders-window
         GENERATE_INFOPLIST_FILE: "YES"
         INFOPLIST_KEY_UILaunchScreen_Generation: "YES"
   RemindersWindowUITests:

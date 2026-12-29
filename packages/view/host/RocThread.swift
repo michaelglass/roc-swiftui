@@ -1,5 +1,5 @@
-// The thread Roc runs on. A turn walks the whole tree recursively, each level a few Roc frames,
-// so a deep tree needs more stack than a thread is given by default (iOS gives the main thread
+// The thread Roc runs on. A turn walks the whole view recursively, each level a few Roc frames,
+// so a deep view needs more stack than a thread is given by default (iOS gives the main thread
 // 1 MiB, and an app that overflows it vanishes). An app makes one `RocThread` with the stack its
 // own deepest turn needs, measured (`stackProbe`), and calls Roc only through it. Stack is only
 // reserved, so untouched pages cost nothing.

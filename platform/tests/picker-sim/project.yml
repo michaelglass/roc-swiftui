@@ -10,7 +10,7 @@ targets:
       - path: ROOT/platform/examples/contacts/ios/Shown.swift
     settings:
       base:
-        PRODUCT_BUNDLE_IDENTIFIER: example.tree-platform.contacts-window
+        PRODUCT_BUNDLE_IDENTIFIER: example.view-platform.contacts-window
         # The app's own Info.plist, as written (XcodeGen's `info` would write it anew).
         INFOPLIST_FILE: Info.plist
         GENERATE_INFOPLIST_FILE: "NO"

@@ -70,7 +70,7 @@ import Foundation
 @MainActor func testTheViewIsHandedTheData() {
     let app = Fixture()
     app.show()
-    XCTAssertEqual(app.tree, Roc.fixtureViewOf(app.expectedSum))
+    XCTAssertEqual(app.view, Roc.fixtureViewOf(app.expectedSum))
 }
 
 /// Debug check 3: a turn told `moved` that made what was kept is counted against the memo, and
@@ -149,8 +149,8 @@ class Fixture {
     private let telling: Telling
     private var held: RocOpaqueBox
     private var slot = MemoSlot<Items>()
-    /// The tree last drawn, or none before the first showing.
-    private(set) var tree: Screens.Drawn?
+    /// The view last drawn, or none before the first showing.
+    private(set) var view: Screens.Drawn?
     /// What the model's list is, kept beside it: the sum the screen must draw.
     private var items: [UInt64] = [1, 2, 3]
     private var dbgsSeen = dbgs
@@ -164,7 +164,7 @@ class Fixture {
     isolated deinit { Roc.sumDrop(held.pointer) }
 
     var expectedSum: UInt64 { items.reduce(0, +) }
-    var drawnSum: UInt64? { tree?.total }
+    var drawnSum: UInt64? { view?.total }
 
     /// How many times `made` ran since the last call.
     func makesSinceLast() -> Int {
@@ -206,7 +206,7 @@ class Fixture {
         case .showing(let items):
             let step = memo.turn(held.pointer, told(slot.next(items)))
             held = step.held
-            tree = step.drawn
+            view = step.drawn
             switch step.turned {
             case .wasted: MemoChecks.wasted(memo: memo.name)
             case .kept, .made, .unchecked: break

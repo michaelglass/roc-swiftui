@@ -53,7 +53,7 @@ struct GalleryApp: App {
     /// Where the scene is: active, inactive or in the background.
     @Environment(\.scenePhase) private var phase
 
-    /// Starts the app, drawing its first tree into `screen`.
+    /// Starts the app, drawing its first view into `screen`.
     init() {
         let screen = Screen()
         _screen = State(initialValue: screen)

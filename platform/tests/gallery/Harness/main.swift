@@ -18,21 +18,21 @@ func check(_ what: String, _ ok: Bool, _ otherwise: @autoclosure () -> String = 
 /// The screen as the patches leave it, read as the host reads it before it draws.
 @MainActor
 final class Screen {
-    private(set) var tree = RocViews()
+    private(set) var view = RocViews()
 
-    /// Applies one turn's patches to the tree at the top.
+    /// Applies one turn's patches to the view at the top.
     func apply(_ bytes: [UInt8]) {
-        tree.apply(ViewPatch.parse(bytes), in: .top)
+        view.apply(ViewPatch.parse(bytes), in: .top)
     }
 
-    /// The tree at the top, read: every element, every tab's page among them.
+    /// The view at the top, read: every element, every tab's page among them.
     func root() -> RocChild {
-        tree.root()
+        view.root()
     }
 
     /// Where `route` reaches now, as the path Roc dispatches on.
     func path(_ route: Route) -> [UInt16]? {
-        tree.reach(route).map { $0.map(UInt16.init) }
+        view.reach(route).map { $0.map(UInt16.init) }
     }
 }
 

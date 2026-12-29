@@ -71,7 +71,7 @@ final class Services {
 /// The app, started. Only a started app exists; it owns Roc's model and drops it when it goes.
 @MainActor
 final class RocApp {
-    /// Roc's model and its last tree, passed back to each turn, which hands back the next.
+    /// Roc's model and its last view, passed back to each turn, which hands back the next.
     private var held: RocOpaqueBox
     private let services: Services
     /// Whether the app takes files opened into it (`program.opening`), as Roc said at launch.
@@ -94,7 +94,7 @@ final class RocApp {
     private var idlers: [CheckedContinuation<Void, Never>] = []
 
     /// Starts the app on `roc`, a thread with the stack the app's deepest turn needs: its first
-    /// tree drawn, its first effects begun. First it checks that `info`, the app's Info.plist
+    /// view drawn, its first effects begun. First it checks that `info`, the app's Info.plist
     /// (`Bundle.main.infoDictionary`), holds the words iOS shows for every service the app
     /// declares, and stops naming the keys it lacks: iOS would end the app at the service's first
     /// question, naming nothing.

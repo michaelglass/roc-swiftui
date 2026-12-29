@@ -3,7 +3,7 @@
 <plist version="1.0">
 <dict>
 	<key>CFBundleIdentifier</key>
-	<string>example.tree-platform.contacts</string>
+	<string>example.view-platform.contacts</string>
 	<key>CFBundleExecutable</key>
 	<string>ContactsExample</string>
 	<key>CFBundleName</key>

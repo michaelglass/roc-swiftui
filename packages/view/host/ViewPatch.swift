@@ -1,4 +1,4 @@
-// The patches the tree's diff writes (ViewDiff.c; Roc's own, `View.diff`, writes the same
+// The patches the view's diff writes (ViewDiff.c; Roc's own, `View.diff`, writes the same
 // bytes, as a host's tests check), parsed once into typed ops. Their format is
 // `packages/view/roc/View.roc`'s; an op of a kind not in it is a contract failure.
 
@@ -24,16 +24,16 @@ indirect enum ViewNode: Equatable, Sendable {
     }
 }
 
-/// One op: what it does, at a path of child indexes from the tree's root as the tree stands
+/// One op: what it does, at a path of child indexes from the view's root as the view stands
 /// when the op is applied.
 enum ViewPatch: Equatable, Sendable {
-    /// A whole tree, mounted where none was.
+    /// A whole view, mounted where none was.
     case mount(ViewNode)
     /// A subtree put in at the path: under the path's parent, at the path's last index.
     case insert([Int], ViewNode)
     /// The node at the path taken out, with everything in it.
     case remove([Int])
-    /// The node at the path replaced by a subtree (the whole tree, for the empty path).
+    /// The node at the path replaced by a subtree (the whole view, for the empty path).
     case replace([Int], ViewNode)
     /// The element at the path given an attribute's value.
     case setAttribute([Int], name: String, value: String)
@@ -64,7 +64,7 @@ private struct PatchReader {
 
     /// The next byte.
     mutating func u8() -> UInt8 {
-        guard at < bytes.count else { fatalError("tree patches end early") }
+        guard at < bytes.count else { fatalError("view patches end early") }
         at += 1
         return bytes[at - 1]
     }
@@ -78,7 +78,7 @@ private struct PatchReader {
     /// The next text: its length in bytes, then its UTF-8.
     mutating func text() -> String {
         let n = u32()
-        guard at + n <= bytes.count else { fatalError("tree patches end inside a text") }
+        guard at + n <= bytes.count else { fatalError("view patches end inside a text") }
         defer { at += n }
         return String(decoding: bytes[at..<(at + n)], as: UTF8.self)
     }
@@ -94,7 +94,7 @@ private struct PatchReader {
             let kids = (0..<u32()).map { _ in subtree() }
             return .element(tag: tag, key: key, attributes: attributes, events: events, kids: kids)
         case 1: return .text(text())
-        case let kind: fatalError("a tree patch's node of kind \(kind)")
+        case let kind: fatalError("a view patch's node of kind \(kind)")
         }
     }
 
@@ -104,7 +104,7 @@ private struct PatchReader {
         let path = (0..<Int(u8())).map { _ in u16() }
         switch kind {
         case 1:
-            guard path.isEmpty else { fatalError("a tree's mount at \(path)") }
+            guard path.isEmpty else { fatalError("a view's mount at \(path)") }
             return .mount(subtree())
         case 2: return .insert(path, subtree())
         case 3: return .remove(path)
@@ -113,7 +113,7 @@ private struct PatchReader {
         case 6: return .removeAttribute(path, name: text())
         case 7: return .setText(path, text())
         case 8: return .setEvents(path, (0..<u32()).map { _ in text() })
-        default: fatalError("a tree patch of kind \(kind)")
+        default: fatalError("a view patch of kind \(kind)")
         }
     }
 }

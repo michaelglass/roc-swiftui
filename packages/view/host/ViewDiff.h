@@ -1,4 +1,4 @@
-// The diff of a screen drawn as plain data. It reads Roc's tree only through the glue's header
+// The diff of a screen drawn as plain data. It reads Roc's view only through the glue's header
 // for the app being built (roc_swift_abi.h, on the include path: `Roc_RocView` and the types
 // in it, each with its layout asserted), never through offsets written by hand, and never opens
 // a handler's box. Its patches are those `packages/view/roc/View.roc` describes and `View.diff`

@@ -1,28 +1,28 @@
-// The view Roc drew, node by node: the trees each slot's patches build (packages/view's patch
-// format), one at the top and each other in the slot element a tree holds for it: the host's
-// mirror of what a browser's DOM would hold. `RocElement` reads it, and the tree keeps what each
+// The view Roc drew, node by node: the views each slot's patches build (packages/view's patch
+// format), one at the top and each other in the slot element a view holds for it: the host's
+// mirror of what a browser's DOM would hold. `RocElement` reads it, and the view keeps what each
 // element was read as until the element, or something in it, changes: a long list's rows are not
 // read again on every keystroke in one of its sheets.
 
 /// An app's slots: where its pages drawn as plain data are drawn, each named as Roc's `Draw.slot`
 /// names it (its `ui-view-slot`'s `slot` attribute), one of them at the top of the view and each
-/// other in the slot element a tree holds for it. The app gives its own closed set by name, as
+/// other in the slot element a view holds for it. The app gives its own closed set by name, as
 /// `typealias AppSlot = …` (as it gives `ClockWords.of`): the host knows a slot only as one of
 /// the app's, so no route can name a slot the app does not have.
 protocol ViewSlots: RawRepresentable<String>, Hashable, Sendable {
-    /// The slot whose tree is at the top of the view.
+    /// The slot whose view is at the top.
     static var top: Self { get }
 }
 
-/// Where an event goes: a slot, a node of the tree drawn in it (an id the tree's patches gave it,
+/// Where an event goes: a slot, a node of the view drawn in it (an id the view's patches gave it,
 /// reused once freed), the event's name, and the node's life. The handler stays in Roc: the
-/// event is heard at the node's path in the tree Roc drew last in the slot.
+/// event is heard at the node's path in the view Roc drew last in the slot.
 struct Route: Hashable, Sendable {
-    /// The slot whose tree the node is in.
+    /// The slot whose view the node is in.
     let slot: AppSlot
-    /// The node's tree id.
+    /// The node's id.
     let node: UInt32
-    /// The event's name, as the tree names it (`action`, `input`).
+    /// The event's name, as the view names it (`action`, `input`).
     let event: String
     /// Which of the nodes given this id the node is, so a route to a node gone never reaches the next.
     let life: UInt32
@@ -31,16 +31,16 @@ struct Route: Hashable, Sendable {
 /// A tap's payload: no modifier flags, no link. A button's tap is SwiftUI's `action` on the wire.
 let tapPayload: [UInt8] = [0, 0]
 
-/// The trees Roc drew, one per slot, node by node, and what each element was read as.
+/// The views Roc drew, one per slot, node by node, and what each element was read as.
 struct RocViews {
-    /// A node's name: a node of a tree drawn in a slot, by the id the tree's patches gave it.
+    /// A node's name: a node of a view drawn in a slot, by the id the view's patches gave it.
     enum Key: Hashable, Sendable {
-        /// A node by the id its tree's patches gave it.
-        case tree(UInt32)
+        /// A node by the id its view's patches gave it.
+        case view(UInt32)
     }
 
-    /// Where a slot's tree is placed: at the top of the view (the root's), or inside the slot
-    /// element another tree holds for it (each page's, in the root's tree).
+    /// Where a slot's view is placed: at the top of the view (the root's), or inside the slot
+    /// element another view holds for it (each page's, in the root's view).
     enum Place: Hashable, Sendable {
         /// At the top of the view.
         case top
@@ -60,7 +60,7 @@ struct RocViews {
         var events: [String: Route]
     }
 
-    /// A node of a tree: an element, or a text.
+    /// A node of a view: an element, or a text.
     enum Node: Equatable, Sendable {
         /// An element.
         case element(Element)
@@ -68,28 +68,28 @@ struct RocViews {
         case text(String)
     }
 
-    /// Every node of every tree drawn, by key.
+    /// Every node of every view drawn, by key.
     private(set) var nodes: [Key: Node] = [:]
     private var parents: [Key: Key] = [:]
 
-    // MARK: Trees drawn as plain data
+    // MARK: Views drawn as plain data
 
-    /// The element name of a slot a tree is drawn in.
+    /// The element name of a slot a view is drawn in.
     static let slotName = "ui-view-slot"
     /// The attribute that holds a slot's name.
     static let slotAttribute = "slot"
-    /// Where each slot drawn now places its tree: the root's at the top, always; each page's in
-    /// the root's tree, while the root's tree holds its slot.
+    /// Where each slot drawn now places its view: the root's at the top, always; each page's in
+    /// the root's view, while the root's view holds its slot.
     private(set) var slots: [AppSlot: Place] = [AppSlot.top: .top]
-    /// The root of the tree drawn in each slot that holds one.
-    private(set) var treeRoots: [AppSlot: Key] = [:]
-    /// The life of the latest node given each tree id; kept when the node goes, so the id's next
+    /// The root of the view drawn in each slot that holds one.
+    private(set) var viewRoots: [AppSlot: Key] = [:]
+    /// The life of the latest node given each id; kept when the node goes, so the id's next
     /// node has the next life.
-    private var treeLives: [UInt32: UInt32] = [:]
-    /// Tree ids freed, reused before new ones.
-    private var freeTreeIDs: [UInt32] = []
-    /// The next tree id never given.
-    private var nextTreeID: UInt32 = 0
+    private var viewLives: [UInt32: UInt32] = [:]
+    /// Node ids freed, reused before new ones.
+    private var freeNodeIDs: [UInt32] = []
+    /// The next node id never given.
+    private var nextNodeID: UInt32 = 0
     /// What each element was read as, kept until it or something in it changes. An element can
     /// be kept while an element it holds is not, as a tab bar holds its tabs (read with it,
     /// never kept apart), so a change forgets every element it is in, up to the root.
@@ -127,7 +127,7 @@ struct RocViews {
         parents[key] = parent
     }
 
-    /// Takes `key`, a node of a tree drawn in a slot, out of its parent, and forgets it and
+    /// Takes `key`, a node of a view drawn in a slot, out of its parent, and forgets it and
     /// everything in it.
     private mutating func remove(_ key: Key) {
         guard let parent = parents.removeValue(forKey: key) else { Self.fatal("\(key) is not placed") }
@@ -139,8 +139,8 @@ struct RocViews {
         guard let node = nodes.removeValue(forKey: key) else { Self.fatal("\(key) is not there") }
         parsed[key] = nil
         if let slot = slots.first(where: { $0.value == .inside(key) })?.key { slots[slot] = nil }
-        if let slot = treeRoots.first(where: { $0.value == key })?.key { treeRoots[slot] = nil }
-        if case .tree(let id) = key { freeTreeIDs.append(id) }
+        if let slot = viewRoots.first(where: { $0.value == key })?.key { viewRoots[slot] = nil }
+        if case .view(let id) = key { freeNodeIDs.append(id) }
         if case .element(let element) = node {
             for child in element.children {
                 parents[child] = nil
@@ -173,20 +173,20 @@ struct RocViews {
         changed(key)
     }
 
-    /// Stops the app: the trees broke the patches' contract, as `what` says.
+    /// Stops the app: the views broke the patches' contract, as `what` says.
     static func fatal(_ what: String) -> Never {
         fatalError("Roc's view: \(what)")
     }
 }
 
-// MARK: Trees drawn as plain data
+// MARK: Views drawn as plain data
 
 extension RocViews {
-    /// Where `route` goes now: its node's path from its tree's root, if that node is still
-    /// there in the route's life, in the tree drawn in the route's slot.
+    /// Where `route` goes now: its node's path from its view's root, if that node is still
+    /// there in the route's life, in the view drawn in the route's slot.
     func reach(_ route: Route) -> [Int]? {
-        let key = Key.tree(route.node)
-        guard nodes[key] != nil, treeLives[route.node] == route.life, let top = treeRoots[route.slot] else {
+        let key = Key.view(route.node)
+        guard nodes[key] != nil, viewLives[route.node] == route.life, let top = viewRoots[route.slot] else {
             return nil
         }
         var path: [Int] = []
@@ -202,16 +202,16 @@ extension RocViews {
         return path.reversed()
     }
 
-    /// The tree in the slot named `target` changed by `patches`, in order.
+    /// The view in the slot named `target` changed by `patches`, in order.
     mutating func apply(_ patches: [ViewPatch], in target: AppSlot) {
-        guard let place = slots[target] else { Self.fatal("tree patches with no \(target) slot to draw them in") }
+        guard let place = slots[target] else { Self.fatal("view patches with no \(target) slot to draw them in") }
         for patch in patches {
             switch patch {
             case .mount(let subtree):
-                guard treeRoots[target] == nil else { Self.fatal("a tree mounted in a slot that holds one") }
+                guard viewRoots[target] == nil else { Self.fatal("a view mounted in a slot that holds one") }
                 let root = make(subtree, in: target)
                 if case .inside(let slot) = place { append(root, to: slot) }
-                treeRoots[target] = root
+                viewRoots[target] = root
             case .insert(let path, let subtree):
                 let (parent, index) = parentOf(path, in: target)
                 let made = make(subtree, in: target)
@@ -220,8 +220,8 @@ extension RocViews {
             case .remove(let path):
                 remove(node(at: path, in: target))
             case .replace(let path, let subtree) where path.isEmpty:
-                // The tree's root replaced: the new tree is placed where the old one was.
-                guard let old = treeRoots[target] else { Self.fatal("a tree patch with no tree in \(target)") }
+                // The view's root replaced: the new view is placed where the old one was.
+                guard let old = viewRoots[target] else { Self.fatal("a view patch with no view in \(target)") }
                 if case .inside(let slot) = place {
                     updateElement(slot) { $0.children.removeAll { $0 == old } }
                 }
@@ -229,7 +229,7 @@ extension RocViews {
                 forget(old)
                 let made = make(subtree, in: target)
                 if case .inside(let slot) = place { append(made, to: slot) }
-                treeRoots[target] = made
+                viewRoots[target] = made
             case .replace(let path, let subtree):
                 let old = node(at: path, in: target)
                 guard let parent = parents[old], case .element(let element) = nodes[parent],
@@ -247,7 +247,7 @@ extension RocViews {
                 setText(node(at: path, in: target), text)
             case .setEvents(let path, let events):
                 let key = node(at: path, in: target)
-                guard case .tree(let id) = key, let life = treeLives[id] else { Self.fatal("events of \(key)") }
+                guard case .view(let id) = key, let life = viewLives[id] else { Self.fatal("events of \(key)") }
                 updateElement(key) { element in
                     element.events = Dictionary(
                         uniqueKeysWithValues: events.map {
@@ -258,13 +258,13 @@ extension RocViews {
         }
     }
 
-    /// The node at `path` from the root of the tree in `slot`.
+    /// The node at `path` from the root of the view in `slot`.
     private func node(at path: [Int], in slot: AppSlot) -> Key {
-        guard let root = treeRoots[slot] else { Self.fatal("a tree patch with no tree in \(slot)") }
+        guard let root = viewRoots[slot] else { Self.fatal("a view patch with no view in \(slot)") }
         var at = root
         for index in path {
             guard case .element(let element) = nodes[at], element.children.indices.contains(index) else {
-                Self.fatal("a tree patch's path \(path) past \(at)")
+                Self.fatal("a view patch's path \(path) past \(at)")
             }
             at = element.children[index]
         }
@@ -273,30 +273,30 @@ extension RocViews {
 
     /// The parent of the node `path` names, and its index there (which may be one past the end).
     private func parentOf(_ path: [Int], in slot: AppSlot) -> (Key, Int) {
-        guard let last = path.last else { Self.fatal("a tree patch inserting at the root") }
+        guard let last = path.last else { Self.fatal("a view patch inserting at the root") }
         let parent = node(at: Array(path.dropLast()), in: slot)
         guard case .element(let element) = nodes[parent], last <= element.children.count else {
-            Self.fatal("a tree patch inserting past the end of \(parent)")
+            Self.fatal("a view patch inserting past the end of \(parent)")
         }
         return (parent, last)
     }
 
-    /// The nodes of `subtree`, made with fresh tree ids, their events routed to `slot`: its
+    /// The nodes of `subtree`, made with fresh view ids, their events routed to `slot`: its
     /// root's key.
     private mutating func make(_ subtree: ViewNode, in slot: AppSlot) -> Key {
         let id =
-            freeTreeIDs.popLast()
+            freeNodeIDs.popLast()
             ?? {
-                defer { nextTreeID += 1 }
-                return nextTreeID
+                defer { nextNodeID += 1 }
+                return nextNodeID
             }()
-        treeLives[id] = treeLives[id].map { $0 + 1 } ?? 0
-        let key = Key.tree(id)
+        viewLives[id] = viewLives[id].map { $0 + 1 } ?? 0
+        let key = Key.view(id)
         switch subtree {
         case .text(let text):
             nodes[key] = .text(text)
         case .element(let tag, _, let attributes, let events, let kids):
-            let life = treeLives[id] ?? 0
+            let life = viewLives[id] ?? 0
             let children = kids.map { make($0, in: slot) }
             nodes[key] = .element(
                 Element(
@@ -317,11 +317,11 @@ extension RocViews {
 
 #if DEBUG
     extension RocViews {
-        /// The tree drawn in the slot named `target`, as a patch would carry it (keys, which `RocViews` does not
-        /// keep, left empty; another slot in it as its tree has it, holding nothing), for the
+        /// The view drawn in the slot named `target`, as a patch would carry it (keys, which `RocViews` does not
+        /// keep, left empty; another slot in it as its view has it, holding nothing), for the
         /// tests.
         func slotSubtree(_ target: AppSlot) -> ViewNode? {
-            treeRoots[target].map(subtree)
+            viewRoots[target].map(subtree)
         }
 
         private func subtree(_ key: Key) -> ViewNode {

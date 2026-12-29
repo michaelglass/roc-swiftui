@@ -8,7 +8,7 @@ import Foundation
 // `Ui.roc` sends are read; an element, attribute, event or word the renderer does not draw is a
 // fatal error: Roc and Swift disagree, and a test should have caught it. A new word is added on
 // both sides.
-// The tree keeps each element's parse until it or something in it changes
+// The view keeps each element's parse until it or something in it changes
 // (`RocViews.element(of:)`).
 
 /// An element and its node, so SwiftUI keeps each element's view's identity while Roc moves it.
@@ -605,7 +605,7 @@ struct SheetProps: Equatable, Sendable {
 }
 
 /// A question's words: its title, the message under it, the action (red) and cancel. Its test id
-/// is known to the unit tests through Roc's tree and never set on the alert's buttons (there it
+/// is known to the unit tests through Roc's view and never set on the alert's buttons (there it
 /// made XCUITest see the action twice, a button inside a button); UI tests find them by words.
 struct AlertProps: Equatable, Sendable {
     /// The question.
@@ -768,11 +768,11 @@ enum DotSize: Equatable, Sendable, RawRepresentable {
 // MARK: Parsing
 
 extension RocViews {
-    /// What Roc's view shows: the tree at the top. Each element is parsed only if it or
+    /// What Roc's view shows: the view at the top. Each element is parsed only if it or
     /// something in it changed since it was last parsed.
     mutating func root() -> RocChild {
-        guard let top = treeRoots[AppSlot.top] else {
-            Self.fatal("the tree at the top, in \(AppSlot.top), is not drawn")
+        guard let top = viewRoots[AppSlot.top] else {
+            Self.fatal("the view at the top, in \(AppSlot.top), is not drawn")
         }
         return RocChild(id: top, element: element(of: top))
     }

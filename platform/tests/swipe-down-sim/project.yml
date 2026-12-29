@@ -11,7 +11,7 @@ targets:
     settings:
       base:
         INFOPLIST_FILE: ROOT/platform/examples/gallery/ios/Info.plist
-        PRODUCT_BUNDLE_IDENTIFIER: example.tree-platform.queue
+        PRODUCT_BUNDLE_IDENTIFIER: example.view-platform.queue
         PRODUCT_NAME: GalleryExample
         PRODUCT_MODULE_NAME: GalleryExample
         # main.swift holds an `@main` type.

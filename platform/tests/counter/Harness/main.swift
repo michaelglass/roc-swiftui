@@ -73,7 +73,7 @@ func main() {
         checks.check("a tap on the count is ignored, the box coming back as it went", false, "it turned")
     }
 
-    // The C diff reads the app's tree through the glue's header, whatever its message type.
+    // The C diff reads the app's view through the glue's header, whatever its message type.
     let fixture = roc_view_fixture()
     var view = fixture.view
     var counts = ViewDiffCounts()

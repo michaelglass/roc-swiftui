@@ -2,7 +2,7 @@
 # archive, its glue and the platform's host, and its UI tests. sim.sh writes WORK (the archive and
 # glue) and ROOT (the repository) into a copy.
 options:
-  bundleIdPrefix: example.tree-platform
+  bundleIdPrefix: example.view-platform
   deploymentTarget:
     iOS: "18.0"
 settings:

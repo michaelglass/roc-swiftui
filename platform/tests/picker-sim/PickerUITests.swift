@@ -18,7 +18,7 @@ final class PickerUITests: XCTestCase {
         return app
     }
 
-    /// Waits for `element`, failing with the screen's tree if it does not come.
+    /// Waits for `element`, failing with the screen's view if it does not come.
     @MainActor
     private func found(_ element: XCUIElement, in app: XCUIApplication, _ what: String) -> XCUIElement {
         XCTAssertTrue(element.waitForExistence(timeout: 20), "no \(what):\n\(app.debugDescription)")
