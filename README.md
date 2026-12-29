@@ -21,7 +21,7 @@ basically alpha. this is all AI slop. use at your own risk :p
   charts.
 - **iOS services:** web requests, contacts, files, storage, notifications and today's date. An app can't read
   contacts or schedule a notification until iOS has said yes: the types don't allow it.
-- **Jobs:** timers, web requests and slow Roc in the background, which you can replace or stop.
+- **Jobs:** timers, web requests and long work in the background, which you can replace or stop.
 - **Testing:** test whole flows in Roc, with a fake iOS that gives the answers you choose.
 
 **What doesn't yet:**

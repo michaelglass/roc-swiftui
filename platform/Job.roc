@@ -1,5 +1,5 @@
 ## Something that takes a while, and that the app may stop or replace before it ends: a wait, a
-## request over the web, or slow Roc work. `Effect.start` starts one, `Effect.latest` one in place
+## request over the web, or long work. `Effect.start` starts one, `Effect.latest` one in place
 ## of another. Nothing is lost by stopping one, so what must finish (a save) is no job.
 import Http
 

@@ -1,5 +1,5 @@
 // The threads background work runs on (`Job.in_background`, `Job.in_steps`): Roc called away from the app's
-// `RocThread`, so a slow function delays no tap. Each has a deep stack, as `RocThread` has and for
+// `RocThread`, so long work delays no tap. Each has a deep stack, as `RocThread` has and for
 // the same reason. Sharing Roc's values between threads is safe: Roc changes the reference count of
 // whatever the host has held atomically, and changes a value in place only when it holds the one
 // reference to it.

@@ -64,7 +64,7 @@ counting = |end|
 none : Tally
 none = { found: 0, next: 2 }
 
-## `tally` taken on to `end`, by trying every divisor: slow, on purpose.
+## `tally` taken on to `end`, by trying every divisor: a long way round, on purpose.
 counted : Tally, U64 -> Tally
 counted = |{ found, next }, end| {
 	var $found = found

@@ -4,7 +4,7 @@ A Roc platform for iOS apps that use The Elm Architecture. The app gives a model
 `update`, a `view` ([`packages/view`](../packages/view/README.md)) and the native services it uses.
 The host draws each view, sends taps and keystrokes back, and does the effects the app asks for: for
 now the address book (with each contact's birthday and postal addresses), the app's page in Settings,
-a file the person picks, what the app keeps between launches, today's date, and notifications. It also waits, sends web requests, and runs slow Roc functions in the background.
+a file the person picks, what the app keeps between launches, today's date, and notifications. It also waits, sends web requests, and runs long work in the background.
 
 - `main.roc`: the platform. `Effect.roc` holds the effects, `Service.roc` the services,
   `AddressBook.roc` the address book's types, `FileImport.roc` a picked file's,
@@ -14,7 +14,7 @@ a file the person picks, what the app keeps between launches, today's date, and 
   each service is a protocol (`AddressBookService`, `SettingsService`, `FileImportService`,
   `StorageService`, `DatesService`, `NotificationsService`, `HttpService`) with a live one for iOS. `Bridging.h` is the Swift host's bridging header.
 - `examples/`: `counter`, the smallest app; `clicker`, the same drawn with `packages/ui` (the repository's README shows it); `contacts`, a list behind iOS's permission prompt,
-  with birthdays and addresses, and a file imported; `kept`, a count kept between launches; `today`, the date, asked again on each return; `primes`, slow work in the background; `search`, a web search as the person types; `reminders`, notifications on set days; `gallery`, every element of
+  with birthdays and addresses, and a file imported; `kept`, a count kept between launches; `today`, the date, asked again on each return; `primes`, long work in the background; `search`, a web search as the person types; `reminders`, notifications on set days; `gallery`, every element of
   [`packages/ui`](../packages/ui/README.md). The contacts and gallery examples' `ios/build.sh`
   builds each for the iOS simulator. The counter uses only `packages/view`, which has no
   vocabulary of its own, so it writes its tags (`ui-text`, `ui-button`) by hand; an app with
@@ -228,7 +228,7 @@ scheduling = |model, scheduler| (
 )
 ```
 10. **Start a job** for what takes a while: a wait (`Job.after`), a request (`Job.fetch`, which needs
-   the `Http` service declared), or slow Roc (`Job.in_background`). `Effect.start` starts one.
+   the `Http` service declared), or long work in Roc (`Job.in_background`). `Effect.start` starts one.
    `Effect.latest` starts one in place of the last under the same name, and `Effect.stop` stops it; a
    job stopped is never heard. A search as the person types waits for a pause, then asks:
 <!-- snippet: platform/examples/search/main.roc#latest -->
