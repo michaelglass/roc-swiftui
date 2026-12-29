@@ -2,8 +2,8 @@
 
 Build native iOS apps in [Roc](https://www.roc-lang.org), drawn by SwiftUI.
 
-You write The Elm Architecture: a model, an `update` and a `view`, all plain functions. SwiftUI
-draws real iOS controls, and your app's logic and tests stay in Roc.
+It uses The Elm Architecture: you write a model, an `update` and a `view`, and SwiftUI draws real
+iOS controls. Your app's logic and tests stay in Roc.
 
 [Example](#example) • [Getting started](#getting-started) • [Platform guide](platform/README.md) • [UI elements](packages/ui/README.md)
 
@@ -91,17 +91,16 @@ Open the gallery from the simulator's Home Screen. To write your own app, follow
 
 ## How it works
 
-1. `view` turns your model into a tree of plain data.
-2. A diff compares it with the last tree and finds what changed.
-3. A Swift host applies the changes, and SwiftUI draws them.
-4. Each tap or keystroke goes back to `update` as a message.
+roc-swiftui uses [The Elm Architecture](https://guide.elm-lang.org/architecture/). A tap or
+keystroke becomes a message, `update` returns the new model, and `view` says what the screen
+should look like. SwiftUI is then told only what changed.
 
 The parts can be used separately:
 
 - [`platform`](platform/README.md): the Roc platform, its Swift host and the iOS services.
 - [`packages/ui`](packages/ui/README.md): the UI elements. Many are generated from SwiftUI's own
   API.
-- [`packages/tree`](packages/tree/README.md): the tree and its diff.
+- [`packages/tree`](packages/tree/README.md): finds what changed between two views.
 - [`glue`](glue/README.md): generates typed Swift from a Roc platform.
 
 ## Contributing
