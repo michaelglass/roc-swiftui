@@ -12,7 +12,7 @@
 #   scripts/app.sh project <folder>             an Xcode project in <folder>/build, for your phone:
 #                                               open it, pick your team and press Run (needs XcodeGen);
 #                                               with Entitlements.plist if the app has one
-# Needs Xcode. `OPT=speed` builds the Roc half optimised (`project` always does).
+# Needs Xcode. `OPT=speed` builds the app optimised (`project` always does so with the Roc half).
 set -euo pipefail
 root="$(cd "$(dirname "$0")/.." && pwd)"
 roc="${ROC:-$root/scripts/roc.sh}"
@@ -29,7 +29,7 @@ folder_of() {
     (cd "$1" && pwd)
 }
 
-# `plist folder key`: a value in the app's Info.plist.
+# `plist folder key`: a value in the Info.plist there.
 plist() { /usr/libexec/PlistBuddy -c "Print $2" "$1/Info.plist"; }
 
 # `roc_half folder work opt`: the app's archive for iOS, its glue and Roc's runtime symbols in `work`.
@@ -37,9 +37,12 @@ roc_half() {
     "$roc" build --opt="$3" --target=arm64mac --output="$2/mac.a" "$1/main.roc" > /dev/null
     "$root/packages/view/scripts/ios-archive.sh" "$2/mac.a" "$2/app.a" > /dev/null
     rm "$2/mac.a"
-    "$roc" glue "$root/glue/SwiftGlue.roc" "$2" "$root/platform/main.roc" > /dev/null
+    glue "$2"
     cp "$root/packages/view/runtime/Runtime.c" "$2/Runtime.c"
 }
+
+# `glue work`: the Swift that calls the platform's Roc, in `work`.
+glue() { "$roc" glue "$root/glue/SwiftGlue.roc" "$1" "$root/platform/main.roc" > /dev/null; }
 
 # `own_files folder system`: the app's own Swift files for `system` (ios or mac), one a line. A file
 # may be a link, to one two apps share.
@@ -81,34 +84,43 @@ new() {
     echo "app.sh: made $folder. Next: scripts/app.sh run $folder"
 }
 
+# `compile folder system target sdk work binary`: the app's program for `system` (ios or mac), linked
+# with the archive and glue that are in `work`. `OPT=speed` has the Swift half
+# optimised too.
+compile() {
+    local folder=$1 system=$2 target=$3 sdk work=$5 binary=$6 files=() file c=(-O0) swift=(-D DEBUG)
+    sdk=$(xcrun --sdk "$4" --show-sdk-path)
+    [ "${OPT:-dev}" = speed ] && c=(-O2) swift=(-O)
+    clang -c "${c[@]}" -target "$target" -isysroot "$sdk" -I "$work" "$root/packages/view/runtime/Runtime.c" -o "$work/Runtime.o"
+    clang -c "${c[@]}" -target "$target" -isysroot "$sdk" -I "$work" "$root/packages/view/host/ViewDiff.c" -o "$work/ViewDiff.o"
+    while IFS= read -r file; do files+=("$file"); done < <(swift_files "$folder" "$system")
+    swiftc -swift-version 6 -parse-as-library -target "$target" -sdk "$sdk" "${swift[@]}" \
+        -import-objc-header "$root/platform/host/Bridging.h" -I "$work" -I "$root/packages/view/host" \
+        "$work/RocGlue.swift" "${files[@]}" "$work/Runtime.o" "$work/ViewDiff.o" "$work/app.a" \
+        -o "$binary" 2> "$work/swiftc.log" || {
+        cat "$work/swiftc.log" >&2
+        exit 1
+    }
+}
+
 build() {
-    local folder app=$2 work target=arm64-apple-ios18.0-simulator sdk files=() file
+    local folder app=$2 work
     folder=$(folder_of "$1")
     work=$(mktemp -d)
     # shellcheck disable=SC2064 # the folder as it is now
     trap "rm -rf '$work'" EXIT
-    sdk=$(xcrun --sdk iphonesimulator --show-sdk-path)
     roc_half "$folder" "$work" "${OPT:-dev}"
-    clang -c -target "$target" -isysroot "$sdk" -I "$work" "$work/Runtime.c" -o "$work/Runtime.o"
-    clang -c -target "$target" -isysroot "$sdk" -I "$work" "$root/packages/view/host/ViewDiff.c" -o "$work/ViewDiff.o"
-    while IFS= read -r file; do files+=("$file"); done < <(swift_files "$folder" ios)
     rm -rf "$app"
     mkdir -p "$app"
     cp "$folder/Info.plist" "$app/Info.plist"
     /usr/libexec/PlistBuddy -c "Add CFBundleSupportedPlatforms array" \
         -c "Add CFBundleSupportedPlatforms:0 string iPhoneSimulator" "$app/Info.plist"
-    swiftc -swift-version 6 -parse-as-library -target "$target" -sdk "$sdk" -D DEBUG \
-        -import-objc-header "$root/platform/host/Bridging.h" -I "$work" -I "$root/packages/view/host" \
-        "$work/RocGlue.swift" "${files[@]}" "$work/Runtime.o" "$work/ViewDiff.o" "$work/app.a" \
-        -o "$app/$(plist "$folder" CFBundleExecutable)" 2> "$work/swiftc.log" || {
-        cat "$work/swiftc.log" >&2
-        exit 1
-    }
+    compile "$folder" ios arm64-apple-ios18.0-simulator iphonesimulator "$work" "$app/$(plist "$app" CFBundleExecutable)"
     codesign -s - "$app" 2> /dev/null
 }
 
 build_mac() {
-    local folder app=$2 work target=arm64-apple-macos15.0 sdk files=() file info sign=()
+    local folder app=$2 work info sign=()
     folder=$(folder_of "$1")
     info="$folder/Info.plist"
     [ -f "$folder/Info-mac.plist" ] && info="$folder/Info-mac.plist"
@@ -116,22 +128,12 @@ build_mac() {
     work=$(mktemp -d)
     # shellcheck disable=SC2064 # the folder as it is now
     trap "rm -rf '$work'" EXIT
-    sdk=$(xcrun --sdk macosx --show-sdk-path)
     "$roc" build --opt="${OPT:-dev}" --target=arm64mac --output="$work/app.a" "$folder/main.roc" > /dev/null
-    "$roc" glue "$root/glue/SwiftGlue.roc" "$work" "$root/platform/main.roc" > /dev/null
-    clang -c -target "$target" -isysroot "$sdk" -I "$work" "$root/packages/view/runtime/Runtime.c" -o "$work/Runtime.o"
-    clang -c -target "$target" -isysroot "$sdk" -I "$work" "$root/packages/view/host/ViewDiff.c" -o "$work/ViewDiff.o"
-    while IFS= read -r file; do files+=("$file"); done < <(swift_files "$folder" mac)
+    glue "$work"
     rm -rf "$app"
     mkdir -p "$app/Contents/MacOS"
     cp "$info" "$app/Contents/Info.plist"
-    swiftc -swift-version 6 -parse-as-library -target "$target" -sdk "$sdk" -D DEBUG \
-        -import-objc-header "$root/platform/host/Bridging.h" -I "$work" -I "$root/packages/view/host" \
-        "$work/RocGlue.swift" "${files[@]}" "$work/Runtime.o" "$work/ViewDiff.o" "$work/app.a" \
-        -o "$app/Contents/MacOS/$(/usr/libexec/PlistBuddy -c 'Print CFBundleExecutable' "$info")" 2> "$work/swiftc.log" || {
-        cat "$work/swiftc.log" >&2
-        exit 1
-    }
+    compile "$folder" mac arm64-apple-macos15.0 macosx "$work" "$app/Contents/MacOS/$(plist "$app/Contents" CFBundleExecutable)"
     # Signed for this Mac alone: enough to run it here.
     codesign --force -s - ${sign[@]+"${sign[@]}"} "$app" 2> /dev/null
 }
