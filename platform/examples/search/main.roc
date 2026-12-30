@@ -87,3 +87,13 @@ expect FakeHost.settled(typed("tea"), program, [Responded(responded(200, "3 teas
 expect FakeHost.settled(typed("tea"), program, [Responded(responded(404, ""))]).results == NotFound("The server said 404")
 expect FakeHost.settled(typed("tea"), program, [Responded(Err(Offline))]).results == NotFound("You're offline")
 expect FakeHost.settled(typed(""), program, []).results == NothingAsked
+
+# Typing on while an answer is out: the older search waits no more, so only the newer one's answer comes.
+expect {
+	slow = FakeHost.slowly(typed("tea"), program, [Responded(responded(200, "teas"))])
+	come = |held| (slow.arrive)(held, First) ?? crash "nothing waits"
+	searching = come(slow.model)
+	again = (slow.hear)(searching, Typed("teapot"))
+	found = come(come(again))
+	searching.model().results == Searching and again.model() == { words: "teapot", results: Searching } and found.model() == { words: "teapot", results: Found("teas") } and (slow.arrive)(found, First).is_err()
+}

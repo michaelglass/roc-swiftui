@@ -35,6 +35,10 @@ UiTest := { name : Str, steps : List(UiTest.Step) }.{
 		## A button of the alert that is up, by its words.
 		Answer(Str),
 
+		## An answer the app waits for comes: of those out, the one asked for first or last. Only for a test
+		## whose answers are held back (`UiTest.run_slowly`), in `roc test`.
+		Arrive([First, Last]),
+
 		## Some element says exactly this.
 		See(Str),
 
@@ -46,13 +50,27 @@ UiTest := { name : Str, steps : List(UiTest.Step) }.{
 	## `hear` takes its message's turn. Give a `hear` that also answers the app's effects
 	## (`FakeHost.settled`). The model it ends with, or the step that could not be taken and why.
 	run : UiTest, { model : model, view : model -> View(msg), hear : model, msg -> model } -> Try(model, Str)
-	run = |{ name, steps }, app| {
+	run = |test, { model, view, hear: hears_msg }|
+		UiTest.run_slowly(test, { model, view, hear: hears_msg, arrive: |_, _| Err("this test's answers are not held back: use UiTest.run_slowly") })
+
+	## As `run`, but nothing is answered until a step says so (`Arrive`), so a test can do things while the
+	## app waits: type, leave the page, ask again. `arrive` takes the turn of an answer, or says why there is
+	## none; the platform's `FakeHost.slowly` makes the whole of what this takes.
+	run_slowly : UiTest, { model : model, view : model -> View(msg), hear : model, msg -> model, arrive : model, [First, Last] -> Try(model, Str) } -> Try(model, Str)
+	run_slowly = |{ name, steps }, app| {
 		var $model = app.model
 		for step in steps {
 			said = |why| "${name}: ${step_words(step)}: ${why}"
 			drawn = (app.view)($model)
 			match taken(step, on_screen(drawn, [])) {
 				Ok(Saw) => {}
+				Ok(Came(which)) =>
+					match (app.arrive)($model, which) {
+						Ok(next) => {
+							$model = next
+						}
+						Err(why) => return Err(said(why))
+					}
 				Ok(Did({ path, event, payload })) =>
 					match View.dispatch(drawn, path, event, payload.to_utf8()) {
 						Msg(msg) => {
@@ -156,8 +174,8 @@ hearing = |shown, id, events| {
 	}
 }
 
-## What a step came to: a look, or an event for an element.
-Taken : [Saw, Did({ path : List(U16), event : Str, payload : Str })]
+## What a step came to: a look, an answer come, or an event for an element.
+Taken : [Saw, Came([First, Last]), Did({ path : List(U16), event : Str, payload : Str })]
 
 ## What a step does on what is shown.
 taken : UiTest.Step, List(Shown(msg)) -> Try(Taken, Str)
@@ -208,6 +226,7 @@ taken = |step, shown|
 				Err("the alert has no such button")
 			}
 		}
+		Arrive(which) => Ok(Came(which))
 		See(words) => if (shown.any(|{ node, .. }| says(node, words))) Ok(Saw) else Err("nothing says it")
 		Miss(words) => if (shown.any(|{ node, .. }| says(node, words))) Err("something says it") else Ok(Saw)
 	}
@@ -249,6 +268,8 @@ step_parts = |step|
 		OpenTab(title) => ["open-tab", title]
 		Swipe({ card, to }) => ["swipe-${side_word(to)}", card]
 		Answer(words) => ["answer", words]
+		Arrive(First) => ["arrive", "first"]
+		Arrive(Last) => ["arrive", "last"]
 		See(words) => ["see", words]
 		Miss(words) => ["miss", words]
 	}
@@ -322,4 +343,5 @@ expect tried([Miss("Ask")]) == Err("t: miss Ask: something says it")
 expect tried([Turn({ toggle: "on", to: Off })]) == Err("t: turn-off on: it is there already")
 expect tried([OpenTab("Three")]) == Err("t: open-tab Three: there is no such tab")
 expect tried([Answer("Yes")]) == Err("t: answer Yes: it is not on the screen")
+expect tried([Arrive(First)]) == Err("t: arrive first: this test's answers are not held back: use UiTest.run_slowly")
 expect UiTest.sent([{ name: "a", steps: [Tap("b"), See("c")] }, { name: "d", steps: [] }]) == "a\u(1e)tap\u(1f)b\u(1e)see\u(1f)c\u(1d)d"

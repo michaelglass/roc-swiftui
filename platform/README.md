@@ -318,6 +318,30 @@ expect {
 	Tour.tests.map(tried).all(|end| end.is_ok())
 }
 ```
+   `UiTest.run_slowly` holds every answer back until a step says `Arrive`, so a test can do things while the
+   app waits:
+<!-- snippet: platform/examples/shopping/phone/main.roc#slow-test -->
+```roc
+# The server is slow, and the person types meanwhile: what they typed stays, and they can add it once it answers.
+expect {
+	test = {
+		name: "typing while the server is slow",
+		steps: [
+			See("Asking the server"),
+			Type({ into: "typed", words: "Tea" }),
+			Arrive(First),
+			See("Up to date"),
+			See("Tea"),
+			Miss("Milk"),
+			Tap("add"),
+			See("Asking the server"),
+			Arrive(First),
+			See("Up to date"),
+		],
+	}
+	UiTest.run_slowly(test, FakeHost.slowly(init(), program, [responded(200, "[]")])).is_ok()
+}
+```
    The same tests run on a simulator, by real taps, from
    [`RocUITests.swift`](../packages/ui/uitest/RocUITests.swift) in the app's UI test target.
    [`ui-tests.roc`](examples/gallery/ui-tests.roc) writes them out for it, and

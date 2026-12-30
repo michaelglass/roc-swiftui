@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- feat: `FakeHost.slowly` holds an app's answers back in a UI test until a step says each arrives, so a test
+  can do things while the app waits.
 - feat!: an app lists the websites it may send requests to: `program.websites` is `Only(["https://example.com"])`,
   `Only([])` for none, or `Anywhere`. A request to another is answered `NotListed` and never sent. A redirect to
   another site is the answer, with its 3xx status, unless the app may go `Anywhere`. `Http.Failure` has

@@ -14,6 +14,7 @@ import pf.Job
 import pf.Subscription
 import shared.Shopping
 import ui.Draw
+import ui.UiTest
 import view.View
 
 ## `items` is the list the server last sent.
@@ -111,3 +112,35 @@ names = |model| model.items.map(|item| item.name())
 expect names(FakeHost.settled(init(), program, [responded(200, "[\"Tea\",\"Milk\"]")])) == ["Tea", "Milk"]
 expect FakeHost.settled(init(), program, [responded(200, "tea")]).server == Unreachable("The server sent something else than a list")
 expect FakeHost.settled(init(), program, [responded(500, "")]).server == Unreachable("The server said 500")
+
+# readme: slow-test
+# The server is slow, and the person types meanwhile: what they typed stays, and they can add it once it answers.
+expect {
+	test = {
+		name: "typing while the server is slow",
+		steps: [
+			See("Asking the server"),
+			Type({ into: "typed", words: "Tea" }),
+			Arrive(First),
+			See("Up to date"),
+			See("Tea"),
+			Miss("Milk"),
+			Tap("add"),
+			See("Asking the server"),
+			Arrive(First),
+			See("Up to date"),
+		],
+	}
+	UiTest.run_slowly(test, FakeHost.slowly(init(), program, [responded(200, "[]")])).is_ok()
+}
+
+# readme: end
+
+# It asks once at a time: a second tap while it waits does nothing, and no more answers are out than questions.
+expect {
+	twice = { name: "twice", steps: [Type({ into: "typed", words: "Tea" }), Arrive(First), Arrive(First)] }
+	match UiTest.run_slowly(twice, FakeHost.slowly(init(), program, [responded(200, "[]")])) {
+		Ok(_) => Bool.False
+		Err(why) => why == "twice: arrive first: the app waits for no answer"
+	}
+}

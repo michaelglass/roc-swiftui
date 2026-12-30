@@ -65,6 +65,46 @@ FakeHost := [].{
 				FakeHost.answered(effect, program, answers).fold(so_far, |before, msg| FakeHost.settled((program.update)(before, msg), program, answers)),
 		)
 
+	## An app whose answers are held back: its model, and what it has asked and not heard, oldest first.
+	Slow(model, msg) :: { model : model, waiting : List(Effect(msg)) }.{
+
+		## The model as it stands.
+		model : FakeHost.Slow(model, msg) -> model
+		model = |slow| slow.model
+	}
+
+	## Tests and the platform only (`platform/scripts/leave-unforged.sh`): the app from `turn` on, for
+	## `UiTest.run_slowly`: each question waits until a step has its answer `Arrive`, made as `answers` say. A
+	## job replaced or stopped waits no more, as on a phone. A wait (`Job.after`) is over when it arrives.
+	slowly : (model, List(Effect(msg))), { update : model, msg -> (model, List(Effect(msg))), view : model -> view, websites : Http.Websites, ..others }, List(FakeHost.Answer) -> { model : FakeHost.Slow(model, msg), view : FakeHost.Slow(model, msg) -> view, hear : FakeHost.Slow(model, msg), msg -> FakeHost.Slow(model, msg), arrive : FakeHost.Slow(model, msg), [First, Last] -> Try(FakeHost.Slow(model, msg), Str) }
+	slowly = |(first, asked), program, answers| {
+		hears = |slow, msg| {
+			(next, more) = (program.update)(slow.model, msg)
+			{ model: next, waiting: waiting_after(slow.waiting, more) }
+		}
+		{
+			model: { model: first, waiting: waiting_after([], asked) },
+			view: |slow| (program.view)(slow.model),
+			hear: hears,
+			arrive: |slow, which| {
+				found =
+					match which {
+						First => slow.waiting.first()
+						Last => slow.waiting.last()
+					}
+				rest =
+					match which {
+						First => slow.waiting.drop_first(1)
+						Last => slow.waiting.drop_last(1)
+					}
+				match found {
+					Ok(effect) => Ok(FakeHost.answered(effect, program, answers).fold({ model: slow.model, waiting: rest }, hears))
+					Err(_) => Err("the app waits for no answer")
+				}
+			},
+		}
+	}
+
 	## Something that happens for a subscription to hear: `FakeHost.returned`, `FakeHost.passed`,
 	## `FakeHost.said` or `FakeHost.ended`.
 	Event :: { happened : Subscription.Happened }
@@ -128,6 +168,18 @@ FakeHost := [].{
 			_ => SomethingElse
 		}
 }
+
+## What waits for an answer once `more` is asked: a job of `waiting` that one of them replaces or stops waits
+## no more, and an effect with no answer never does.
+waiting_after : List(Effect(msg)), List(Effect(msg)) -> List(Effect(msg))
+waiting_after = |waiting, more| not_replaced(waiting.concat(more)).keep_if(is_answered)
+
+is_answered : Effect(msg) -> Bool
+is_answered = |effect|
+	match Effect.asked(effect) {
+		OpenSettings | Stop(_) | Move(_) | Tell(_) => Bool.False
+		_ => Bool.True
+	}
 
 ## The effects but for the jobs a later one of the same turn replaces or stops.
 not_replaced : List(Effect(msg)) -> List(Effect(msg))

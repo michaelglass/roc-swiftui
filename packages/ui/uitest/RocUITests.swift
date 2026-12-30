@@ -73,6 +73,7 @@ final class RocUITests: XCTestCase {
         case ("see", 2): _ = try there(saying(step[1], app))
         case ("miss", 2):
             guard saying(step[1], app).waitForNonExistence(timeout: 5) else { throw Failed(why: "something says it") }
+        case ("arrive", 2): throw Failed(why: "answers are held back only in roc test")
         default: throw Failed(why: "this host knows no such step")
         }
     }
