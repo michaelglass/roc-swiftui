@@ -541,7 +541,8 @@ Draw.drawing_tapped(
 
 `roc-swiftui run-mac <folder>` builds the same app for this Mac (macOS 15 or later) and opens it in
 one window. It reads `Info-mac.plist` in place of `Info.plist`, and signs with `Entitlements-mac.plist`,
-if the app has them. A file is picked in the open panel, and `Effect.open_settings` opens System
+if the app has them. This needs no Xcode, unless the app has Swift of its own or is built with `OPT=speed`: a
+release carries its Swift compiled, and Roc links your app to it. A file is picked in the open panel, and `Effect.open_settings` opens System
 Settings at its privacy page.
 
 ## Tests

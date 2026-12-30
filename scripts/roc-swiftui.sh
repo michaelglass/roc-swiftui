@@ -15,7 +15,7 @@ roc-swiftui $version: iPhone and Mac apps in Roc, drawn by SwiftUI.
   roc-swiftui build-mac <folder> <app bundle>  build it for this Mac
   roc-swiftui project <folder>                 make an Xcode project, for your iPhone (needs XcodeGen)
   roc-swiftui upgrade <folder>                 move it to this release, $version
-Needs an Apple silicon Mac and Xcode.
+Needs an Apple silicon Mac (macOS 15 or later), and Xcode for iPhone apps and apps with Swift of their own.
 USAGE
     exit 2
 }

@@ -48,7 +48,7 @@ struct InfoPlist {
 }
 
 /// A native service the platform offers.
-enum Service: CaseIterable {
+enum Service: String, CaseIterable {
     case addressBook, dates, fileImport, http, notifications, settings, storage
 
     /// The Info.plist keys whose words iOS shows when this service asks the person: none for a

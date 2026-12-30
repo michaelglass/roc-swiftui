@@ -90,6 +90,7 @@ make() {
     cp roc/NIGHTLY "$p/roc/"
     cp -R LICENSE LICENSES "$p/"
     printf 'version %s\nui %s\nview %s\n' "$version" "$ui" "$view" > "$p/RELEASE"
+    bash scripts/ready-mac.sh "$p"
     platform=$(bundle platform "$p") || exit 1
     platform=$url/$platform
 

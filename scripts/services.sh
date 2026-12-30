@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # The Swift of the native services an app uses, and of no other:
 #   scripts/services.sh <archive> <folder>
+#   scripts/services.sh names <archive>       only their names, one a line
 # Each effect that needs iOS calls the host's empty function for its service (platform/Service.roc), and Roc
 # drops what the app cannot reach. So the calls left in the app's archive (`roc build`'s, for macOS or iOS) name
 # the services it uses. <folder>, which is made, or emptied of an earlier run's files, gets a link to each one's
@@ -8,8 +9,6 @@
 # platform/host.
 set -euo pipefail
 root="$(cd "$(dirname "$0")/.." && pwd)"
-archive=${1:?usage: services.sh <archive> <folder>}
-folder=${2:?usage: services.sh <archive> <folder>}
 live="$root/platform/live"
 
 stop() {
@@ -17,9 +16,21 @@ stop() {
     exit 1
 }
 
-# The calls the archive leaves to the host: `_roc_uses_address_book` is AddressBook.
-symbols=$(nm -u "$archive") || stop "cannot read $archive"
-used=$(sed -n 's/^_roc_uses_//p' <<< "$symbols" | sort -u | perl -pe 's/(?:^|_)([a-z])/\U$1/g')
+# `names archive`: the calls the archive leaves to the host: `_roc_uses_address_book` is AddressBook. Read as bytes:
+# a Mac without Xcode has no `nm`.
+names() {
+    [ -s "$1" ] || stop "cannot read $1"
+    perl -0777 -ne 'my %used; $used{$1} = 1 while /\b_roc_uses_([a-z_]+)/g; for (sort keys %used) { s/(?:^|_)([a-z])/\U$1/g; print "$_\n" }' "$1"
+}
+
+[ $# -eq 2 ] || stop "usage: services.sh <archive> <folder>, or services.sh names <archive>"
+if [ "$1" = names ]; then
+    names "$2"
+    exit
+fi
+archive=$1
+folder=$2
+used=$(names "$archive")
 
 mkdir -p "$folder"
 rm -f "$folder"/Live*.swift

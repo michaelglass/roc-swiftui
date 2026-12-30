@@ -91,7 +91,8 @@ More in [`platform/examples`](platform/examples):
 
 ## Getting started
 
-You need an Apple silicon Mac and Xcode.
+You need an Apple silicon Mac, and Xcode for iPhone apps. A Mac app needs only the first two steps, then
+`roc-swiftui run-mac my-app`.
 
 1. Download [`roc-swiftui`](https://github.com/michaelglass/roc-swiftui/releases/latest/download/roc-swiftui),
    make it runnable (`chmod +x roc-swiftui`) and put it on your path.

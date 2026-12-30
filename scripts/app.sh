@@ -17,7 +17,9 @@
 #                                               open it, pick your team and press Run (needs XcodeGen);
 #                                               with Entitlements.plist and Assets.xcassets (its
 #                                               icon, AppIcon) if the app has them
-# Needs Xcode. `OPT=speed` builds the app optimised (`project` always does so with the Roc half).
+# Needs Xcode, but for new, check, test, and a Mac app on a release with no Swift of its own: that release
+# carries the Swift compiled (scripts/ready-mac.sh), and Roc puts the app together. `OPT=speed` builds the app
+# optimised, which for a Mac app takes Xcode (`project` always does so with the Roc half).
 set -euo pipefail
 root="$(cd "$(dirname "$0")/.." && pwd)"
 # The platform's main.roc: at the top of a release's package, as Roc has it, and in platform/ here.
@@ -164,6 +166,62 @@ build() {
     codesign -s - "$app" 2> /dev/null
 }
 
+# `needs_xcode why`: stops unless Xcode is there.
+needs_xcode() { xcrun --sdk macosx --show-sdk-path > /dev/null 2>&1 || stop "$1 needs Xcode, from the App Store"; }
+
+# `ready_mac folder work app`: the program and Info.plist of a Mac app in the bundle `app`, by Roc alone, from
+# the Swift this release carries. That Swift has every service, so the Info.plist says which ones the app's Roc uses.
+ready_mac() {
+    local folder=$1 work=$2 app=$3 name at=0
+    roc build --opt=dev --target=arm64mac --output="$work/app.a" "$folder/main.roc" > /dev/null
+    /usr/libexec/PlistBuddy -c "Delete RocServices" "$app/Contents/Info.plist" > /dev/null 2>&1 || true
+    /usr/libexec/PlistBuddy -c "Add RocServices array" "$app/Contents/Info.plist"
+    while IFS= read -r name; do
+        [ -n "$name" ] || continue
+        /usr/libexec/PlistBuddy -c "Add RocServices:$at string $(perl -pe 's/^(.)/\l$1/' <<< "$name")" "$app/Contents/Info.plist"
+        at=$((at + 1))
+    done <<< "$(bash "$root/scripts/services.sh" names "$work/app.a")"
+    # The same platform, whose Mac app is a program instead of an archive.
+    roc build --opt=dev --target=arm64mac --replace-dep "${PLATFORM_URL:?}" "$root/mac.roc" \
+        --output="$work/program" "$folder/main.roc" > /dev/null
+    made_for "$work/program"
+    mv "$work/program" "$app/Contents/MacOS/$(plist "$app/Contents" CFBundleExecutable)"
+}
+
+# `made_for program`: writes in a program what Roc's linker leaves out: the macOS it needs and the one it is made for,
+# as RELEASE has them (the linker says 11.0 for both, and SwiftUI would draw the app as it did then), and an id
+# of its own, which macOS asks of a program made for a recent one.
+made_for() {
+    MACOS=$(of_release macos) perl -MDigest::MD5=md5 -0777 -pi -e '
+        sub stop { die "app.sh: the program Roc linked $_[0]\n" }
+        my ($needs, $for) = map { my @part = (split(/\./), 0, 0); $part[0] << 16 | $part[1] << 8 | $part[2] } split / /, $ENV{MACOS};
+        # A Mach-O file: a header of 32 bytes, then its load commands, each its kind and its length first.
+        my ($magic, $count, $length) = unpack "V x12 V V", $_;
+        $magic == 0xfeedfacf or stop("is not one for a Mac");
+        my ($at, $first, $build, $id) = (32, length);
+        for my $command (1 .. $count) {
+            my ($kind, $size) = unpack "V V", substr $_, $at, 8;
+            $build = $at if $kind == 0x32;
+            $id = 1 if $kind == 0x1b;
+            if ($kind == 0x19) {
+                # A segment: its sections say where the code starts, so where the commands must end.
+                for my $section (0 .. unpack("V", substr $_, $at + 64, 4) - 1) {
+                    my $offset = unpack "V", substr $_, $at + 72 + 80 * $section + 48, 4;
+                    $first = $offset if $offset && $offset < $first;
+                }
+            }
+            $at += $size;
+        }
+        defined $build or stop("does not say its macOS");
+        substr($_, $build + 12, 8) = pack "V V", $needs, $for;
+        unless ($id) {
+            $at + 24 <= $first && substr($_, $at, 24) !~ /[^\0]/ or stop("has no room for its id");
+            my $own = md5($_);
+            substr($_, $at, 24) = pack("V V", 0x1b, 24) . $own;
+            substr($_, 16, 8) = pack "V V", $count + 1, $length + 24;
+        }' "$1"
+}
+
 build_mac() {
     local folder app=$2 work info sign=()
     folder=$(folder_of "$1")
@@ -173,7 +231,6 @@ build_mac() {
     work=$(mktemp -d)
     # shellcheck disable=SC2064 # the folder as it is now
     trap "rm -rf '$work'" EXIT
-    roc_half "$folder" "$work" "${OPT:-dev}" mac
     rm -rf "$app"
     mkdir -p "$app/Contents/MacOS"
     cp "$info" "$app/Contents/Info.plist"
@@ -183,7 +240,13 @@ build_mac() {
         /usr/libexec/PlistBuddy -c "Delete CFBundleIconFile" "$app/Contents/Info.plist" 2> /dev/null || true
         /usr/libexec/PlistBuddy -c "Add CFBundleIconFile string AppIcon" "$app/Contents/Info.plist"
     fi
-    compile "$folder" mac "$work" "$app/Contents/MacOS/$(plist "$app/Contents" CFBundleExecutable)"
+    if [ -f "$root/mac.roc" ] && [ "${OPT:-dev}" = dev ] && [ -z "$(own_files "$folder" mac)" ]; then
+        ready_mac "$folder" "$work" "$app"
+    else
+        needs_xcode "a Mac app with Swift of its own, or optimised, or on a checkout"
+        roc_half "$folder" "$work" "${OPT:-dev}" mac
+        compile "$folder" mac "$work" "$app/Contents/MacOS/$(plist "$app/Contents" CFBundleExecutable)"
+    fi
     # Signed for this Mac alone: enough to run it here.
     codesign --force -s - ${sign[@]+"${sign[@]}"} "$app" 2> /dev/null
 }

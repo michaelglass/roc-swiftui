@@ -48,5 +48,36 @@ echo "ok it builds for the simulator and for this Mac"
 [ "$(/usr/libexec/PlistBuddy -c "Print CFBundleIconFile" mac.app/Contents/Info.plist)" = AppIcon ] && [ -f mac.app/Contents/Resources/AppIcon.icns ] || fail "its icon is not in the Mac app"
 echo "ok its own icon is in the Mac app"
 
+# Apple's command line tools (swiftc, clang, nm, xcrun) all look for Xcode where this says, and stop if it is not there.
+no_xcode() { DEVELOPER_DIR="$work/no xcode" "$@"; }
+if no_xcode xcrun --find swiftc > /dev/null 2>&1; then fail "Xcode is still found"; fi
+no_xcode "$new" new bare "Bare" > /dev/null
+no_xcode "$new" test bare > /dev/null || fail "without Xcode its tests do not run"
+# In no one's way while it is open.
+/usr/libexec/PlistBuddy -c "Add LSUIElement bool true" bare/Info.plist
+no_xcode "$new" build-mac bare "$work/bare.app" || fail "it does not build for this Mac without Xcode"
+codesign --verify bare.app || fail "the app made without Xcode is not signed"
+otool -l bare.app/Contents/MacOS/Bare | grep -A4 LC_BUILD_VERSION | grep -q "minos 15.0" || fail "it does not say which macOS it needs"
+bare.app/Contents/MacOS/Bare > bare.log 2>&1 & opened=$!
+sleep 5
+kill "$opened" 2> /dev/null || { cat bare.log; fail "the app made without Xcode does not stay open"; }
+wait "$opened" 2> /dev/null || true
+echo "ok without Xcode a new app is made, tested, built for this Mac, and opens"
+
+# An example that keeps something, on the release.
+cp -R "$root/platform/examples/kept" kept
+mkdir -p kept && cp bare/Info.plist kept/Info.plist
+PF=$(sed -n 's/.*platform "\([^"]*\)".*/\1/p' bare/main.roc) UI=$(grep -oE 'http[^"]*/ui-[^"]*' bare/main.roc) VIEW=$(grep -oE 'http[^"]*/view-[^"]*' bare/main.roc) \
+    perl -pi -e 's{"[./]+/main\.roc"}{"$ENV{PF}"} if /platform "/; s{"[./]+/packages/ui/roc/main\.roc"}{"$ENV{UI}"}; s{"[./]+/packages/view/roc/main\.roc"}{"$ENV{VIEW}"}' kept/main.roc
+no_xcode "$new" build-mac kept "$work/kept.app" || fail "an app that keeps something does not build without Xcode"
+[ "$(plutil -extract RocServices json -o - kept.app/Contents/Info.plist)" = '["storage"]' ] || fail "its Info.plist does not name the one service it uses"
+[ "$(plutil -extract RocServices json -o - bare.app/Contents/Info.plist)" = '[]' ] || fail "an app that uses no service names some"
+echo "ok without Xcode an app is started with the services it uses"
+
+mkdir bare/mac && echo "import SwiftUI" > bare/mac/Own.swift
+if said=$(no_xcode "$new" build-mac bare "$work/own.app" 2>&1); then fail "an app with Swift of its own was built without Xcode"; fi
+grep -q "needs Xcode" <<< "$said" || fail "it said: $said"
+echo "ok an app with Swift of its own is told it needs Xcode"
+
 "$new" check "$root/platform/template" > /dev/null
 echo "ok an app on a checkout is built by that checkout"
