@@ -51,6 +51,11 @@ Draw := [].{
 	box : Ui.BoxProps, View(msg) -> View(msg)
 	box = |props, content| element("ui-box", Ui.box_attrs(props), [content])
 
+	## `front` over `behind`, which reaches the edges of the screen, under the safe areas: controls over a
+	## camera's picture, say. The two take all the room they are offered.
+	layered : { behind : View(msg), front : View(msg) } -> View(msg)
+	layered = |{ behind, front }| element("ui-layered", [], [behind, front])
+
 	## `content` in a vertical scroll.
 	scroll : Elements.ScrollProps, View(msg) -> View(msg)
 	scroll = |props, content| Elements.scroll(props, [content])

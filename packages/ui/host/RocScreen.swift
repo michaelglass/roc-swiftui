@@ -134,11 +134,17 @@ private struct RocElementView: View {
             .padding(props.padding.swiftUI)
             .roc(props.frame, aligned: props.alignment.swiftUI)
             .background { props.filled }
+            .background { props.behind }
             .overlay { props.outline }
             .opacity(props.opacity)
             .spokenAsOne(props.spoken)
             .testID(props.testID)
             .presenting(children, event: event)
+        case .layered(let behind, let front):
+            RocElementView(child: front, event: event)
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .background { RocElementView(child: behind, event: event).ignoresSafeArea() }
+                .presenting([behind, front], event: event)
         case .scroll(let props, let children):
             RocScroll(props: props, children: children, event: event)
         case .text(let props, let text):
@@ -833,6 +839,14 @@ extension EnvironmentValues {
 }
 
 extension BoxProps {
+    /// What is behind the box, seen through its shape.
+    @ViewBuilder fileprivate var behind: some View {
+        switch backdrop {
+        case .frosted: shape.fill(.regularMaterial)
+        case nil: EmptyView()
+        }
+    }
+
     /// The box's fill on its shape: a square box's (a screen's background) reaches under the safe
     /// areas where it meets them; a rounded box's or a capsule's stays within them.
     @ViewBuilder fileprivate var filled: some View {

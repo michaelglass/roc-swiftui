@@ -4,6 +4,8 @@
 
 - feat: draw shapes on a plan in units of the app's own, and hear where it is tapped (`Draw.drawing`,
   `Draw.drawing_tapped`); a UI test taps one with `TapAt`.
+- feat: views over one that reaches the screen's edges (`Draw.layered`), and a box that blurs what is behind it
+  (`backdrop: Frosted`).
 - perf: a drawing of thousands of places is read in under half the time.
 - feat: place a SwiftUI view of the app's own (`Draw.native`, `Draw.native_heard`; `RocScreen` takes
   the `NativeViews`).

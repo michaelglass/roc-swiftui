@@ -195,7 +195,14 @@ Ui := [].{
 
 		## Added: how much of the box shows over what is behind it.
 		opacity : Opacity ?? Default,
+
+		## Added: what is behind the box, seen through it: as it is, or blurred, as through frosted glass (the
+		## system's material, which follows light and dark mode), under the fill.
+		backdrop : Backdrop ?? AsItIs,
 	}
+
+	## Added: how what is behind a box is seen through it. `AsItIs` sends no attribute.
+	Backdrop : [AsItIs, Frosted]
 
 	## Added: how much of an element shows over what is behind it: `Default`, all of it, which
 	## sends no attribute; or a percent of it (generated: Values.roc).
@@ -571,6 +578,7 @@ Ui := [].{
 		Name,
 		Number,
 		Opacity,
+		Backdrop,
 		OpeningHeight,
 		Overflow,
 		Padding,
@@ -644,6 +652,7 @@ Ui := [].{
 				Name => "name"
 				Number => "number"
 				Opacity => "opacity"
+				Backdrop => "backdrop"
 				OpeningHeight => "opening-height"
 				Overflow => "overflow"
 				Padding => "padding"
@@ -788,6 +797,7 @@ Ui := [].{
 			.concat(spoken_attrs(p.spoken))
 			.concat(Ui.test_attrs(p.test_id))
 			.concat(Ui.sent(Opacity, Values.opacity_word(p.opacity)))
+			.concat(backdrop_attrs(p.backdrop))
 
 	## Added: a `text`'s attributes (a `clock`'s after its `counts`).
 	text_attrs : TextProps -> List(Ui.Attr)
@@ -954,6 +964,13 @@ spoken_attrs = |spoken|
 	match spoken {
 		AsShown => []
 		Spoken(words) => [(Label, words)]
+	}
+
+backdrop_attrs : Ui.Backdrop -> List(Ui.Attr)
+backdrop_attrs = |backdrop|
+	match backdrop {
+		AsItIs => []
+		Frosted => [(Backdrop, "frosted")]
 	}
 
 bezel_attrs : Ui.Bezel -> List(Ui.Attr)
@@ -1344,4 +1361,5 @@ expect Ui.alert_attrs({ title: "Discard this draft?", message: "Nothing in it wi
 expect Ui.sent(Opacity, Values.opacity_word(Default)) == []
 expect Ui.sent(Opacity, Values.opacity_word(Translucent(test_percent(40)))) == [(Opacity, "translucent:40")]
 expect Ui.box_attrs({ opacity: Translucent(test_percent(50)) }).last() == Ok((Opacity, "translucent:50"))
-expect Ui.box_attrs({}).any(|(name, _)| name == Opacity) == Bool.False
+expect Ui.box_attrs({}).any(|(name, _)| name == Opacity or name == Backdrop) == Bool.False
+expect Ui.box_attrs({ backdrop: Frosted }).last() == Ok((Backdrop, "frosted"))
