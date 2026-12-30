@@ -486,6 +486,7 @@ private struct RocButton: View {
         case .pill(let fill, let ink, .regular):
             // A header's action: a subheadline on a capsule as wide as its title, 44 points high.
             props.button(title, action: tap)
+                .noBezelOfItsOwn()
                 .font(.system(.subheadline, design: .rounded, weight: .bold))
                 .padding(.horizontal, 18)
                 .frame(minHeight: 44)
@@ -528,10 +529,22 @@ private struct RocButton: View {
             props.button(action: tap) {
                 Image(systemName: symbol).roc(props.frame, aligned: .center)
             }
+            .noBezelOfItsOwn()
             .foregroundStyle(ink.color)
             .accessibilityLabel(title)
             .testID(props.testID)
         }
+    }
+}
+
+extension View {
+    /// Buttons without the bezel a Mac gives each by itself, which an iPhone does not.
+    fileprivate func noBezelOfItsOwn() -> some View {
+        #if os(iOS)
+            self
+        #else
+            buttonStyle(.borderless)
+        #endif
     }
 }
 
