@@ -101,7 +101,7 @@ func launched(
 ) async -> (RocApp, Shown) {
     let shown = Shown()
     let app = RocApp(
-        services: .fake(addressBook: .made(contacts), settings: .made(settings), fileImport: .made(files)),
+        services: Services(addressBook: .made(contacts), fileImport: .made(files), settings: .made(settings)),
         roc: roc, info: info, draw: shown.apply, move: shown.move)
     await app.idle()
     return (app, shown)
@@ -109,15 +109,20 @@ func launched(
 
 @MainActor
 func run() async {
+    /// What is wrong with an Info.plist holding `list`, for an app with `uses`; `nil` for nothing.
+    func wrong(_ uses: [Service], _ list: [String: Any]) -> String? {
+        do throws(InfoPlist.Mistake) { try InfoPlist(list).check(words: uses.flatMap(\.usageKeys)) } catch {
+            return error.what
+        }
+        return nil
+    }
+    let wordless = "has no NSContactsUsageDescription: add the words iOS shows when the app asks"
     check(
         "the address book's words are its Info.plist key, found only as words; the rest need none",
-        Service.missingUsage([.addressBook, .settings, .fileImport, .storage, .dates], in: info).isEmpty
-            && Service.missingUsage([.addressBook], in: [:]) == ["NSContactsUsageDescription"]
-            && Service.missingUsage([.addressBook], in: ["NSContactsUsageDescription": ""])
-                == ["NSContactsUsageDescription"]
-            && Service.missingUsage([.addressBook], in: ["NSContactsUsageDescription": 1])
-                == ["NSContactsUsageDescription"]
-            && Service.missingUsage([.settings, .fileImport, .storage, .dates], in: [:]).isEmpty)
+        wrong(Service.allCases, info) == nil && wrong([.addressBook], [:]) == wordless
+            && wrong([.addressBook], ["NSContactsUsageDescription": ""]) == wordless
+            && wrong([.addressBook], ["NSContactsUsageDescription": 1]) == wordless
+            && wrong(Service.allCases.filter { $0 != .addressBook }, [:]) == nil)
     do {
         let contacts = FakeAddressBook(.full, reading: .contacts([ada, nameless]))
         let (_, shown) = await launched(contacts)
@@ -222,14 +227,14 @@ func run() async {
             return service
         }
         let app = RocApp(
-            services: .fake(
+            services: Services(
                 addressBook: .made(noted("addressBook", FakeAddressBook(.denied))),
-                settings: .made(noted("settings", FakeSettings())),
-                fileImport: .made(noted("fileImport", FakeFileImport()))),
+                fileImport: .made(noted("fileImport", FakeFileImport())),
+                settings: .made(noted("settings", FakeSettings()))),
             roc: roc, info: info, draw: Shown().apply, move: { _ in })
         check(
             "a launch makes every service in the app, asked for yet or not",
-            made == ["addressBook", "settings", "fileImport"], "\(made)")
+            made == ["addressBook", "fileImport", "settings"], "\(made)")
         await app.idle()
     }
     do {
@@ -237,7 +242,7 @@ func run() async {
         let before = contacts_live_blocks()
         let contacts = FakeAddressBook(.notDetermined, prompt: .leftUp)
         var app: RocApp? = RocApp(
-            services: .fake(addressBook: .made(contacts)),
+            services: Services(addressBook: .made(contacts)),
             roc: roc, info: info, draw: Shown().apply, move: { _ in })
         await app?.idle()
         app?.event([0, 1], "action")
@@ -252,7 +257,7 @@ func run() async {
         let before = contacts_live_blocks()
         let files = FakeFileImport(.leftUp)
         var app: RocApp? = RocApp(
-            services: .fake(addressBook: .made(FakeAddressBook(.denied)), fileImport: .made(files)),
+            services: Services(addressBook: .made(FakeAddressBook(.denied)), fileImport: .made(files)),
             roc: roc, info: info, draw: Shown().apply, move: { _ in })
         await app?.idle()
         app?.event([1, 0], "action")
@@ -360,14 +365,17 @@ func filesOpened() async {
             files.opened == [vcard] && files.picks == 0 && shown.texts == denied + [said],
             "opened \(files.opened), shows \(shown.texts)")
     }
+    /// What is wrong with an app that takes `taken` and whose Info.plist holds `list`; `nil` for nothing.
+    func wrong(_ taken: [String], _ list: [String: Any]) -> String? {
+        do throws(InfoPlist.Mistake) { _ = try Opening(taken: taken, in: InfoPlist(list)) } catch { return error.what }
+        return nil
+    }
+    let differ = "CFBundleDocumentTypes do not match program.opening: "
     check(
         "the document types taken must be those Info.plist declares, each way",
-        FileImport.documentTypeMismatches(["public.vcard"], in: info).isEmpty
-            && FileImport.documentTypeMismatches([], in: [:]).isEmpty
-            && FileImport.documentTypeMismatches(["public.vcard"], in: [:]) == [
-                "public.vcard is taken but not declared"
-            ]
-            && FileImport.documentTypeMismatches([], in: info) == ["public.vcard is declared but not taken"])
+        wrong(["public.vcard"], info) == nil && wrong([], [:]) == nil
+            && wrong(["public.vcard"], [:]) == differ + "public.vcard is taken but not declared"
+            && wrong([], info) == differ + "public.vcard is declared but not taken")
     /// An Info.plist declaring `types` as one document type, or by extension only (`extensions`).
     func declaring(_ types: [String], extensions: [String] = []) -> [String: Any] {
         let entry: [String: Any] =
@@ -378,20 +386,15 @@ func filesOpened() async {
     }
     check(
         "document types match ignoring case, and by conformance: a declared type taken through a wider one",
-        FileImport.documentTypeMismatches(["public.vcard"], in: declaring(["Public.VCard"])).isEmpty
-            && FileImport.documentTypeMismatches(["public.text"], in: declaring(["public.vcard"])).isEmpty
-            && FileImport.documentTypeMismatches(["public.vcard"], in: declaring(["public.text"])) == [
-                "public.vcard is taken but not declared", "public.text is declared but not taken",
-            ]
-            && FileImport.documentTypeMismatches(["com.example.unknown"], in: declaring(["COM.example.Unknown"]))
-                .isEmpty
-    )
+        wrong(["public.vcard"], declaring(["Public.VCard"])) == nil
+            && wrong(["public.text"], declaring(["public.vcard"])) == nil
+            && wrong(["public.vcard"], declaring(["public.text"])) == differ
+                + "public.vcard is taken but not declared; public.text is declared but not taken"
+            && wrong(["com.example.unknown"], declaring(["COM.example.Unknown"])) == nil)
     check(
         "a document type declared by extension only is refused, by name",
-        FileImport.documentTypeMismatches(["public.vcard"], in: declaring([], extensions: ["vcf"])) == [
-            "public.vcard is taken but not declared",
-            "Cards is declared by extension only: declare its LSItemContentTypes",
-        ])
+        wrong(["public.vcard"], declaring([], extensions: ["vcf"]))
+            == "CFBundleDocumentTypes: Cards is declared by extension only: declare its LSItemContentTypes")
 }
 
 /// Files read as the live picker and "Open in" read them (`FileReading`): whole, a package

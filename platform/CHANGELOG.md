@@ -5,7 +5,8 @@
 - feat!: an app is built with only the native services it uses, worked out from its effects. Remove `services`
   from `program`. An app that takes files opened into it says so with `FileImport.takes(…)` (was `Takes(…)`).
   `FakeHost.answered` no longer takes the `program`. A host of your own runs `scripts/services.sh` on the archive,
-  which writes `Services.live()`, and `Services` takes each service as `.made(…)` or `.left`.
+  which writes `Services.live()`; the live services are in `live/`. `Services` takes each service the app
+  uses as `.made(…)`. `Effect` and `Job` are opaque, so an effect always has its own service.
 - feat: bring a service of the app's own, in Swift (the host's `NativeService`): listen to it as a job
   (`Job.listen`) and tell it things (`Effect.tell`). `Services` takes a `native`, and `FakeHost` an answer
   `Native`.

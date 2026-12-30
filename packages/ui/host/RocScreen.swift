@@ -267,7 +267,7 @@ private struct RocElementView: View {
     /// Sends a tap on a drawing to `route`, as `x,y`; none if Roc hears no taps there.
     private func tapping(to route: Route?) -> (@MainActor (Spot) -> Void)? {
         guard let route else { return nil }
-        return { spot in event(route, Array("\(Int(spot.x)),\(Int(spot.y))".utf8)) }
+        return { spot in event(route, Array("\(spot.x),\(spot.y)".utf8)) }
     }
 }
 

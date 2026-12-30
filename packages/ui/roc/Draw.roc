@@ -199,8 +199,11 @@ plot = |which|
 shape : Ui.Shape -> View(msg)
 shape = |which|
 	match which {
+		Area(_) => element("ui-shape-area", Ui.shape_attrs(which), [])
+		Path(_) => element("ui-shape-path", Ui.shape_attrs(which), [])
+		Squares(_) => element("ui-shape-squares", Ui.shape_attrs(which), [])
+		Dots(_) => element("ui-shape-dots", Ui.shape_attrs(which), [])
 		Words(words, _) => element("ui-shape-words", Ui.shape_attrs(which), [Text(words)])
-		_ => element(Ui.shape_tag(which), Ui.shape_attrs(which), [])
 	}
 
 ## A tab bar's tab.

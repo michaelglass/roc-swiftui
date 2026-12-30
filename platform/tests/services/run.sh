@@ -47,5 +47,5 @@ if "$root/scripts/services.sh" "$work/moon.a" "$work/moon" 2> "$work/moon.log"; 
     echo "FAIL a service it does not know was taken"
     exit 1
 fi
-grep -q "uses MoonPhase, which this script does not know" "$work/moon.log"
+grep -q "uses MoonPhase, which has no .*/LiveMoonPhase.swift" "$work/moon.log"
 echo "ok a service it does not know is refused, by name"

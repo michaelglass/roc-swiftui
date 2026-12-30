@@ -3,7 +3,7 @@
 #   platform/tests/harness.sh <example> [live service file…]
 # <example> is one of platform/examples, or a test's own app (platform/tests/<example>/main.roc).
 # The example's Roc tests, then the app built, its glue generated and the platform's host compiled
-# with the contacts test's fakes, the live services named (files of platform/host) and the test's
+# with the contacts test's fakes, the live services named (files of platform/live) and the test's
 # own Harness/main.swift (platform/tests/<example>), and run.
 set -euo pipefail
 name=$1
@@ -25,7 +25,7 @@ echo "ok the $name example's Roc tests"
 clang -c -Wall -Wextra -Werror "$fakes/Runtime.c" -o "$work/Runtime.o"
 clang -c -Wall -Wextra -Werror -I "$work" "$view/host/ViewDiff.c" -o "$work/ViewDiff.o"
 source "$platform/tests/host-files.sh"
-for file in "$@"; do host+=("$platform/host/$file"); done
+for file in "$@"; do host+=("$platform/live/$file"); done
 swiftc -swift-version 6 -warnings-as-errors -D DEBUG -import-objc-header "$fakes/Bridging.h" \
     -I "$work" -I "$view/host" "${host[@]}" "$platform/examples/contacts/ios/Shown.swift" "$fakes"/Fake*.swift \
     "$platform/tests/$name/Harness/main.swift" "$work/Runtime.o" "$work/ViewDiff.o" "$work/app.a" \

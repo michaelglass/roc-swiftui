@@ -57,7 +57,7 @@ func until(_ done: () -> Bool) async {
 @MainActor
 func start(_ boat: FakeBoat) -> (RocApp, Shown) {
     let shown = Shown()
-    let services = Services.fake(native: { $0 == "boat" ? boat : nil })
+    let services = Services(native: { $0 == "boat" ? boat : nil })
     return (RocApp(services: services, roc: roc, info: [:], draw: shown.apply, move: shown.move), shown)
 }
 

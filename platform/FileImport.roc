@@ -27,12 +27,28 @@ FileImport := [].{
 	## host checks at launch and stops, naming each type that differs. Types are matched as iOS
 	## matches them, ignoring case and by conformance (an app taking `public.text` takes a declared
 	## `public.vcard`); a document type declared by extension only is refused at launch.
-	Opening(msg) := [Closed, Takes({ service : Service, type : Str, more : List(Str), opened : FileImport.Opened -> msg })]
+	Opening(msg) := [Closed, Takes(FileImport.Taking(msg))]
+
+	## The files an app takes, made by `FileImport.takes`.
+	Taking(msg) :: { needs : Service.Need, type : Str, more : List(Str), opened : FileImport.Opened -> msg }.{
+
+		## The platform only: keeps the service that reads the files in the app.
+		use! : FileImport.Taking(msg) => {}
+		use! = |taking| Service.use!(taking.needs)
+
+		## The platform only: every type taken.
+		types : FileImport.Taking(msg) -> List(Str)
+		types = |taking| [taking.type].concat(taking.more)
+
+		## The platform only: a file opened into the app, as the message the app makes of it.
+		heard : FileImport.Taking(msg), FileImport.Opened -> msg
+		heard = |taking, file| (taking.opened)(file)
+	}
 
 	## Files of type `type`, and any of `more` (UTIs, as `public.vcard`), each heard as the message
 	## `opened` makes.
 	takes : { type : Str, more : List(Str), opened : FileImport.Opened -> msg } -> FileImport.Opening(msg)
-	takes = |{ type, more, opened }| Takes({ service: Service.file_import, type, more, opened })
+	takes = |{ type, more, opened }| Takes({ needs: Needs(Service.file_import), type, more, opened })
 
 	## A file opened into the app: its name and every byte, or why it could not be read (as for a
 	## picked file: over 50 MiB, a package, taken away, not reachable).

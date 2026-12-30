@@ -478,17 +478,6 @@ Ui := [].{
 	drawing_attrs : DrawingProps -> List(Ui.Attr)
 	drawing_attrs = |p| [(Across, p.across.to_u32().to_str()), (Down, p.down.to_u32().to_str())].concat(spoken_attrs(p.spoken)).concat(Ui.test_attrs(p.test_id))
 
-	## Added: a shape's element. For `Draw`.
-	shape_tag : Ui.Shape -> Str
-	shape_tag = |shape|
-		match shape {
-			Area(_) => "ui-shape-area"
-			Path(_) => "ui-shape-path"
-			Squares(_) => "ui-shape-squares"
-			Dots(_) => "ui-shape-dots"
-			Words(_, _) => "ui-shape-words"
-		}
-
 	## Added: a shape's attributes. For `Draw`.
 	shape_attrs : Ui.Shape -> List(Ui.Attr)
 	shape_attrs = |shape|

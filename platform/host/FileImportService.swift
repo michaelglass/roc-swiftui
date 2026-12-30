@@ -2,7 +2,7 @@ import Foundation
 
 /// A file brought into the app, as the generic host asks for one (`RocApp.perform`, `RocApp.open`):
 /// iOS's document picker, then what came of it; and a file opened into the app from elsewhere,
-/// read. The live one is `LiveFileImport` (iOS); tests hand a fake. Picking is the permission:
+/// read. The live one is `LiveFileImport`; tests hand a fake. Picking is the permission:
 /// there is no status to check and no Info.plist key.
 @MainActor
 protocol FileImportService {

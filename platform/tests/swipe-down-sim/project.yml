@@ -3,21 +3,10 @@ name: QueueWindow
 include: [sim.yml]
 targets:
   QueueWindow:
-    templates: [App]
-    sources:
-      - path: ROOT/platform/ios/ReadyApp.swift
-      - path: ROOT/platform/ios/ReadyNatives.swift
-      - path: ROOT/platform/examples/gallery/ios/GallerySlot.swift
-      - path: ROOT/packages/ui/host
+    templates: [App, GalleryApp]
     settings:
       base:
-        INFOPLIST_FILE: ROOT/platform/examples/gallery/ios/Info.plist
         PRODUCT_BUNDLE_IDENTIFIER: example.view-platform.queue
-        PRODUCT_NAME: GalleryExample
-        PRODUCT_MODULE_NAME: GalleryExample
-        # ReadyApp.swift holds an `@main` type.
-        OTHER_SWIFT_FLAGS: -parse-as-library
-        GENERATE_INFOPLIST_FILE: "NO"
   QueueWindowUITests:
     templates: [UITests]
     templateAttributes: { app: QueueWindow }

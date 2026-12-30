@@ -50,7 +50,7 @@ clang -c -Wall -Wextra -Werror -I "$work" "$package/host/ViewDiff.c" -o "$work/V
 source "$here/../host-files.sh"
 # A debug build (-D DEBUG), as an app's tests are: the typed boxes count what their deinit frees.
 swiftc -swift-version 6 -warnings-as-errors -D DEBUG -import-objc-header "$here/Harness/Bridging.h" \
-    -I "$work" -I "$package/host" "${host[@]}" "$platform/examples/contacts/ios/Shown.swift" "$here/Harness"/Fake*.swift "$platform/host/LiveAddressBook.swift" "$here/Harness/main.swift" \
+    -I "$work" -I "$package/host" "${host[@]}" "$platform/examples/contacts/ios/Shown.swift" "$here/Harness"/Fake*.swift "$platform/live/LiveAddressBook.swift" "$here/Harness/main.swift" \
     "$work/Runtime.o" "$work/ViewDiff.o" "$work/app.a" -o "$work/contacts-test" 2> "$work/swiftc.log" || {
     cat "$work/swiftc.log" >&2
     exit 1
@@ -74,7 +74,7 @@ if ("$work/contacts-test" no-document-types; exit $?) > "$work/no-types.log" 2>&
     echo "FAIL launched with no CFBundleDocumentTypes" >&2
     exit 1
 fi
-if ! grep -q "Info.plist's CFBundleDocumentTypes do not match program.opening: public.vcard is taken but not declared" "$work/no-types.log"; then
+if ! grep -q "Info.plist CFBundleDocumentTypes do not match program.opening: public.vcard is taken but not declared" "$work/no-types.log"; then
     echo "FAIL the launch with no document types stopped, but not naming the type:" >&2
     cat "$work/no-types.log" >&2
     exit 1

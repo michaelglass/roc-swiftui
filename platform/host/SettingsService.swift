@@ -1,5 +1,5 @@
 /// The Settings app, as the generic host asks it (`RocApp.perform`): it opens this app's page,
-/// where the person can change what they allowed. The live one is `LiveSettings` (iOS); tests hand
+/// where the person can change what they allowed. The live one is `LiveSettings`; tests hand
 /// a fake.
 @MainActor
 protocol SettingsService {

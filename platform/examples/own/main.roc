@@ -15,7 +15,7 @@ import ui.UiTest
 ## The boat at rest, on its way (the places it has been, newest last), or lost, with why.
 Model : [Moored, Sailing(List(Ui.Spot)), Lost(Str)]
 
-Msg : [Cast, Moor, Heard(Native.Heard), Sent(Ui.Spot)]
+Msg : [Cast, Moor, Reached(Ui.Spot), Arrived, RanAground(Str), Sent(Ui.Spot)]
 
 program = { init, update, view, opening: Closed, foreground: Ignored }
 
@@ -26,13 +26,22 @@ init = || (Moored, [])
 update : Model, Msg -> (Model, List(Effect(Msg)))
 update = |model, msg|
 	match (msg, model) {
-		(Cast, _) => (Sailing([]), [Effect.latest("boat", Job.listen({ to: "boat", asking: "places" }, |heard| Heard(heard)))])
+		(Cast, _) => (Sailing([]), [Effect.latest("boat", Job.listen({ to: "boat", asking: "places" }, boat_said))])
 		(Moor, _) => (Moored, [Effect.stop("boat")])
 		(Sent(place), _) => (model, [Effect.tell({ to: "boat", words: "${place.x.to_str()},${place.y.to_str()}" })])
-		(Heard(Said(words)), Sailing(been)) => (Sailing(been.append(place_of(words))), [])
-		(Heard(Broke(why)), _) => (Lost(why), [])
-		(Heard(Finished), _) => (Moored, [])
-		(Heard(Said(_)), _) => (model, [])
+		(Reached(place), Sailing(been)) => (Sailing(been.append(place).take_last(200)), [])
+		(Reached(_), _) => (model, [])
+		(Arrived, _) => (Moored, [])
+		(RanAground(why), _) => (Lost(why), [])
+	}
+
+## What the boat says, parsed where it is heard: the rest of the app has places, not words.
+boat_said : Native.Heard -> Msg
+boat_said = |heard|
+	match heard {
+		Said(words) => Reached(place_of(words))
+		Ended(Finished) => Arrived
+		Ended(Broke(why)) => RanAground(why)
 	}
 
 # readme: end
@@ -97,10 +106,8 @@ view = |model| {
 # readme: own-test
 # The boat says two places, then runs aground.
 expect {
-	says : List(Native.Heard)
-	says = [Said("10,20"), Said("30,40")]
-	sailed = |said| FakeHost.settled(update(Moored, Cast), program, [Native({ service: "boat", says: said })])
-	sailed(says) == Sailing([{ x: 10, y: 20 }, { x: 30, y: 40 }]) and sailed(says.append(Broke("aground"))) == Lost("aground")
+	sailed = |then| FakeHost.settled(update(Moored, Cast), program, [Native({ service: "boat", says: ["10,20", "30,40"], then })])
+	sailed(StillListening) == Sailing([{ x: 10, y: 20 }, { x: 30, y: 40 }]) and sailed(Ended(Broke("aground"))) == Lost("aground")
 }
 
 # readme: end

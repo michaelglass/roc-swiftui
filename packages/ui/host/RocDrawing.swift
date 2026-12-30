@@ -25,7 +25,7 @@ struct RocDrawing: View {
                 drawn.contentShape(Rectangle())
                     .onTapGesture { place in
                         let scale = props.across / room.size.width
-                        tapped(Spot(x: (place.x * scale).rounded(), y: (place.y * scale).rounded()))
+                        tapped(Spot(x: Int64((place.x * scale).rounded()), y: Int64((place.y * scale).rounded())))
                     }
             }
             .aspectRatio(props.across / props.down, contentMode: .fit)
@@ -42,7 +42,7 @@ struct RocDrawing: View {
 extension DrawnShape {
     /// Draws the shape in `context`, a unit of the plan being `scale` points.
     fileprivate func draw(in context: GraphicsContext, scale: Double) {
-        func point(_ spot: Spot) -> CGPoint { CGPoint(x: spot.x * scale, y: spot.y * scale) }
+        func point(_ spot: Spot) -> CGPoint { CGPoint(x: Double(spot.x) * scale, y: Double(spot.y) * scale) }
         func outline(_ spots: [Spot], closed: Bool) -> Path {
             Path { path in
                 path.addLines(spots.map(point))
@@ -66,7 +66,7 @@ extension DrawnShape {
                     for centre in centres {
                         path.addRect(
                             CGRect(
-                                x: (centre.x - half) * scale, y: (centre.y - half) * scale,
+                                x: (Double(centre.x) - half) * scale, y: (Double(centre.y) - half) * scale,
                                 width: side * scale, height: side * scale))
                     }
                 }, with: .color(fill.color))

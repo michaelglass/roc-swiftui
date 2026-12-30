@@ -25,7 +25,7 @@ func run() async {
         let dates = FakeDates()
         let shown = Shown()
         let app = RocApp(
-            services: .fake(dates: .made(dates)),
+            services: Services(dates: .made(dates)),
             roc: roc, info: [:], draw: shown.apply, move: shown.move)
         // SwiftUI says a scene is active as it launches: no return.
         app.scene(.active)

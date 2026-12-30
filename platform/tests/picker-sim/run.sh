@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# The live document picker (platform/host/LiveFileImport.swift) and a file opened into the app,
+# The live document picker (platform/live/LiveFileImport.swift) and a file opened into the app,
 # on an iOS simulator made for this run, with the contacts example in a window (App.swift):
 #   platform/tests/picker-sim/run.sh
 # Roc builds the example, the glue is generated, XcodeGen makes a project from project.yml with

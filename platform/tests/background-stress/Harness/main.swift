@@ -12,7 +12,7 @@ func run() async -> Bool {
     do {
         let shown = Shown()
         let app = RocApp(
-            services: .fake(), roc: roc, workers: RocWorkers(stackSize: 8 << 20, limit: 4), info: [:],
+            services: Services(), roc: roc, workers: RocWorkers(stackSize: 8 << 20, limit: 4), info: [:],
             draw: shown.apply, move: shown.move)
         for round in 0..<rounds {
             app.event([0], "action")

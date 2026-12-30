@@ -109,7 +109,7 @@ func run() async {
     do {
         let files = FakeFileImport()
         let app = RocApp(
-            services: .fake(fileImport: .made(files)),
+            services: Services(fileImport: .made(files)),
             roc: roc, info: [:], draw: screen.apply, move: { _ in })
         await app.idle()
         app.open(URL(filePath: "/tmp/ada.vcf"))

@@ -13,7 +13,7 @@ a file the person picks, what the app keeps between launches, today's date, and 
   `RocWorkers` runs background work;
   each service is a protocol (`AddressBookService`, `SettingsService`, `FileImportService`,
   `StorageService`, `DatesService`, `NotificationsService`, `HttpService`) with a live one for iOS and
-  the Mac, built only into apps that use it; `NativeService` is one the app brings itself. `Bridging.h` is
+  the Mac (`live/`), built only into apps that use it; `NativeService` is one the app brings itself. `Bridging.h` is
   the Swift host's bridging header.
 - `examples/`: `counter`, the smallest app; `own`, a service and a view of the app's own; `clicker`, the same drawn with `packages/ui` (the repository's README shows it); `contacts`, a list behind iOS's permission prompt,
   with birthdays and addresses, and a file imported; `kept`, a count kept between launches; `today`, the date, asked again on each return; `primes`, long work in the background; `search`, a web search as the person types; `reminders`, notifications on set days; `gallery`, every element of
@@ -332,12 +332,12 @@ and an `Info.plist`. Do them yourself to put Roc screens in a Swift app of your 
 clang -c -target "$target" -isysroot "$sdk" -Wall -Wextra -Werror -I "$work" "$view/runtime/Runtime.c" -o "$work/Runtime.o"
 ```
 15. **Build in the services the app uses.** `scripts/services.sh <archive> <folder>` reads them from the Roc
-   archive and fills the folder with their Swift and `Services.live()`. Compile it with `host/`, leaving out
-   `host/Live*.swift`, and run it again whenever the archive changes.
+   archive and fills the folder with their Swift and `Services.live()`. Compile it with
+   `host/`, and run it again whenever the archive changes.
 16. **Start the app on iOS with `RocApp`**, handing it the services, the thread Roc runs on,
    the app's `Info.plist` and what draws each turn's patches (here into `packages/ui`'s
    `RocViews`). `Services.live(native:)` makes the app's own services with `native`. To put another in
-   place of a live one, hand `Services(…)` each by name, `.made(…)` or `.left`.
+   place of a live one, hand `Services(…)` each the app uses by name, as `.made(…)`.
    The file picker shows over the frontmost view controller of the scene in the foreground.
 <!-- snippet: platform/ios/ReadyApp.swift#start -->
 ```swift
@@ -359,13 +359,22 @@ things. What passes between the two is text, in a form you pick; parse it once, 
 update : Model, Msg -> (Model, List(Effect(Msg)))
 update = |model, msg|
 	match (msg, model) {
-		(Cast, _) => (Sailing([]), [Effect.latest("boat", Job.listen({ to: "boat", asking: "places" }, |heard| Heard(heard)))])
+		(Cast, _) => (Sailing([]), [Effect.latest("boat", Job.listen({ to: "boat", asking: "places" }, boat_said))])
 		(Moor, _) => (Moored, [Effect.stop("boat")])
 		(Sent(place), _) => (model, [Effect.tell({ to: "boat", words: "${place.x.to_str()},${place.y.to_str()}" })])
-		(Heard(Said(words)), Sailing(been)) => (Sailing(been.append(place_of(words))), [])
-		(Heard(Broke(why)), _) => (Lost(why), [])
-		(Heard(Finished), _) => (Moored, [])
-		(Heard(Said(_)), _) => (model, [])
+		(Reached(place), Sailing(been)) => (Sailing(been.append(place).take_last(200)), [])
+		(Reached(_), _) => (model, [])
+		(Arrived, _) => (Moored, [])
+		(RanAground(why), _) => (Lost(why), [])
+	}
+
+## What the boat says, parsed where it is heard: the rest of the app has places, not words.
+boat_said : Native.Heard -> Msg
+boat_said = |heard|
+	match heard {
+		Said(words) => Reached(place_of(words))
+		Ended(Finished) => Arrived
+		Ended(Broke(why)) => RanAground(why)
 	}
 ```
 A view of your own stands where Roc places it. It fills its frame, and may say things back
@@ -427,10 +436,8 @@ In a test, `FakeHost` says what the service would:
 ```roc
 # The boat says two places, then runs aground.
 expect {
-	says : List(Native.Heard)
-	says = [Said("10,20"), Said("30,40")]
-	sailed = |said| FakeHost.settled(update(Moored, Cast), program, [Native({ service: "boat", says: said })])
-	sailed(says) == Sailing([{ x: 10, y: 20 }, { x: 30, y: 40 }]) and sailed(says.append(Broke("aground"))) == Lost("aground")
+	sailed = |then| FakeHost.settled(update(Moored, Cast), program, [Native({ service: "boat", says: ["10,20", "30,40"], then })])
+	sailed(StillListening) == Sailing([{ x: 10, y: 20 }, { x: 30, y: 40 }]) and sailed(Ended(Broke("aground"))) == Lost("aground")
 }
 ```
 What Roc can draw itself needs no Swift: `Draw.drawing` draws shapes on a plan in units of your own.

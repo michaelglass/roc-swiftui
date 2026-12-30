@@ -716,9 +716,9 @@ struct DrawingProps: Equatable, Sendable {
 /// A place on a drawing's plan, in its units, from its top left corner.
 struct Spot: Equatable, Sendable {
     /// How far right.
-    let x: Double
+    let x: Int64
     /// How far down.
-    let y: Double
+    let y: Int64
 }
 
 /// One of a drawing's shapes. Places and squares are in the plan's units, line widths and dots'
@@ -912,9 +912,9 @@ extension RocViews {
             var read = Attributes(child)
             defer { read.done() }
             if child.name == "ui-shape-words" {
-                guard let at = read.spots().first else { Self.fatal("ui-shape-words without its place") }
                 return .words(
-                    text(in: child), at: at, style: read.word("text-style"), weight: read.optionalWord("weight"),
+                    text(in: child), at: read.spot(), style: read.word("text-style"),
+                    weight: read.optionalWord("weight"),
                     color: read.color("color"))
             }
             guard child.children.isEmpty else { Self.fatal("\(child.name) holds \(child.children)") }
@@ -925,7 +925,7 @@ extension RocViews {
                     read.spots(), ends: read.word("shape"), color: read.color("color"), width: read.halves("size"),
                     look: read.word("border"))
             case "ui-shape-squares":
-                return .squares(read.spots(), side: read.number("size"), fill: read.color("fill"))
+                return .squares(read.spots(), side: read.length("size"), fill: read.color("fill"))
             case "ui-shape-dots": return .dots(read.spots(), radius: read.halves("radius"), fill: read.color("fill"))
             default: Self.fatal("\(child.name), which is not a drawing's shape")
             }
@@ -1019,7 +1019,7 @@ extension RocViews {
         case "ui-drawing":
             shown = .drawing(
                 DrawingProps(
-                    across: read.number("across"), down: read.number("down"), spoken: read.spoken(),
+                    across: read.length("across"), down: read.length("down"), spoken: read.spoken(),
                     testID: read.testID()),
                 shapes(in: element), spot: read.optionalEvent("spot"))
         case "ui-spacer":
@@ -1119,7 +1119,7 @@ struct Attributes {
 
     /// Where the event `type` goes; a fatal error without a listener for it.
     mutating func event(_ type: String) -> Route {
-        guard let route = events.removeValue(forKey: type) else {
+        guard let route = optionalEvent(type) else {
             RocViews.fatal("\(element) without a \(type) listener")
         }
         return route
@@ -1171,6 +1171,13 @@ struct Attributes {
         let value = string(name)
         guard let number = Self.whole(value[...]) else { wrong(name, value) }
         return Double(number)
+    }
+
+    /// The attribute `name`: a length on a drawing's plan, a whole number of units above none.
+    mutating func length(_ name: String) -> Double {
+        let length = number(name)
+        guard length > 0 else { wrong(name, "0") }
+        return length
     }
 
     /// A box's `radius`: `square`, a whole number of points, or `capsule`.
@@ -1291,12 +1298,12 @@ struct Attributes {
     /// Unix seconds, as Roc writes an `I64`: an optional minus, then decimal digits.
     mutating func seconds(_ name: String) -> Int64 {
         let value = string(name)
-        guard let seconds = Self.unixSeconds(value[...]) else { wrong(name, value) }
+        guard let seconds = Self.signedWhole(value[...]) else { wrong(name, value) }
         return seconds
     }
 
     /// An `I64` as Roc writes it: an optional minus, then decimal digits.
-    private static func unixSeconds(_ text: Substring) -> Int64? {
+    private static func signedWhole(_ text: Substring) -> Int64? {
         let digits = text.hasPrefix("-") ? text.dropFirst() : text
         guard !digits.isEmpty, digits.allSatisfy(\.isASCIIDigit) else { return nil }
         return Int64(text)
@@ -1386,7 +1393,7 @@ struct Attributes {
     mutating func clock() -> Counting {
         let value = string("counts")
         let parts = value.split(separator: ":", maxSplits: 1, omittingEmptySubsequences: false)
-        guard parts.count == 2, let seconds = Self.unixSeconds(parts[1]) else { wrong("counts", value) }
+        guard parts.count == 2, let seconds = Self.signedWhole(parts[1]) else { wrong("counts", value) }
         switch parts[0] {
         case "since": return .since(seconds)
         case "until": return .until(seconds)
@@ -1506,12 +1513,23 @@ struct Attributes {
         let value = string("points")
         if value.isEmpty { return [] }
         return value.split(separator: " ", omittingEmptySubsequences: false).map { piece in
-            let parts = piece.split(separator: ",", omittingEmptySubsequences: false)
-            guard parts.count == 2, let x = Self.unixSeconds(parts[0]), let y = Self.unixSeconds(parts[1]) else {
-                wrong("points", value)
-            }
-            return Spot(x: Double(x), y: Double(y))
+            guard let spot = Self.spot(piece) else { wrong("points", value) }
+            return spot
         }
+    }
+
+    /// The one place words are centred on, as `points`.
+    mutating func spot() -> Spot {
+        let value = string("points")
+        guard let spot = Self.spot(value[...]) else { wrong("points", value) }
+        return spot
+    }
+
+    /// A place as Roc writes it: `x,y`.
+    private static func spot(_ text: Substring) -> Spot? {
+        let parts = text.split(separator: ",", omittingEmptySubsequences: false)
+        guard parts.count == 2, let x = signedWhole(parts[0]), let y = signedWhole(parts[1]) else { return nil }
+        return Spot(x: x, y: y)
     }
 
     /// A plot's `points`: each `at:value` (Unix seconds, then the value as Roc writes a `Dec`,
@@ -1521,7 +1539,7 @@ struct Attributes {
         if value.isEmpty { return [] }
         return value.split(separator: " ", omittingEmptySubsequences: false).map { piece in
             let parts = piece.split(separator: ":", omittingEmptySubsequences: false)
-            guard parts.count == 2, let at = Self.unixSeconds(parts[0]), let number = signedPosixDouble(parts[1]) else {
+            guard parts.count == 2, let at = Self.signedWhole(parts[0]), let number = signedPosixDouble(parts[1]) else {
                 wrong("points", value)
             }
             return ChartPoint(at: Date(unixSeconds: at), value: number)

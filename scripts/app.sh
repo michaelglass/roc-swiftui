@@ -32,19 +32,17 @@ folder_of() {
 # `plist folder key`: a value in the Info.plist there.
 plist() { /usr/libexec/PlistBuddy -c "Print $2" "$1/Info.plist"; }
 
-# `roc_half folder work opt`: the app's archive for iOS, its glue, the Swift of the services it uses and
-# Roc's runtime symbols in `work`.
+# `roc_half folder work opt system`: the app's archive for `system` (ios or mac), the Swift that calls the
+# platform's Roc and the Swift of the services it uses, in `work`.
 roc_half() {
     "$roc" build --opt="$3" --target=arm64mac --output="$2/mac.a" "$1/main.roc" > /dev/null
-    "$root/packages/view/scripts/ios-archive.sh" "$2/mac.a" "$2/app.a" > /dev/null
-    rm "$2/mac.a"
-    glue "$2"
+    case "$4" in
+        ios) "$root/packages/view/scripts/ios-archive.sh" "$2/mac.a" "$2/app.a" > /dev/null && rm "$2/mac.a" ;;
+        mac) mv "$2/mac.a" "$2/app.a" ;;
+    esac
+    "$roc" glue "$root/glue/SwiftGlue.roc" "$2" "$root/platform/main.roc" > /dev/null
     "$root/scripts/services.sh" "$2/app.a" "$2/services"
-    cp "$root/packages/view/runtime/Runtime.c" "$2/Runtime.c"
 }
-
-# `glue work`: the Swift that calls the platform's Roc, in `work`.
-glue() { "$roc" glue "$root/glue/SwiftGlue.roc" "$1" "$root/platform/main.roc" > /dev/null; }
 
 # `own_files folder system`: the app's own Swift files for `system` (ios or mac), one a line. A file
 # may be a link, to one two apps share.
@@ -62,10 +60,9 @@ swift_files() {
     local own
     own=$(own_files "$1" "$2")
     printf '%s\n' "$root/packages/view/host/ViewPatch.swift" "$root/packages/view/host/RocThread.swift" \
-        "$3"/services/*.swift "$root"/packages/ui/host/*.swift "$root/platform/ios/ReadyApp.swift"
-    find "$root/platform/host" -name '*.swift' ! -name 'Live*' | sort
-    case "$own" in */Slots.swift*) ;; *) echo "$root/platform/ios/ReadySlot.swift" ;; esac
-    case "$own" in */Natives.swift*) ;; *) echo "$root/platform/ios/ReadyNatives.swift" ;; esac
+        "$3"/services/*.swift "$root"/platform/host/*.swift "$root"/packages/ui/host/*.swift "$root/platform/ios/ReadyApp.swift"
+    grep -q '/Slots\.swift$' <<< "$own" || echo "$root/platform/ios/ReadySlot.swift"
+    grep -q '/Natives\.swift$' <<< "$own" || echo "$root/platform/ios/ReadyNatives.swift"
     if [ -n "$own" ]; then printf '%s\n' "$own"; fi
 }
 
@@ -87,12 +84,16 @@ new() {
     echo "app.sh: made $folder. Next: scripts/app.sh run $folder"
 }
 
-# `compile folder system target sdk work binary`: the app's program for `system` (ios or mac), linked
+# `compile folder system work binary`: the app's program for `system` (ios or mac), linked
 # with the archive and glue that are in `work`. `OPT=speed` has the Swift half
 # optimised too.
 compile() {
-    local folder=$1 system=$2 target=$3 sdk work=$5 binary=$6 files=() file c=(-O0) swift=(-D DEBUG)
-    sdk=$(xcrun --sdk "$4" --show-sdk-path)
+    local folder=$1 system=$2 work=$3 binary=$4 target sdk files=() file c=(-O0) swift=(-D DEBUG)
+    case "$system" in
+        ios) target=arm64-apple-ios18.0-simulator sdk=iphonesimulator ;;
+        mac) target=arm64-apple-macos15.0 sdk=macosx ;;
+    esac
+    sdk=$(xcrun --sdk "$sdk" --show-sdk-path)
     [ "${OPT:-dev}" = speed ] && c=(-O2) swift=(-O)
     clang -c "${c[@]}" -target "$target" -isysroot "$sdk" -I "$work" "$root/packages/view/runtime/Runtime.c" -o "$work/Runtime.o"
     clang -c "${c[@]}" -target "$target" -isysroot "$sdk" -I "$work" "$root/packages/view/host/ViewDiff.c" -o "$work/ViewDiff.o"
@@ -112,13 +113,13 @@ build() {
     work=$(mktemp -d)
     # shellcheck disable=SC2064 # the folder as it is now
     trap "rm -rf '$work'" EXIT
-    roc_half "$folder" "$work" "${OPT:-dev}"
+    roc_half "$folder" "$work" "${OPT:-dev}" ios
     rm -rf "$app"
     mkdir -p "$app"
     cp "$folder/Info.plist" "$app/Info.plist"
     /usr/libexec/PlistBuddy -c "Add CFBundleSupportedPlatforms array" \
         -c "Add CFBundleSupportedPlatforms:0 string iPhoneSimulator" "$app/Info.plist"
-    compile "$folder" ios arm64-apple-ios18.0-simulator iphonesimulator "$work" "$app/$(plist "$app" CFBundleExecutable)"
+    compile "$folder" ios "$work" "$app/$(plist "$app" CFBundleExecutable)"
     codesign -s - "$app" 2> /dev/null
 }
 
@@ -131,13 +132,11 @@ build_mac() {
     work=$(mktemp -d)
     # shellcheck disable=SC2064 # the folder as it is now
     trap "rm -rf '$work'" EXIT
-    "$roc" build --opt="${OPT:-dev}" --target=arm64mac --output="$work/app.a" "$folder/main.roc" > /dev/null
-    glue "$work"
-    "$root/scripts/services.sh" "$work/app.a" "$work/services"
+    roc_half "$folder" "$work" "${OPT:-dev}" mac
     rm -rf "$app"
     mkdir -p "$app/Contents/MacOS"
     cp "$info" "$app/Contents/Info.plist"
-    compile "$folder" mac arm64-apple-macos15.0 macosx "$work" "$app/Contents/MacOS/$(plist "$app/Contents" CFBundleExecutable)"
+    compile "$folder" mac "$work" "$app/Contents/MacOS/$(plist "$app/Contents" CFBundleExecutable)"
     # Signed for this Mac alone: enough to run it here.
     codesign --force -s - ${sign[@]+"${sign[@]}"} "$app" 2> /dev/null
 }
@@ -190,7 +189,7 @@ project() {
     name=$(plist "$folder" CFBundleExecutable)
     work="$folder/build/ios"
     mkdir -p "$work"
-    roc_half "$folder" "$work" speed
+    roc_half "$folder" "$work" speed ios
     {
         cat << YML
 name: $name
@@ -201,7 +200,7 @@ targets:
     platform: iOS
     sources:
       - path: "$work/RocGlue.swift"
-      - path: "$work/Runtime.c"
+      - path: "$root/packages/view/runtime/Runtime.c"
       - path: "$root/packages/view/host/ViewDiff.c"
 YML
         swift_files "$folder" ios "$work" | sed 's/.*/      - path: "&"/'

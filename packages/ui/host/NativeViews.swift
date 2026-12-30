@@ -10,8 +10,8 @@ struct NativeViews {
 }
 
 extension EnvironmentValues {
-    /// The app's own views.
-    @Entry var nativeViews: NativeViews?
+    /// The app's own views: none, unless its `RocScreen` was handed some.
+    @Entry var nativeViews = NativeViews { _, _, _ in nil }
 }
 
 /// A view of the app's own, by its name.
@@ -23,7 +23,7 @@ struct RocNativeView: View {
     @Environment(\.nativeViews) private var views
 
     var body: some View {
-        if let view = views?.view(props.name, props.words, say) {
+        if let view = views.view(props.name, props.words, say) {
             view
         } else {
             RocViews.fatal("a native view \"\(props.name)\", which the app's Swift does not have")

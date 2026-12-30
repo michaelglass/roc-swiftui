@@ -8,6 +8,14 @@ import SwiftUI
 import UniformTypeIdentifiers
 
 extension LiveFileImport {
+    /// The file at `url`, which the person picked, read.
+    private static func picked(_ url: URL) async -> FileImport.Outcome {
+        switch await Task.detached(operation: { FileReading.read(url) }).value {
+        case .file(let name, let bytes): .picked(bytes: bytes, name: name)
+        case .unreadable(let why): .unreadable(why)
+        }
+    }
+
     /// Reads a file opened into the app, inside its security-scoped access (a file opened in place)
     /// or from the copy iOS put in the app's `Documents/Inbox`, which is removed once read: the app
     /// owns it, and nothing else would.
@@ -79,10 +87,7 @@ extension LiveFileImport {
             withExtendedLifetime(delegate) {}
             switch answer {
             case .picked(let url):
-                return switch await Task.detached(operation: { FileReading.read(url) }).value {
-                case .file(let name, let bytes): .picked(bytes: bytes, name: name)
-                case .unreadable(let why): .unreadable(why)
-                }
+                return await Self.picked(url)
             case .cancelled: return .cancelled
             case .notShown: return .unreadable("the picker did not appear")
             }
@@ -140,10 +145,7 @@ extension LiveFileImport {
             panel.allowsMultipleSelection = false
             panel.canChooseDirectories = false
             guard await panel.begin() == .OK, let url = panel.url else { return .cancelled }
-            return switch await Task.detached(operation: { FileReading.read(url) }).value {
-            case .file(let name, let bytes): .picked(bytes: bytes, name: name)
-            case .unreadable(let why): .unreadable(why)
-            }
+            return await Self.picked(url)
         }
     }
 #endif

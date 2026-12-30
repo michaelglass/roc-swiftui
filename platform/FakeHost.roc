@@ -20,33 +20,36 @@ FakeHost := [].{
 	## a prompt), a read, a picked file's outcome, a load, a save, today, access to
 	## notifications, what came of scheduling them. A test gives only the kinds its app asks for; a
 	## second of a kind stops the test, naming the kind.
-	Answer := [Status(AddressBook.Status), Fetched(AddressBook.Fetched), Imported(FileImport.Outcome), Loaded(Storage.Loaded), Saved(Storage.Saved), Date(Dates.Date), NotificationStatus(Notifications.Status), NotificationOutcome(Notifications.Outcome), Responded(Try(Http.Response, Http.Failure)), Native({ service : Str, says : List(Native.Heard) })]
+	Answer := [Status(AddressBook.Status), Fetched(AddressBook.Fetched), Imported(FileImport.Outcome), Loaded(Storage.Loaded), Saved(Storage.Saved), Date(Dates.Date), NotificationStatus(Notifications.Status), NotificationOutcome(Notifications.Outcome), Responded(Try(Http.Response, Http.Failure)), Native({ service : Str, says : List(Str), then : [StillListening, Ended(Native.Ending)] })]
 
 	## Tests and the platform only (`platform/scripts/leave-unforged.sh`): the messages a host
 	## would send back for `effect`, answering every question as `answers` say: one for a
 	## question, none for an effect with no answer. A wait is over at once, and
 	## background work is Roc, so it is done here, every step heard: neither needs an answer from the test.
-	## A listening hears all its answer says at once (`Native`, one for each service). Each answer is made from the effect it answers,
+	## A listening hears all its answer says at once, and then its end if it has one (`Native`, one for each service). Each answer is made from the effect it answers,
 	## so none can be for another. It stops, naming the kind, when the app asks a question `answers` has
 	## no answer for.
 	answered : Effect(msg), List(FakeHost.Answer) -> List(msg)
 	answered = |effect, answers|
-		match effect {
-			CheckContacts({ done, .. }) => [done(AddressBook.access_of(status_in(answers)))]
-			AskContacts({ done, .. }) => [done(AddressBook.access_of(status_in(answers)))]
-			ReadContacts({ done, .. }) => [done(AddressBook.read_of(fetched_in(answers)))]
-			OpenSettings(_) => []
-			ImportFile({ done, .. }) => [done(imported_in(answers))]
+		match Effect.asked(effect) {
+			CheckContacts({ done }) => [done(AddressBook.access_of(status_in(answers)))]
+			AskContacts({ done }) => [done(AddressBook.access_of(status_in(answers)))]
+			ReadContacts({ done }) => [done(AddressBook.read_of(fetched_in(answers)))]
+			OpenSettings => []
+			ImportFile({ done }) => [done(imported_in(answers))]
 			Load({ done, .. }) => [done(loaded_in(answers))]
 			Save({ done, .. }) => [done(saved_in(answers))]
-			Today({ done, .. }) => [done(date_in(answers))]
-			CheckNotifications({ done, .. }) => [done(Notifications.allowed_of(notification_status_in(answers)))]
-			AskNotifications({ done, .. }) => [done(Notifications.allowed_of(notification_status_in(answers)))]
+			Today({ done }) => [done(date_in(answers))]
+			CheckNotifications({ done }) => [done(Notifications.allowed_of(notification_status_in(answers)))]
+			AskNotifications({ done }) => [done(Notifications.allowed_of(notification_status_in(answers)))]
 			ScheduleNotifications({ done, .. }) => [done(Notifications.scheduled_of(notification_outcome_in(answers)))]
-			Start({ job: After({ msg, .. }), .. }) => [msg]
-			Start({ job: Fetch({ done, .. }), .. }) => [done(responded_in(answers))]
-			Start({ job: Work(work), .. }) => said_by(work, [])
-			Start({ job: Listen({ to, heard, .. }), .. }) => said_in(answers, to).map(heard)
+			Start({ job, .. }) =>
+				match Job.asked(job) {
+					After({ msg, .. }) => [msg]
+					Fetch({ done, .. }) => [done(responded_in(answers))]
+					Work(work) => said_by(work, [])
+					Listen({ to, heard, .. }) => said_in(answers, to).map(heard)
+				}
 			Stop(_) | Move(_) | Tell(_) => []
 		}
 
@@ -79,7 +82,7 @@ FakeHost := [].{
 	opened = |program, file|
 		match program.opening {
 			Closed => []
-			Takes({ opened: heard_as, .. }) => [heard_as(file)]
+			Takes(taking) => [FileImport.Taking.heard(taking, file)]
 		}
 }
 
@@ -90,7 +93,7 @@ not_replaced = |effects|
 		[] => []
 		[first, .. as rest] => {
 			kept = not_replaced(rest)
-			match first {
+			match Effect.asked(first) {
 				Start({ place: Latest(name), .. }) if rest.any(|later| ends(later, name)) => kept
 				_ => [first].concat(kept)
 			}
@@ -99,7 +102,7 @@ not_replaced = |effects|
 
 ends : Effect(msg), Str -> Bool
 ends = |effect, name|
-	match effect {
+	match Effect.asked(effect) {
 		Start({ place: Latest(other), .. }) | Stop(other) => other == name
 		_ => Bool.False
 	}
@@ -117,7 +120,13 @@ said_in = |answers, name|
 	only(
 		answers.keep_oks(
 			|answer| match answer {
-				Native({ service, says }) if service == name => Ok(says)
+				Native({ service, says, then }) if service == name => {
+					words = says.map(|said| Said(said))
+					match then {
+						StillListening => Ok(words)
+						Ended(ending) => Ok(words.append(Ended(ending)))
+					}
+				}
 				_ => Err(OtherKind)
 			},
 		),

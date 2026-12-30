@@ -4,23 +4,14 @@
 ## say): parse it once, where it is heard, into a type of the app's own.
 Native := [].{
 
-	## What a listening hears: words, any number of times; then its end, once, after which it hears no
-	## more. It is `Finished` when the service had no more to say, or `Broke`, with why. One the app
-	## stops or replaces hears no end.
-	Heard := [Said(Str), Finished, Broke(Str)].{
+	## What a listening hears: words, any number of times; then how it ended, once, after which it hears
+	## no more. One the app stops or replaces hears no end.
+	Heard := [Said(Str), Ended(Native.Ending)].{
 		is_eq : _
 	}
 
-	## How a listening ended, as the host says it.
+	## How a listening ended: `Finished` when the service had no more to say, or `Broke`, with why.
 	Ending := [Finished, Broke(Str)].{
 		is_eq : _
 	}
-
-	## Tests and the platform only: an ending as the app hears it.
-	ended : Native.Ending -> Native.Heard
-	ended = |ending|
-		match ending {
-			Finished => Finished
-			Broke(why) => Broke(why)
-		}
 }

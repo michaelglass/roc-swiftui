@@ -24,13 +24,28 @@ targetTemplates:
       - path: ROOT/packages/view/host/RocThread.swift
       - path: ROOT/packages/view/host/ViewDiff.c
       - path: ROOT/platform/host
-        excludes: ["*.h", "Live*.swift"]
+        excludes: ["*.h"]
       - path: WORK/services
     settings:
       base:
         SWIFT_OBJC_BRIDGING_HEADER: ROOT/platform/host/Bridging.h
         HEADER_SEARCH_PATHS: ["WORK", "ROOT/packages/view/host"]
         OTHER_LDFLAGS: ["WORK/app.a"]
+  # The gallery's window, with the ready-made app's Swift, for an app drawn with packages/ui.
+  GalleryApp:
+    sources:
+      - path: ROOT/platform/ios/ReadyApp.swift
+      - path: ROOT/platform/ios/ReadyNatives.swift
+      - path: ROOT/platform/examples/gallery/ios/GallerySlot.swift
+      - path: ROOT/packages/ui/host
+    settings:
+      base:
+        INFOPLIST_FILE: ROOT/platform/examples/gallery/ios/Info.plist
+        PRODUCT_NAME: GalleryExample
+        PRODUCT_MODULE_NAME: GalleryExample
+        # ReadyApp.swift holds an `@main` type.
+        OTHER_SWIFT_FLAGS: -parse-as-library
+        GENERATE_INFOPLIST_FILE: "NO"
   UITests:
     type: bundle.ui-testing
     platform: iOS

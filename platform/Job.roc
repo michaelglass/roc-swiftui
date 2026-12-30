@@ -5,12 +5,15 @@ import Http
 import Native
 import Service
 
-Job(msg) := [
-	After({ wait : Job.Wait, msg : msg }),
-	Fetch({ service : Service, request : Http.Request, done : Try(Http.Response, Http.Failure) -> msg }),
-	Work(() -> Job.Step(msg)),
-	Listen({ to : Str, asking : Str, heard : Native.Heard -> msg }),
-].{
+Job(msg) :: { needs : Service.Need, asked : Job.Asked(msg) }.{
+
+	## What the host is asked to do.
+	Asked(msg) := [
+		After({ wait : Job.Wait, msg : msg }),
+		Fetch({ request : Http.Request, done : Try(Http.Response, Http.Failure) -> msg }),
+		Work(() -> Job.Step(msg)),
+		Listen({ to : Str, asking : Str, heard : Native.Heard -> msg }),
+	]
 
 	## How long to wait.
 	Wait := [Milliseconds(U64), Seconds(U64)]
@@ -21,31 +24,39 @@ Job(msg) := [
 	## `msg`, heard once `wait` has passed. If iOS has the app asleep then, it is heard when the
 	## person comes back.
 	after : Job.Wait, msg -> Job(msg)
-	after = |wait, msg| After({ wait, msg })
+	after = |wait, msg| { needs: NoService, asked: After({ wait, msg }) }
 
 	## A request over the web; `done` makes its answer's message.
 	fetch : Http.Request, (Try(Http.Response, Http.Failure) -> msg) -> Job(msg)
-	fetch = |request, done| Fetch({ service: Service.http, request, done })
+	fetch = |request, done| { needs: Needs(Service.http), asked: Fetch({ request, done }) }
 
 	## Listens to the app's own service `to`, asking it for `asking` in words the two
 	## agree on; `heard` makes a message of each thing it says, and of its end. It goes on until the
 	## service ends it or the app stops it (`Effect.latest`, `Effect.stop`), which tells the service to
-	## stop too.
+	## stop too. It needs no `Service`: the app's own Swift is in the app whatever its Roc uses.
 	listen : { to : Str, asking : Str }, (Native.Heard -> msg) -> Job(msg)
-	listen = |{ to, asking }, heard| Listen({ to, asking, heard })
+	listen = |{ to, asking }, heard| { needs: NoService, asked: Listen({ to, asking, heard }) }
 
 	## `work` run on a background thread, so taps and drawing go on meanwhile; `done` makes its
 	## answer's message. Give `work` what it needs from the model: it sees the model as it was when
 	## asked, copies nothing, and cannot change it. Once begun it runs to its end, though a job
 	## stopped is not heard; `in_steps` can be stopped on the way.
 	in_background : (() -> answer), (answer -> msg) -> Job(msg)
-	in_background = |work, done| Work(|| Last(done(work())))
+	in_background = |work, done| { needs: NoService, asked: Work(|| Last(done(work()))) }
 
 	## Background work in steps: `step` takes it a little further, from `from`, until it is `Done`.
 	## The app hears `progress` after every step, and the work can be stopped between two. Each step
 	## waits for the app to hear the one before, so make it worth some milliseconds.
 	in_steps : { from : state, step : state -> [More(state), Done(answer)], progress : state -> msg, done : answer -> msg } -> Job(msg)
-	in_steps = |{ from, step, progress, done }| Work(stepping(from, step, progress, done))
+	in_steps = |{ from, step, progress, done }| { needs: NoService, asked: Work(stepping(from, step, progress, done)) }
+
+	## The platform only: the service the job needs.
+	needs : Job(msg) -> Service.Need
+	needs = |job| job.needs
+
+	## The platform only: what the host is asked to do.
+	asked : Job(msg) -> Job.Asked(msg)
+	asked = |job| job.asked
 }
 
 stepping : state, (state -> [More(state), Done(answer)]), (state -> msg), (answer -> msg) -> (() -> Job.Step(msg))

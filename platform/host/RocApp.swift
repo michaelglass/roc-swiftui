@@ -9,134 +9,6 @@
 import Foundation
 import SwiftUI
 
-/// A native service in this build: made at launch, or left out because the app's Roc uses none of it.
-enum Linked<Made> {
-    /// In the app: how to make it.
-    case maker(@MainActor () -> Made)
-    /// Not in the app.
-    case left
-
-    /// In the app, made as `make` writes it.
-    static func made(_ make: @autoclosure @escaping @MainActor () -> Made) -> Linked { .maker(make) }
-
-    /// Whether it is in the app.
-    fileprivate var isIn: Bool {
-        switch self {
-        case .maker: true
-        case .left: false
-        }
-    }
-}
-
-/// The native services, one of each: a start is handed every one, made or left out, so none the
-/// platform names can be forgotten (the compiler asks for it). `live()`, the phone's own, is written for each app by
-/// scripts/services.sh, with the ones its Roc uses; tests hand fakes.
-@MainActor
-final class Services {
-    /// The address book: the contacts, and access to them.
-    private(set) lazy var addressBook = make(linkedAddressBook, .addressBook)
-    /// The Settings app, at this app's page.
-    private(set) lazy var settings = make(linkedSettings, .settings)
-    /// A file the person picks.
-    private(set) lazy var fileImport = make(linkedFileImport, .fileImport)
-    /// What the app keeps between launches.
-    private(set) lazy var storage = make(linkedStorage, .storage)
-    /// Today's date.
-    private(set) lazy var dates = make(linkedDates, .dates)
-    /// What the phone shows at a time the app sets.
-    private(set) lazy var notifications = make(linkedNotifications, .notifications)
-    /// Requests over the web.
-    private(set) lazy var http = make(linkedHttp, .http)
-
-    /// The app's own services, by name: each made when it is first asked for, and kept.
-    private var natives: [String: any NativeService] = [:]
-
-    /// The services in the app.
-    let uses: [Service]
-
-    private let linkedAddressBook: Linked<any AddressBookService>
-    private let linkedSettings: Linked<any SettingsService>
-    private let linkedFileImport: Linked<any FileImportService>
-    private let linkedStorage: Linked<any StorageService>
-    private let linkedDates: Linked<any DatesService>
-    private let linkedNotifications: Linked<any NotificationsService>
-    private let linkedHttp: Linked<any HttpService>
-    private let makeNative: @MainActor (String) -> (any NativeService)?
-
-    /// The services, each in the app or left out. `native` makes the app's own service of a name, `nil`
-    /// for a name it has none for; an app with none of its own leaves it out.
-    init(
-        addressBook: Linked<any AddressBookService>,
-        settings: Linked<any SettingsService>,
-        fileImport: Linked<any FileImportService>,
-        storage: Linked<any StorageService>,
-        dates: Linked<any DatesService>,
-        notifications: Linked<any NotificationsService>,
-        http: Linked<any HttpService>,
-        native: @escaping @MainActor (String) -> (any NativeService)? = { _ in nil }
-    ) {
-        linkedAddressBook = addressBook
-        linkedSettings = settings
-        linkedFileImport = fileImport
-        linkedStorage = storage
-        linkedDates = dates
-        linkedNotifications = notifications
-        linkedHttp = http
-        makeNative = native
-        uses = Service.allCases.filter { service in
-            switch service {
-            case .addressBook: addressBook.isIn
-            case .settings: settings.isIn
-            case .fileImport: fileImport.isIn
-            case .storage: storage.isIn
-            case .dates: dates.isIn
-            case .notifications: notifications.isIn
-            case .http: http.isIn
-            }
-        }
-    }
-
-    /// The service, made. Roc asks for none the app was built without, unless its archive is newer
-    /// than the services it was built with.
-    private func make<Made>(_ linked: Linked<Made>, _ service: Service) -> Made {
-        switch linked {
-        case .maker(let make): make()
-        case .left:
-            fatalError(
-                "the app was built without \(service): run scripts/services.sh on its archive, and build it again")
-        }
-    }
-
-    /// The app's own service `name`, which its Swift must have. It is made when it is first used, and
-    /// `info` (the app's Info.plist) is checked then for the words iOS shows when it asks.
-    fileprivate func native(_ name: String, in info: [String: Any]) -> any NativeService {
-        if let made = natives[name] { return made }
-        guard let made = makeNative(name) else {
-            fatalError("the app's Roc uses its own service \"\(name)\", which its Swift does not have")
-        }
-        let missing = Service.missing(made.usageKeys, in: info)
-        if !missing.isEmpty { stopForUsage(missing) }
-        natives[name] = made
-        return made
-    }
-
-    /// Makes the services in the app. At launch, not at the first effect: a notification an
-    /// earlier run set may be due before this one asks anything.
-    fileprivate func start() {
-        for service in uses {
-            switch service {
-            case .addressBook: _ = addressBook
-            case .settings: _ = settings
-            case .fileImport: _ = fileImport
-            case .storage: _ = storage
-            case .dates: _ = dates
-            case .notifications: _ = notifications
-            case .http: _ = http
-            }
-        }
-    }
-}
-
 /// The app, started. Only a started app exists; it owns Roc's model and drops it when it goes.
 @MainActor
 final class RocApp {
@@ -147,8 +19,8 @@ final class RocApp {
     private let opening: Opening
     /// The thread every Roc call runs on.
     private let roc: RocThread
-    /// The app's Info.plist, which the app's own services are checked against as each is first used.
-    private let info: [String: Any]
+    /// The app's own services.
+    private let own: OwnServices
     /// The threads background work runs on (`Job.in_background`).
     private let workers: RocWorkers
     /// Applies a turn's patches to the screen.
@@ -185,22 +57,17 @@ final class RocApp {
         info: [String: Any], draw: @escaping @MainActor ([UInt8]) -> Void,
         move: @escaping @MainActor (ScreenMove) -> Void
     ) {
-        let missing = Service.missingUsage(services.uses, in: info)
-        if !missing.isEmpty { stopForUsage(missing) }
         let taken = roc.run { Roc.programOpening() }
-        let mismatches = FileImport.documentTypeMismatches(taken, in: info)
-        if !mismatches.isEmpty {
-            fatalError(
-                "Info.plist's CFBundleDocumentTypes do not match program.opening: "
-                    + mismatches.joined(separator: "; "))
-        }
-        services.start()
+        do throws(InfoPlist.Mistake) {
+            let plist = try InfoPlist(info)
+            try plist.check(words: services.uses.flatMap(\.usageKeys))
+            opening = try Opening(taken: taken, in: plist)
+            own = OwnServices(services.native, plist: plist)
+        } catch { error.stop() }
         let started = roc.run { Roc.programInit() }
-        opening = taken.isEmpty ? .closed : .takes
         held = started.held
         self.services = services
         self.roc = roc
-        self.info = info
         self.workers = workers
         self.draw = draw
         self.move = move
@@ -263,7 +130,7 @@ final class RocApp {
         // entry keeps the carrier, and so its identifier, alive until the read is heard.
         inFlight[carrier] = { _ = reading }
         tasks[carrier] = Task { @MainActor [weak self, services] in
-            let opened = await services.fileImport.open(url)
+            let opened = await services.fileImport.service.open(url)
             guard let self, ended(carrier) else { return }
             let pointer = held.pointer
             switch roc.run({ Roc.fileOpened(pointer, opened) }) {
@@ -298,17 +165,17 @@ final class RocApp {
             switch consume effect {
             case .checkContacts(let work):
                 answering(InFlight(work), dropped: { Roc.contactsAccessDrop($0) }) { [services] in
-                    let status = services.addressBook.status()
+                    let status = services.addressBook.service.status()
                     return { app, work in app.answered(work, status) }
                 }
             case .askContacts(let work):
                 answering(InFlight(work), dropped: { Roc.contactsAccessDrop($0) }) { [services] in
-                    let status = await services.addressBook.ask()
+                    let status = await services.addressBook.service.ask()
                     return { app, work in app.answered(work, status) }
                 }
             case .readContacts(let work):
                 answering(InFlight(work), dropped: { Roc.contactsReadDrop($0) }) { [services] in
-                    let fetched = await services.addressBook.read()
+                    let fetched = await services.addressBook.service.read()
                     return { app, work in app.answered(work, fetched) }
                 }
             case .inBackground(let place, let work):
@@ -321,14 +188,14 @@ final class RocApp {
                 }
             case .fetch(let place, let request, let work):
                 answering(InFlight(work), place, dropped: { Roc.httpAnsweredDrop($0) }) { [services] in
-                    let answer = await services.http.send(request)
+                    let answer = await services.http.service.send(request)
                     return { app, work in app.answered(work, answer) }
                 }
             case .listen(let asking, let place, let to, let work):
                 listen(InFlight(work), place, to: to, asking: asking)
             case .tell(let to, let words):
                 // No answer: nothing is in flight.
-                services.native(to, in: info).tell(words)
+                own[to].tell(words)
             case .stop(let name):
                 stop(name)
             case .move(let to):
@@ -336,43 +203,43 @@ final class RocApp {
                 move(to)
             case .openSettings:
                 // No answer: nothing is in flight.
-                services.settings.open()
+                services.settings.service.open()
             case .importFile(let work):
                 answering(InFlight(work), dropped: { Roc.fileImportedDrop($0) }) { [services] in
-                    let outcome = await services.fileImport.pick()
+                    let outcome = await services.fileImport.service.pick()
                     return { app, work in app.answered(work, outcome) }
                 }
             case .load(let name, let work):
                 answering(InFlight(work), inLine: .storage, dropped: { Roc.storageLoadedDrop($0) }) { [services] in
-                    let loaded = await services.storage.load(name)
+                    let loaded = await services.storage.service.load(name)
                     return { app, work in app.answered(work, loaded) }
                 }
             case .save(let bytes, let name, let work):
                 // Done though the app goes first (`StorageService.save` outlives its cancelled
                 // task): what the person did is kept.
                 answering(InFlight(work), inLine: .storage, dropped: { Roc.storageSavedDrop($0) }) { [services] in
-                    let saved = await services.storage.save(bytes, as: name)
+                    let saved = await services.storage.service.save(bytes, as: name)
                     return { app, work in app.answered(work, saved) }
                 }
             case .today(let work):
                 answering(InFlight(work), dropped: { Roc.datesTodayDrop($0) }) { [services] in
-                    let parts = services.dates.today()
+                    let parts = services.dates.service.today()
                     return { app, work in app.answered(work, parts) }
                 }
             case .checkNotifications(let work):
                 answering(InFlight(work), dropped: { Roc.notificationsAccessDrop($0) }) { [services] in
-                    let status = await services.notifications.status()
+                    let status = await services.notifications.service.status()
                     return { app, work in app.answered(work, status) }
                 }
             case .askNotifications(let work):
                 answering(InFlight(work), dropped: { Roc.notificationsAccessDrop($0) }) { [services] in
-                    let status = await services.notifications.ask()
+                    let status = await services.notifications.service.ask()
                     return { app, work in app.answered(work, status) }
                 }
             case .scheduleNotifications(let set, let work):
                 answering(InFlight(work), inLine: .notifications, dropped: { Roc.notificationsScheduledDrop($0) }) {
                     [services] in
-                    let outcome = await services.notifications.schedule(set)
+                    let outcome = await services.notifications.service.schedule(set)
                     return { app, work in app.answered(work, outcome) }
                 }
             }
@@ -409,7 +276,7 @@ final class RocApp {
     private func listen(_ work: InFlight<ListenWork>, _ place: Place, to name: String, asking: String) {
         let carrier = ObjectIdentifier(work)
         begin(carrier, place) { [roc] in roc.run(work.take()) { Roc.nativeDrop($0) } }
-        let says = services.native(name, in: info).listen(asking)
+        let says = own[name].listen(asking)
         tasks[carrier] = Task { @MainActor [weak self] in
             var ending = Native.Ending.finished
             do {
@@ -579,9 +446,11 @@ private final class InFlight<Work: ~Copyable> {
     func take() -> Work {
         work.take()!
     }
+}
 
-    /// The box back, for its next answer: a listening has any number.
-    func put(_ back: consuming Work) {
+extension InFlight where Work == ListenWork {
+    /// The box back, for the next thing said: only a listening hears more than one.
+    fileprivate func put(_ back: consuming ListenWork) {
         work = .some(back)
     }
 }
@@ -590,13 +459,6 @@ private final class InFlight<Work: ~Copyable> {
 @MainActor
 private final class OpenedRead {}
 
-/// What an app does with a file opened into it: refuses it (`program.opening` is `Closed`), or
-/// takes it.
-private enum Opening {
-    case closed
-    case takes
-}
-
 /// Effects done one at a time, in the order Roc asked. The others are not: a prompt or a picker left
 /// up holds nothing else back.
 private enum Line {
@@ -604,9 +466,4 @@ private enum Line {
     case storage
     /// Sets of notifications: the newest is what is left.
     case notifications
-}
-
-/// Stops the app, which lacks the words iOS shows for `missing`, naming them.
-private func stopForUsage(_ missing: [String]) -> Never {
-    fatalError("Info.plist has no \(missing.joined(separator: ", ")): add the words iOS shows when the app asks")
 }

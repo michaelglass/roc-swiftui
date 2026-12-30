@@ -196,28 +196,34 @@ for_host! = |effects| {
 	}
 	effects.map(
 		|effect|
-			match effect {
-				CheckContacts({ done, .. }) => CheckContacts({ work: access_work(done) })
-				AskContacts({ done, .. }) => AskContacts({ work: access_work(done) })
-				ReadContacts({ done, .. }) => ReadContacts({ work: Box.box({ done: done }) })
-				OpenSettings(_) => OpenSettings
-				ImportFile({ done, .. }) => ImportFile({ work: Box.box({ done: done }) })
-				Load({ name, done, .. }) => Load({ work: Box.box({ done: done }), name })
-				Save({ name, bytes, done, .. }) => Save({ work: Box.box({ done: done }), name, bytes })
-				Today({ done, .. }) => Today({ work: Box.box({ done: done }) })
-				CheckNotifications({ done, .. }) => CheckNotifications({ work: Box.box({ done: done }) })
-				AskNotifications({ done, .. }) => AskNotifications({ work: Box.box({ done: done }) })
-				Start({ job: After({ wait, msg }), place }) => Wait({ work: Box.box({ msg: Box.box(msg) }), milliseconds: milliseconds(wait), place: place_for_host(place) })
-				Start({ job: Fetch({ request, done, .. }), place }) => Fetch({ work: Box.box({ done: done }), request, place: place_for_host(place) })
-				Start({ job: Work(run), place }) => InBackground({ work: Box.box({ run: run }), place: place_for_host(place) })
-				Start({ job: Listen({ to, asking, heard: hear }), place }) => Listen({ work: Box.box({ heard: hear }), to, asking, place: place_for_host(place) })
+			match Effect.asked(effect) {
+				CheckContacts({ done }) => CheckContacts({ work: access_work(done) })
+				AskContacts({ done }) => AskContacts({ work: access_work(done) })
+				ReadContacts({ done }) => ReadContacts({ work: Box.box({ done: done }) })
+				OpenSettings => OpenSettings
+				ImportFile({ done }) => ImportFile({ work: Box.box({ done: done }) })
+				Load({ name, done }) => Load({ work: Box.box({ done: done }), name })
+				Save({ name, bytes, done }) => Save({ work: Box.box({ done: done }), name, bytes })
+				Today({ done }) => Today({ work: Box.box({ done: done }) })
+				CheckNotifications({ done }) => CheckNotifications({ work: Box.box({ done: done }) })
+				AskNotifications({ done }) => AskNotifications({ work: Box.box({ done: done }) })
+				Start({ job, place }) => job_for_host(Job.asked(job), place_for_host(place))
 				Tell({ to, words }) => Tell({ to, words })
 				Stop(name) => Stop({ name: name })
 				Move(to) => Move({ to: to })
-				ScheduleNotifications({ set, done, .. }) => ScheduleNotifications({ work: Box.box({ done: done }), set: set.map(Notifications.planned) })
+				ScheduleNotifications({ set, done }) => ScheduleNotifications({ work: Box.box({ done: done }), set: set.map(Notifications.planned) })
 			},
 	)
 }
+
+job_for_host : Job.Asked(Msg), Place -> HostEffect
+job_for_host = |job, place|
+	match job {
+		After({ wait, msg }) => Wait({ work: Box.box({ msg: Box.box(msg) }), milliseconds: milliseconds(wait), place })
+		Fetch({ request, done }) => Fetch({ work: Box.box({ done: done }), request, place })
+		Work(run) => InBackground({ work: Box.box({ run: run }), place })
+		Listen({ to, asking, heard: hear }) => Listen({ work: Box.box({ heard: hear }), to, asking, place })
+	}
 
 place_for_host : [Alone, Latest(Str)] -> Place
 place_for_host = |place|
@@ -255,7 +261,7 @@ init_for_host! : () => Started
 init_for_host! = || {
 	match program.opening {
 		Closed => {}
-		Takes({ service, .. }) => Service.use!(service)
+		Takes(taking) => FileImport.Taking.use!(taking)
 	}
 	(model, effects) = (program.init)()
 	view = (program.view)(model)
@@ -330,7 +336,7 @@ native_said_for_host! = |held, work, words| { turn: heard!(held, (Box.unbox(work
 
 ## A listening ended, as the message it makes of that.
 native_ended_for_host! : Held, Box(ListenWork), Native.Ending => Turn
-native_ended_for_host! = |held, work, ending| heard!(held, (Box.unbox(work).heard)(Native.ended(ending)))
+native_ended_for_host! = |held, work, ending| heard!(held, (Box.unbox(work).heard)(Ended(ending)))
 
 ## What background work said, as the message it made.
 background_heard_for_host! : Held, Box(BackgroundAnswer) => Turn
@@ -352,7 +358,7 @@ file_opened_for_host! : Held, FileImport.Opened => EventStep
 file_opened_for_host! = |held, opened|
 	match program.opening {
 		Closed => Ignored({ held: held })
-		Takes({ opened: heard_as, .. }) => Turned(heard!(held, heard_as(opened)))
+		Takes(taking) => Turned(heard!(held, FileImport.Taking.heard(taking, opened)))
 	}
 
 ## The types of file the app takes when one is opened into it, for the host to check the app's
@@ -361,7 +367,7 @@ opening_for_host : () -> List(Str)
 opening_for_host = ||
 	match program.opening {
 		Closed => []
-		Takes({ type, more, .. }) => [type].concat(more)
+		Takes(taking) => FileImport.Taking.types(taking)
 	}
 
 ## A question about access still in flight when the app goes: its box moves in and Roc frees

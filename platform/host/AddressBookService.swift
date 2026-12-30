@@ -1,5 +1,5 @@
 /// The address book as the generic host asks it (`RocApp.perform`): how access stands, iOS's
-/// prompt, and a read of the contacts. The live one is `LiveAddressBook` (iOS); tests hand a fake.
+/// prompt, and a read of the contacts. The live one is `LiveAddressBook`; tests hand a fake.
 /// Each answers in iOS's words (`AddressBook.Status`, `AddressBook.Fetched`, the glue's); Roc turns
 /// them into what the app reads.
 @MainActor
