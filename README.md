@@ -100,7 +100,7 @@ To put it on your iPhone, `roc-swiftui project my-app` makes an Xcode project (t
 rest.
 
 **Moving to a new release:** get the new `roc-swiftui`, then `roc-swiftui upgrade my-app`. Versions are 0.X.Y: a
-new X may need changes to your app, a new Y does not. The
+new X may need changes to your app, a new Y does not. Nobody picks the number: it is worked out from what changed. The
 [release notes](https://github.com/michaelglass/roc-swiftui/releases) say which.
 
 ## How it works

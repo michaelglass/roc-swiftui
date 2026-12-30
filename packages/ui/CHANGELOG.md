@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- feat: name what a builder takes: `Draw.VStackProps`, `Draw.ButtonProps` and the rest.
 - feat: draw shapes on a plan in units of the app's own, and hear where it is tapped (`Draw.drawing`,
   `Draw.drawing_tapped`); a UI test taps one with `TapAt`.
 - perf: a drawing of thousands of places is read in under half the time.
@@ -40,8 +41,7 @@
   - `ui-symbol`: the attribute `name` → `system-name`;
   - `ui-text`: the attribute `tracking` → `kerning` (`Ui.Tracking` is `Ui.Kerning`).
 - feat!: `Ui.TextAreaProps`, `Ui.VStackProps`, `Ui.SymbolProps` and `Ui.ScrollProps` are gone:
-  each is now generated in `Elements`, which an app cannot name, so an app that annotates one
-  breaks (`Draw`'s builders take the same records).
+  each is now generated, and an app names it from `Draw` (`Draw.VStackProps`).
 - feat: `Draw.toggle(title, is_on, props, made)`: a switch, sent as the attribute `is-on`, a flip
   as the event `is-on`. Roc must accept or change the value it is sent, or the control stays
   wrong.

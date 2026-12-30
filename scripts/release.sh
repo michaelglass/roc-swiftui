@@ -2,14 +2,22 @@
 # A release: three Roc packages, `view`, `ui` and `platform` (which carries the Swift, the glue and the scripts
 # an app is built with), and the `roc-swiftui` command. An app names the packages by address, and Roc checks each
 # against the hash in it.
-#   scripts/release.sh prepare <version>   the changelogs' Unreleased becomes <version>: commit that and push it
+#   scripts/release.sh prepare             the changelogs' Unreleased becomes the next version: commit that and push it
 #   scripts/release.sh make <version>      the release's files, in build/release/<version>
 #   scripts/release.sh publish             the version the changelogs name, made and put on GitHub
-# One version for all: Roc's rule is 0.X.Y, where a change that breaks an app moves X and any other Y.
-# `RELEASE_URL` is where the files will be (by default this version's page on GitHub).
+# One version for all, and nobody picks it: it is worked out from what changed since the last release (`next`).
+# Roc's rule is 0.X.Y, where a change that breaks an app moves X and any other Y.
+# `RELEASE_URL` is where the files will be (by default this version's page on GitHub), and `LATEST_URL` where the
+# last release's are.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 repo=michaelglass/roc-swiftui
+latest=${LATEST_URL:-https://github.com/$repo/releases/latest/download}
+here=$PWD
+work=$(mktemp -d)
+trap 'rm -rf "$work"' EXIT
+# Roc's cache, for this run alone: packages that are not at their address yet are put in it (`bundle`).
+export XDG_CACHE_HOME="$work/cache"
 changelogs=(platform/CHANGELOG.md packages/ui/CHANGELOG.md packages/view/CHANGELOG.md glue/CHANGELOG.md)
 
 stop() {
@@ -20,13 +28,13 @@ stop() {
 a_version() { [[ "$1" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || stop "$1 is not a version: X.Y.Z"; }
 
 prepare() {
-    a_version "$1"
-    local file
+    local file version
     for file in "${changelogs[@]}"; do
         grep -qx '## Unreleased' "$file" || stop "$file has no Unreleased part"
-        ! grep -qx "## $1" "$file" || stop "$file has $1 already"
     done
-    VERSION=$1 perl -pi -e 's/^## Unreleased$/## Unreleased\n\n## $ENV{VERSION}/' "${changelogs[@]}"
+    version=$(next Unreleased) || exit 1
+    VERSION=$version perl -pi -e 's/^## Unreleased$/## Unreleased\n\n## $ENV{VERSION}/' "${changelogs[@]}"
+    echo "$version"
 }
 
 # `changes file version`: what a changelog says of a version.
@@ -54,10 +62,7 @@ bundle() {
 make() {
     a_version "$1"
     local version=$1 url=${RELEASE_URL:-https://github.com/$repo/releases/download/$1} view ui platform
-    here=$PWD out=$PWD/build/release/$1 work=$(mktemp -d)
-    # shellcheck disable=SC2064 # the folder as it is now
-    trap "rm -rf '$work'" EXIT
-    local -x XDG_CACHE_HOME="$work/cache"
+    out=$here/build/release/$1
     rm -rf "$out"
     mkdir -p "$out"
 
@@ -110,28 +115,75 @@ make() {
     echo "$out"
 }
 
-# `far_enough version`: stops if Roc finds that the packages changed more since the last release than
-# `version` says.
-far_enough() {
-    local last part old
-    last=$(gh release list -R "$repo" --exclude-pre-releases --limit 1 --json tagName -q '.[].tagName')
-    if [ -z "$last" ]; then
-        echo "release.sh: the first release: nothing to compare" >&2
+# `requires main.roc`: what a platform asks of an app's `program`, less comments and layout.
+requires() { perl -0ne 's/#.*//g; if (/\brequires\s*(\{.*?\})\s*exposes\b/s) { $_ = $1; s/\s+//g; print }' "$1"; }
+
+# `size part old`: how far a package moved from the one at the address `old`: major (an app may break), minor or
+# patch. Roc compares what a package offers; what the platform asks of an app it leaves out, so that is done here.
+size() {
+    local part=$1 old=$2 was="$work/was/$1" new="$work/new/$1" said
+    mkdir -p "$was" "$new"
+    curl -fsSL "$old" -o "$was.tar.zst" || stop "could not fetch $old"
+    tar -xf "$was.tar.zst" -C "$was"
+    tar -xf "$out/$part"-*.tar.zst -C "$new"
+    if [ "$part" = platform ] && [ "$(requires "$was/main.roc")" != "$(requires "$new/main.roc")" ]; then
+        echo "release.sh: platform: what an app's program must have changed: major" >&2
+        echo major
         return
     fi
+    # A Roc that refuses the last release's own code may refuse an app's.
+    if ! said=$(bash scripts/roc.sh check "$was/main.roc" 2>&1); then
+        echo "release.sh: $part: this Roc refuses the last release's: major" >&2
+        echo major
+        return
+    fi
+    said=$(bash scripts/roc.sh bump --old "$old" "$new/main.roc" 2>&1) || stop "Roc could not compare $part:
+$said"
+    said=$(sed -nE 's/^This is a (MAJOR|MINOR|PATCH) change\.$/\1/p' <<< "$said" | tr '[:upper:]' '[:lower:]')
+    [ -n "$said" ] || stop "Roc did not say how far $part moved"
+    echo "release.sh: $part: Roc finds a $said change" >&2
+    echo "$said"
+}
+
+# `next section`: the version that follows the last release: moved as far as the furthest of what Roc finds in each
+# package and what the changelogs say under `section` (`feat!:` breaks an app, which Roc cannot see of the Swift).
+next() {
+    local command="$work/last" status last part sizes="" said x y z
+    said=$(for part in "${changelogs[@]}"; do changes "$part" "$1"; done)
+    grep -q '^- ' <<< "$said" || stop "the changelogs say of no change under $1"
+    status=$(curl -sSL -o "$command" -w '%{http_code}' "$latest/roc-swiftui") || stop "could not ask for the last release"
+    case "$status" in
+        200) ;;
+        404)
+            echo "release.sh: the first release" >&2
+            echo 0.1.0
+            return
+            ;;
+        *) stop "asking for the last release answered $status" ;;
+    esac
+    last=$(sed -n 's/^version=//p' "$command")
+    a_version "$last"
+    IFS=. read -r x y z <<< "$last"
+    # Roc reads a package's version in its address, so the trial has the smallest step's.
+    make "$x.$y.$((z + 1))" > /dev/null
     for part in view ui platform; do
-        old=$(gh release view "$last" -R "$repo" --json assets -q ".assets[].url | select(contains(\"/$part-\"))")
-        mkdir "$work/new-$part"
-        tar -xf "$out/$part"-*.tar.zst -C "$work/new-$part"
-        bash scripts/roc.sh bump --old "$old" --old-version "$last" --expect "$1" "$work/new-$part/main.roc" >&2 ||
-            stop "$1 is too small a step from $last for $part, or Roc could not compare them"
+        sizes+=" $(size "$part" "$(sed -n "s/^$part=//p" "$command")")" || exit 1
     done
+    if grep -qE '^- [a-z]+(\([^)]*\))?!:' <<< "$said"; then sizes+=" major"; fi
+    if grep -qE '^- feat(\([^)]*\))?:' <<< "$said"; then sizes+=" minor"; fi
+    case "$x $sizes" in
+        "0 "*major*) echo "0.$((y + 1)).0" ;;
+        "0 "*) echo "0.$y.$((z + 1))" ;;
+        *major*) echo "$((x + 1)).0.0" ;;
+        *minor*) echo "$x.$((y + 1)).0" ;;
+        *) echo "$x.$y.$((z + 1))" ;;
+    esac
 }
 
 publish() {
-    local version commit file
+    local version commit file due
     version=$(perl -ne 'if (/^## (\d+\.\d+\.\d+)$/) { print $1; exit }' "${changelogs[0]}")
-    [ -n "$version" ] || stop "the changelogs name no version: scripts/release.sh prepare <version>"
+    [ -n "$version" ] || stop "the changelogs name no version: scripts/release.sh prepare"
     for file in "${changelogs[@]}"; do
         grep -qx "## $version" "$file" || stop "$file does not name $version"
         [ -z "$(changes "$file" Unreleased | tr -d '[:space:]')" ] || stop "$file has changes under Unreleased"
@@ -140,13 +192,14 @@ publish() {
     commit=$(gh api "repos/$repo/commits/main" -q .sha)
     [ -z "$(jj diff --from "$commit" --name-only)" ] || stop "these files differ from GitHub's main"
     ! gh release view "$version" -R "$repo" > /dev/null 2>&1 || stop "$version is out already"
+    due=$(next "$version") || exit 1
+    [ "$version" = "$due" ] || stop "the changelogs name $version, but what changed makes it $due"
     make "$version"
-    far_enough "$version"
     gh release create "$version" -R "$repo" --target "$commit" --title "$version" --notes-file "$out/notes.md" "$out/roc-swiftui" "$out"/*.tar.zst
 }
 
 case "${1:-} $#" in
-    "prepare 2") prepare "$2" ;;
+    "prepare 1") prepare ;;
     "make 2") make "$2" ;;
     "publish 1") publish ;;
     *)

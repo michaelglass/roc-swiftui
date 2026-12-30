@@ -678,10 +678,13 @@ Ui := [].{
 			}
 	}
 
+	## What a generated word sends, if anything (generated: Values.roc).
+	Sent : Values.Sent
+
 	## Added: a word sent as the attribute `name`, or no attribute for `NotSent` (a `Default`,
 	## which the host reads as not set). Public for Elements.roc, which is generated (Roc has no
 	## package-private; scripts/ui-helpers.sh keeps apps from calling it).
-	sent : Ui.AttrName, Values.Sent -> List(Ui.Attr)
+	sent : Ui.AttrName, Ui.Sent -> List(Ui.Attr)
 	sent = |name, word|
 		match word {
 			Sent(text) => [(name, text)]

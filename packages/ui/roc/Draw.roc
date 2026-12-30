@@ -39,20 +39,29 @@ Draw := [].{
 	slot : Str -> View(msg)
 	slot = |name| element("ui-view-slot", [(Slot, name)], [])
 
+	## What `vstack` takes (generated: Elements.roc).
+	VStackProps : Elements.VStackProps
+
 	## Children one above the other, laid out by `props`.
-	vstack : Elements.VStackProps, List(View(msg)) -> View(msg)
+	vstack : Draw.VStackProps, List(View(msg)) -> View(msg)
 	vstack = |props, kids| Elements.vstack(props, kids)
 
+	## What `hstack` takes (generated: Elements.roc).
+	HStackProps : Elements.HStackProps
+
 	## Children side by side, laid out by `props`.
-	hstack : Elements.HStackProps, List(View(msg)) -> View(msg)
+	hstack : Draw.HStackProps, List(View(msg)) -> View(msg)
 	hstack = |props, kids| Elements.hstack(props, kids)
 
 	## `content` in a box: its fill, border, corners, padding and frame.
 	box : Ui.BoxProps, View(msg) -> View(msg)
 	box = |props, content| element("ui-box", Ui.box_attrs(props), [content])
 
+	## What `scroll` takes (generated: Elements.roc).
+	ScrollProps : Elements.ScrollProps
+
 	## `content` in a vertical scroll.
-	scroll : Elements.ScrollProps, View(msg) -> View(msg)
+	scroll : Draw.ScrollProps, View(msg) -> View(msg)
 	scroll = |props, content| Elements.scroll(props, [content])
 
 	## `words`, in the text's look.
@@ -89,33 +98,45 @@ Draw := [].{
 	named : Str, View(msg) -> View(msg)
 	named = |name, content| element("ui-named", [(Name, name)], [content])
 
+	## What `symbol` takes (generated: Elements.roc).
+	SymbolProps : Elements.SymbolProps
+
 	## The SF Symbol `system_name`, as a glyph in a text style's size. VoiceOver does not read it.
-	symbol : Str, Elements.SymbolProps -> View(msg)
+	symbol : Str, Draw.SymbolProps -> View(msg)
 	symbol = |system_name, props| Elements.symbol(system_name, props)
 
 	## Empty room, taking what its stack has left.
 	spacer : () -> View(msg)
 	spacer = || Elements.spacer({})
 
+	## What `button` takes (generated: Elements.roc).
+	ButtonProps : Elements.ButtonProps
+
 	## A button titled `title`: a tap sends `msg`.
-	button : Str, Elements.ButtonProps, msg -> View(msg)
+	button : Str, Draw.ButtonProps, msg -> View(msg)
 	button = |title, props, msg| Elements.button(title, props, msg)
 
 	## A button whose tap does nothing (a greyed pill: its props say `enabled: Bool.False`).
-	button_inert : Str, Elements.ButtonProps -> View(msg)
+	button_inert : Str, Draw.ButtonProps -> View(msg)
 	button_inert = |title, props| Elements.button_inert(title, props)
 
 	## `kids` side by side, the whole row one control: a tap sends `msg`.
 	row : Ui.RowProps, msg, List(View(msg)) -> View(msg)
 	row = |props, msg, kids| hearing("ui-row", Ui.row_attrs(props), [View.tap("select", msg)], kids)
 
+	## What `text_area` takes (generated: Elements.roc).
+	TextAreaProps : Elements.TextAreaProps
+
 	## A text area showing `value`: each edit sends the message `made` makes of the text.
-	text_area : Str, Elements.TextAreaProps, (Str -> msg) -> View(msg)
+	text_area : Str, Draw.TextAreaProps, (Str -> msg) -> View(msg)
 	text_area = |value, props, made| Elements.text_area(value, props, made)
+
+	## What `toggle` takes (generated: Elements.roc).
+	ToggleProps : Elements.ToggleProps
 
 	## A switch titled `title`, on when `is_on`: a flip sends the message `made` makes of the
 	## new state.
-	toggle : Str, Bool, Elements.ToggleProps, (Bool -> msg) -> View(msg)
+	toggle : Str, Bool, Draw.ToggleProps, (Bool -> msg) -> View(msg)
 	toggle = |title, is_on, props, made| Elements.toggle(title, is_on, props, made)
 
 	## A field for a number in `range`, showing `value`. The range goes with it, and the host
