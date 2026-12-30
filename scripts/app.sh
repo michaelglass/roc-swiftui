@@ -11,7 +11,8 @@
 #   scripts/app.sh run-mac <folder>             built, and opened on this Mac
 #   scripts/app.sh project <folder>             an Xcode project in <folder>/build, for your phone:
 #                                               open it, pick your team and press Run (needs XcodeGen);
-#                                               with Entitlements.plist if the app has one
+#                                               with Entitlements.plist and Assets.xcassets (its
+#                                               icon, AppIcon) if the app has them
 # Needs Xcode. `OPT=speed` builds the app optimised (`project` always does so with the Roc half).
 set -euo pipefail
 root="$(cd "$(dirname "$0")/.." && pwd)"
@@ -204,6 +205,7 @@ targets:
       - path: "$root/packages/view/host/ViewDiff.c"
 YML
         swift_files "$folder" ios "$work" | sed 's/.*/      - path: "&"/'
+        if [ -d "$folder/Assets.xcassets" ]; then echo "      - path: \"$folder/Assets.xcassets\""; fi
         cat << YML
     settings:
       base:
@@ -219,6 +221,7 @@ YML
         HEADER_SEARCH_PATHS: ["\"$work\"", "\"$root/packages/view/host\""]
         OTHER_LDFLAGS: ["\"$work/app.a\""]
 YML
+        if [ -d "$folder/Assets.xcassets/AppIcon.appiconset" ]; then echo "        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon"; fi
         if [ -f "$folder/Entitlements.plist" ]; then echo "        CODE_SIGN_ENTITLEMENTS: \"$folder/Entitlements.plist\""; fi
     } > "$work/project.yml"
     xcodegen generate --spec "$work/project.yml" --quiet
@@ -233,7 +236,7 @@ case "${1:-} $#" in
     "run-mac 2") run_mac "$2" ;;
     "project 2") project "$2" ;;
     *)
-        sed -n '2,18p' "$0" | sed 's/^# \{0,1\}//' >&2
+        sed -n '2,19p' "$0" | sed 's/^# \{0,1\}//' >&2
         exit 2
         ;;
 esac
