@@ -7,7 +7,8 @@
 #   scripts/app.sh run <folder> [simulator]     built, and opened in a simulator (by default one
 #                                               that is on, or else the first iPhone)
 #   scripts/app.sh build-mac <folder> <app bundle>  built for this Mac, from Info-mac.plist if it has
-#                                               one, signed with Entitlements-mac.plist if it has one
+#                                               one, signed with Entitlements-mac.plist if it has one;
+#                                               its icon is AppIcon.icns, if it has one
 #   scripts/app.sh run-mac <folder>             built, and opened on this Mac
 #   scripts/app.sh project <folder>             an Xcode project in <folder>/build, for your phone:
 #                                               open it, pick your team and press Run (needs XcodeGen);
@@ -137,6 +138,12 @@ build_mac() {
     rm -rf "$app"
     mkdir -p "$app/Contents/MacOS"
     cp "$info" "$app/Contents/Info.plist"
+    if [ -f "$folder/AppIcon.icns" ]; then
+        mkdir -p "$app/Contents/Resources"
+        cp "$folder/AppIcon.icns" "$app/Contents/Resources/AppIcon.icns"
+        /usr/libexec/PlistBuddy -c "Delete CFBundleIconFile" "$app/Contents/Info.plist" 2> /dev/null || true
+        /usr/libexec/PlistBuddy -c "Add CFBundleIconFile string AppIcon" "$app/Contents/Info.plist"
+    fi
     compile "$folder" mac "$work" "$app/Contents/MacOS/$(plist "$app/Contents" CFBundleExecutable)"
     # Signed for this Mac alone: enough to run it here.
     codesign --force -s - ${sign[@]+"${sign[@]}"} "$app" 2> /dev/null
