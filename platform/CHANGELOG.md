@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- feat: a debug build stops, saying how much stack Roc used, once a turn or a background job has used more than
+  half of its thread's. If the stack runs out, it says so before it crashes.
 - feat: an app's own icon: `AppIcon` in its `Assets.xcassets` on the phone, `AppIcon.icns` on a Mac.
 
 ## 0.1.0

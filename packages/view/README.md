@@ -76,7 +76,8 @@ clang -c -Wall -Wextra -Werror -I "$work" "$view/runtime/Runtime.c" -o "$work/Ru
 ```
 6. **Call Roc on a `RocThread`** with the stack the app's deepest turn needs
    (`RocThread(stackSize:)`; measure it with `RocThread.stackProbe` in a debug build). Every
-   call goes through its `run`, one at a time.
+   call goes through its `run`, one at a time. A debug build stops once a call has used more than half of it,
+   saying how much, and says so if the stack runs out.
 7. **Build for iOS through `scripts/ios-archive.sh`.** Roc targets only `arm64mac`
    (roc-lang/roc#13561), so build the app for macOS, then strip the archive's macOS stamp:
 <!-- snippet: platform/examples/contacts/ios/build.sh#archive -->

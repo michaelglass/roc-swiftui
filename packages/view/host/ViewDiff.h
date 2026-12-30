@@ -31,4 +31,12 @@ void view_stack_paint(size_t size);
 /// Tests only: how many of the `size` bytes `view_stack_paint` painted were overwritten since.
 size_t view_stack_painted(size_t size);
 
+/// Debug builds only: has a crash for want of stack on the calling thread say so first, on stderr.
+/// Called once on a thread, before its first call into Roc. The crash itself is unchanged.
+void view_stack_watch(void);
+
+/// Debug builds only: the most bytes of its stack the calling thread has ever used, to a page. It
+/// asks which pages were ever touched, so it costs a call nothing while it runs.
+size_t view_stack_used(void);
+
 #endif

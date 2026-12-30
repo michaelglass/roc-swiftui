@@ -46,7 +46,15 @@ final class RocWorkers: @unchecked Sendable {
     }
 
     private func serve() -> Never {
-        while true { autoreleasepool { next()() } }
+        #if DEBUG
+            view_stack_watch()
+        #endif
+        while true {
+            autoreleasepool { next()() }
+            #if DEBUG
+                RocStack.check(budget: stackSize / 2)
+            #endif
+        }
     }
 
     private func next() -> @Sendable () -> Void {

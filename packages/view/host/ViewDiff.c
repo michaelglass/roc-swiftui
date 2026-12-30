@@ -3,7 +3,13 @@
 #include "ViewDiff.h"
 
 #include <assert.h>
+#include <pthread.h>
+#include <signal.h>
+#include <stdbool.h>
+#include <stdlib.h>
 #include <string.h>
+#include <sys/mman.h>
+#include <unistd.h>
 
 // The tags of `View`, numbered as Roc numbers them (by name). A host's tests that hold
 // the C diff's bytes against `View.diff`'s fail if these move.
@@ -270,4 +276,60 @@ __attribute__((noinline)) size_t view_stack_painted(size_t size) {
     size_t i = 0;
     while (i + 8 <= size && *(volatile uint64_t *)(painted_at + i) == PAINT) i += 8;
     return size - i;
+}
+
+// Stack ever used, and running out of it (debug builds).
+
+static char *stack_low(void) {
+    pthread_t self = pthread_self();
+    return (char *)pthread_get_stackaddr_np(self) - pthread_get_stacksize_np(self);
+}
+
+size_t view_stack_used(void) {
+    size_t page = (size_t)getpagesize();
+    char *top = pthread_get_stackaddr_np(pthread_self());
+    char *at = (char *)(((uintptr_t)stack_low() + page - 1) / page * page);
+    char touched[256];
+    while (at < top) {
+        size_t pages = ((size_t)(top - at) + page - 1) / page;
+        if (pages > sizeof touched) pages = sizeof touched;
+        if (mincore(at, pages * page, touched) != 0) return 0;
+        for (size_t i = 0; i < pages; i++) {
+            if (touched[i] & (MINCORE_INCORE | MINCORE_PAGED_OUT)) return (size_t)(top - (at + i * page));
+        }
+        at += pages * page;
+    }
+    return 0;
+}
+
+static struct sigaction segv_before, bus_before;
+static _Thread_local bool stack_watched;
+
+/// Says what happened if the fault is just below a watched thread's stack, then puts back what
+/// handled the signal before and returns: the instruction faults again, and crashes as ever.
+static void stack_ran_out(int signal, siginfo_t *info, void *context) {
+    (void)context;
+    char *at = info->si_addr, *low = stack_low();
+    if (stack_watched && at < low + getpagesize() && at >= low - (1 << 20)) {
+        static const char why[] =
+            "Roc ran out of stack: a function called itself too many times, or the view is nested too deep.\n";
+        (void)write(STDERR_FILENO, why, sizeof why - 1);
+    }
+    sigaction(signal, signal == SIGSEGV ? &segv_before : &bus_before, NULL);
+}
+
+static void catch_faults(void) {
+    struct sigaction act = {.sa_sigaction = stack_ran_out, .sa_flags = SA_SIGINFO | SA_ONSTACK};
+    sigemptyset(&act.sa_mask);
+    sigaction(SIGSEGV, &act, &segv_before);
+    sigaction(SIGBUS, &act, &bus_before);
+}
+
+void view_stack_watch(void) {
+    static pthread_once_t once = PTHREAD_ONCE_INIT;
+    // A handler cannot run on a stack that is full: it has one of its own, for as long as the thread.
+    stack_t own = {.ss_sp = malloc(SIGSTKSZ), .ss_size = SIGSTKSZ};
+    if (own.ss_sp == NULL || sigaltstack(&own, NULL) != 0) return;
+    stack_watched = true;
+    pthread_once(&once, catch_faults);
 }
