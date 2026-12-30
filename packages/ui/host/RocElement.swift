@@ -27,6 +27,8 @@ indirect enum RocElement: Equatable, Sendable {
     case hstack(HStackProps, [RocChild])
     /// `ui-box`: children in a filled, bordered, rounded box.
     case box(BoxProps, [RocChild])
+    /// `ui-layered`: `front` over `behind`, which reaches the screen's edges.
+    case layered(behind: RocChild, front: RocChild)
     /// `ui-scroll`: children one above the other, scrolling.
     case scroll(ScrollProps, [RocChild])
     /// `ui-text`: words, in a text's face.
@@ -292,6 +294,14 @@ struct BoxProps: Equatable, Sendable {
     /// How much of it shows over what is behind it; `nil`, all of it. A `var` with a value, so
     /// the memberwise initializer takes it or leaves it out.
     var opacity: Opacity? = nil
+    /// How what is behind it is seen through it; `nil`, as it is.
+    var backdrop: Backdrop? = nil
+}
+
+/// How what is behind a box is seen through it.
+enum Backdrop: String {
+    /// Blurred, as through frosted glass.
+    case frosted
 }
 
 /// How a text, a day or a clock is drawn: its font, colour, overflow and frame, and the name UI
@@ -973,8 +983,13 @@ extension RocViews {
                 BoxProps(
                     fill: read.color("fill"), border: read.border(), radius: read.radius(),
                     padding: read.insets("padding"), alignment: read.word("alignment"),
-                    frame: read.frame(), spoken: read.spoken(), testID: read.testID(), opacity: read.opacity()),
+                    frame: read.frame(), spoken: read.spoken(), testID: read.testID(), opacity: read.opacity(),
+                    backdrop: read.optionalWord("backdrop")),
                 children(in: element))
+        case "ui-layered":
+            let layers = children(in: element)
+            guard layers.count == 2 else { Self.fatal("ui-layered holds \(layers.count) views, not two") }
+            shown = .layered(behind: layers[0], front: layers[1])
         case "ui-scroll":
             // The height a macOS window opens at; a phone's screen has none.
             _ = read.number("opening-height")

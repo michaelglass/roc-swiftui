@@ -47,6 +47,7 @@ func elements(_ child: RocChild) -> [RocElement] {
         case .navigation(let root, let pushed, _): [root] + pushed
         case .sheet(_, let content, _), .until(_, let content), .named(_, let content), .swipe(_, let content, _, _, _):
             [content]
+        case .layered(let behind, let front): [behind, front]
         case .tabBar(_, let above, let tabs): [above] + tabs.all.flatMap(\.content)
         case .text, .button, .textArea, .toggle, .segmented, .spacer, .more, .alert, .day, .symbol, .clock,
             .decimalField,
@@ -123,6 +124,14 @@ func run() async {
         check(
             "the host reads every element of every tab; Words is chosen",
             tabs.all.map(\.title) == ["Words", "Controls", "Log"] && tabs.chosen.title == "Words")
+        check(
+            "one view over another is read in that order, the front one frosted",
+            elements(first).contains {
+                guard case .layered(let behind, let front) = $0, case .box(let under, _) = behind.element,
+                    case .box(let over, _) = front.element
+                else { return false }
+                return under.backdrop == nil && over.backdrop == .frosted
+            })
 
         /// `id` hears `event` with `payload`, as the host sends it.
         func send(_ id: String, _ event: String, _ payload: [UInt8]) {

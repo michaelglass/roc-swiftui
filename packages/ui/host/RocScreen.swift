@@ -134,11 +134,17 @@ private struct RocElementView: View {
             .padding(props.padding.swiftUI)
             .roc(props.frame, aligned: props.alignment.swiftUI)
             .background { props.filled }
+            .background { props.behind }
             .overlay { props.outline }
             .opacity(props.opacity)
             .spokenAsOne(props.spoken)
             .testID(props.testID)
             .presenting(children, event: event)
+        case .layered(let behind, let front):
+            RocElementView(child: front, event: event)
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .background { RocElementView(child: behind, event: event).ignoresSafeArea() }
+                .presenting([behind, front], event: event)
         case .scroll(let props, let children):
             RocScroll(props: props, children: children, event: event)
         case .text(let props, let text):
@@ -484,16 +490,23 @@ private struct RocButton: View {
                 .roc(props.frame, aligned: .center)
                 .testID(props.testID)
         case .pill(let fill, let ink, .regular):
-            // A header's action: a subheadline on a capsule as wide as its title, 44 points high.
-            props.button(title, action: tap)
-                .noBezelOfItsOwn()
-                .font(.system(.subheadline, design: .rounded, weight: .bold))
-                .padding(.horizontal, 18)
-                .frame(minHeight: 44)
-                .foregroundStyle(ink.color)
-                .background(fill.color, in: Capsule())
-                .roc(props.frame, aligned: .center)
-                .testID(props.testID)
+            // A header's action: a subheadline on a capsule 44 points high, as wide as its title, or as
+            // its frame if that fills. The capsule is the label's, so all of it hears the tap.
+            let fills = props.frame.width == .fill
+            props.button(action: tap) {
+                Text(title)
+                    .font(.system(.subheadline, design: .rounded, weight: .bold))
+                    .lineLimit(fills ? 1 : nil)
+                    .minimumScaleFactor(fills ? 0.8 : 1)
+                    .padding(.horizontal, fills ? 10 : 18)
+                    .frame(maxWidth: fills ? .infinity : nil, minHeight: 44)
+                    .foregroundStyle(ink.color)
+                    .background(fill.color, in: Capsule())
+                    .contentShape(Capsule())
+            }
+            .noBezelOfItsOwn()
+            .roc(props.frame, aligned: .center)
+            .testID(props.testID)
         case .borderless(.color(let ink)):
             props.button(title, action: tap)
                 .buttonStyle(.borderless)
@@ -833,6 +846,14 @@ extension EnvironmentValues {
 }
 
 extension BoxProps {
+    /// What is behind the box, seen through its shape.
+    @ViewBuilder fileprivate var behind: some View {
+        switch backdrop {
+        case .frosted: shape.fill(.regularMaterial)
+        case nil: EmptyView()
+        }
+    }
+
     /// The box's fill on its shape: a square box's (a screen's background) reaches under the safe
     /// areas where it meets them; a rounded box's or a capsule's stays within them.
     @ViewBuilder fileprivate var filled: some View {

@@ -38,12 +38,15 @@ echo "ok an app that takes its ui from another release is refused"
 "$old" check "my app" > /dev/null
 echo "ok upgrade moves all three, and an older roc-swiftui still builds it"
 
+echo "an icon" > "my app/AppIcon.icns"
 "$new" build "my app" "$work/simulator.app" & simulator=$!
 "$new" build-mac "my app" "$work/mac.app" & mac=$!
 wait "$simulator" || fail "it does not build for the simulator"
 wait "$mac" || fail "it does not build for this Mac"
 [ -x "$work/simulator.app/MyFirstApp" ] && [ -x "$work/mac.app/Contents/MacOS/MyFirstApp" ]
 echo "ok it builds for the simulator and for this Mac"
+[ "$(/usr/libexec/PlistBuddy -c "Print CFBundleIconFile" mac.app/Contents/Info.plist)" = AppIcon ] && [ -f mac.app/Contents/Resources/AppIcon.icns ] || fail "its icon is not in the Mac app"
+echo "ok its own icon is in the Mac app"
 
 "$new" check "$root/platform/template" > /dev/null
 echo "ok an app on a checkout is built by that checkout"

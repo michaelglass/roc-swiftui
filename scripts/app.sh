@@ -10,11 +10,13 @@
 #   scripts/app.sh run <folder> [simulator]     built, and opened in a simulator (by default one
 #                                               that is on, or else the first iPhone)
 #   scripts/app.sh build-mac <folder> <app bundle>  built for this Mac, from Info-mac.plist if it has
-#                                               one, signed with Entitlements-mac.plist if it has one
+#                                               one, signed with Entitlements-mac.plist if it has one;
+#                                               its icon is AppIcon.icns, if it has one
 #   scripts/app.sh run-mac <folder>             built, and opened on this Mac
 #   scripts/app.sh project <folder>             an Xcode project in <folder>/build, for your phone:
 #                                               open it, pick your team and press Run (needs XcodeGen);
-#                                               with Entitlements.plist if the app has one
+#                                               with Entitlements.plist and Assets.xcassets (its
+#                                               icon, AppIcon) if the app has them
 # Needs Xcode. `OPT=speed` builds the app optimised (`project` always does so with the Roc half).
 set -euo pipefail
 root="$(cd "$(dirname "$0")/.." && pwd)"
@@ -175,6 +177,12 @@ build_mac() {
     rm -rf "$app"
     mkdir -p "$app/Contents/MacOS"
     cp "$info" "$app/Contents/Info.plist"
+    if [ -f "$folder/AppIcon.icns" ]; then
+        mkdir -p "$app/Contents/Resources"
+        cp "$folder/AppIcon.icns" "$app/Contents/Resources/AppIcon.icns"
+        /usr/libexec/PlistBuddy -c "Delete CFBundleIconFile" "$app/Contents/Info.plist" 2> /dev/null || true
+        /usr/libexec/PlistBuddy -c "Add CFBundleIconFile string AppIcon" "$app/Contents/Info.plist"
+    fi
     compile "$folder" mac "$work" "$app/Contents/MacOS/$(plist "$app/Contents" CFBundleExecutable)"
     # Signed for this Mac alone: enough to run it here.
     codesign --force -s - ${sign[@]+"${sign[@]}"} "$app" 2> /dev/null
@@ -243,6 +251,7 @@ targets:
       - path: "$root/packages/view/host/ViewDiff.c"
 YML
         swift_files "$folder" ios "$work" | sed 's/.*/      - path: "&"/'
+        if [ -d "$folder/Assets.xcassets" ]; then echo "      - path: \"$folder/Assets.xcassets\""; fi
         cat << YML
     settings:
       base:
@@ -258,6 +267,7 @@ YML
         HEADER_SEARCH_PATHS: ["\"$work\"", "\"$root/packages/view/host\""]
         OTHER_LDFLAGS: ["\"$work/app.a\""]
 YML
+        if [ -d "$folder/Assets.xcassets/AppIcon.appiconset" ]; then echo "        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon"; fi
         if [ -f "$folder/Entitlements.plist" ]; then echo "        CODE_SIGN_ENTITLEMENTS: \"$folder/Entitlements.plist\""; fi
     } > "$work/project.yml"
     xcodegen generate --spec "$work/project.yml" --quiet

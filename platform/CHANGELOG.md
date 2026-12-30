@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- feat: an app's own icon: `AppIcon` in its `Assets.xcassets` on the phone, `AppIcon.icns` on a Mac.
+
 ## 0.1.0
 
 - feat: releases. An app names the platform, `ui` and `view` by address and needs no copy of this repository; the

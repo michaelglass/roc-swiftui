@@ -236,6 +236,14 @@ words =
 					Draw.text("A long line that shrinks to fit rather than wrap onto the next", { overflow: Shrink(half) }),
 				),
 				# readme: end
+				# In a box, so it takes that room and no more of the page.
+				Draw.box(
+					{ height: Fixed(80), width: Fill },
+					Draw.layered({
+						behind: Draw.box({ fill: blue, height: Fill, width: Fill }, Draw.text("", {})),
+						front: Draw.box({ backdrop: Frosted, padding: All(8), radius: Points(12) }, Draw.text("Over the blue, through frosted glass", {})),
+					}),
+				),
 				Draw.slot("footer"),
 			],
 		),
