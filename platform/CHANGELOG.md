@@ -6,6 +6,10 @@
   from `program`. An app that takes files opened into it says so with `FileImport.takes(…)` (was `Takes(…)`).
   `FakeHost.answered` no longer takes the `program`. A host of your own runs `scripts/services.sh` on the archive,
   which writes `Services.live()`, and `Services` takes each service as `.made(…)` or `.left`.
+- feat: bring a service of the app's own, in Swift (the host's `NativeService`): listen to it as a job
+  (`Job.listen`) and tell it things (`Effect.tell`). `Services` takes a `native`, and `FakeHost` an answer
+  `Native`.
+- feat: run on a Mac: `scripts/app.sh build-mac` and `run-mac`.
 - feat!: `view` returns a `View(msg)` (was `Tree.Node(msg)`). On the host, `TreeApp` is `RocApp`.
 - feat: make and run an app from a `main.roc` and an `Info.plist` (`scripts/app.sh`), on the ready-made
   Swift app in `platform/ios`.

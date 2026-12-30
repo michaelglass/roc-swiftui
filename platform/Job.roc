@@ -1,13 +1,15 @@
 ## Something that takes a while, and that the app may stop or replace before it ends: a wait, a
-## request over the web, or long work. `Effect.start` starts one, `Effect.latest` one in place
+## request over the web, long work, or listening to a service of the app's own. `Effect.start` starts one, `Effect.latest` one in place
 ## of another. Nothing is lost by stopping one, so what must finish (a save) is no job.
 import Http
+import Native
 import Service
 
 Job(msg) := [
 	After({ wait : Job.Wait, msg : msg }),
 	Fetch({ service : Service, request : Http.Request, done : Try(Http.Response, Http.Failure) -> msg }),
 	Work(() -> Job.Step(msg)),
+	Listen({ to : Str, asking : Str, heard : Native.Heard -> msg }),
 ].{
 
 	## How long to wait.
@@ -24,6 +26,13 @@ Job(msg) := [
 	## A request over the web; `done` makes its answer's message.
 	fetch : Http.Request, (Try(Http.Response, Http.Failure) -> msg) -> Job(msg)
 	fetch = |request, done| Fetch({ service: Service.http, request, done })
+
+	## Listens to the app's own service `to`, asking it for `asking` in words the two
+	## agree on; `heard` makes a message of each thing it says, and of its end. It goes on until the
+	## service ends it or the app stops it (`Effect.latest`, `Effect.stop`), which tells the service to
+	## stop too.
+	listen : { to : Str, asking : Str }, (Native.Heard -> msg) -> Job(msg)
+	listen = |{ to, asking }, heard| Listen({ to, asking, heard })
 
 	## `work` run on a background thread, so taps and drawing go on meanwhile; `done` makes its
 	## answer's message. Give `work` what it needs from the model: it sees the model as it was when

@@ -50,7 +50,7 @@ func elements(_ child: RocChild) -> [RocElement] {
         case .tabBar(_, let above, let tabs): [above] + tabs.all.flatMap(\.content)
         case .text, .button, .textArea, .toggle, .segmented, .spacer, .more, .alert, .day, .symbol, .clock,
             .decimalField,
-            .chart:
+            .chart, .native, .drawing:
             []
         }
     return [child.element] + kids.flatMap(elements)

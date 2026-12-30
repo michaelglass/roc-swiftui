@@ -30,6 +30,7 @@ for opt in dev speed; do
     uses $opt contacts AddressBook FileImport Settings & jobs+=($!)
     uses $opt reminders Notifications & jobs+=($!)
     uses $opt search Http & jobs+=($!)
+    uses $opt own & jobs+=($!)
 done
 failed=0
 for job in "${jobs[@]}"; do wait "$job" || failed=1; done

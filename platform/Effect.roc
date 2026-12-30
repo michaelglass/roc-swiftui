@@ -55,6 +55,9 @@ Effect(msg) := [
 	## The job under a name, stopped.
 	Stop(Str),
 
+	## Words for a service of the app's own. No answer: what it has to say, a listening hears.
+	Tell({ to : Str, words : Str }),
+
 	## Something asked of the screen itself.
 	Move(ScreenMove),
 ].{
@@ -104,7 +107,7 @@ Effect(msg) := [
 	schedule_notifications : Notifications.Scheduler, List(Notifications.Notification), (Try(Notifications.Scheduled, Notifications.Unscheduled) -> msg) -> Effect(msg)
 	schedule_notifications = |scheduler, set, done| ScheduleNotifications({ service: Service.notifications, scheduler, set, done })
 
-	## Starts `job`: a wait, a request, or background work (`Job`). Any number run at once, and
+	## Starts `job`: a wait, a request, a listening, or background work (`Job`). Any number run at once, and
 	## answer in the order they finish.
 	start : Job(msg) -> Effect(msg)
 	start = |job| Start({ job, place: Alone })
@@ -117,6 +120,11 @@ Effect(msg) := [
 	## Stops the job started as the latest under `name`, if it has not ended: it is never heard.
 	stop : Str -> Effect(msg)
 	stop = |name| Stop(name)
+
+	## Tells the app's own service `to` `words`, in a form the two agree on. No
+	## answer: what the service has to say, a `Job.listen` hears.
+	tell : { to : Str, words : Str } -> Effect(msg)
+	tell = |{ to, words }| Tell({ to, words })
 
 	## Focus in the field the view names `name` (`Draw.named`), which raises its keyboard. The field may
 	## come with this very turn.
@@ -143,6 +151,8 @@ Effect(msg) := [
 			Today({ service, .. }) => Service.use!(service)
 			CheckNotifications({ service, .. }) | AskNotifications({ service, .. }) | ScheduleNotifications({ service, .. }) => Service.use!(service)
 			Start({ job: Fetch({ service, .. }), .. }) => Service.use!(service)
+			# The app's own service is its own Swift, which is in the app whatever Roc uses.
+			Start({ job: Listen(_), .. }) | Tell(_) => {}
 			Start({ job: After(_), .. }) | Start({ job: Work(_), .. }) | Stop(_) | Move(_) => {}
 		}
 }

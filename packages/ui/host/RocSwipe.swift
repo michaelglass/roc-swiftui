@@ -1,6 +1,5 @@
 // The card a person swipes away (`ui-swipe`).
 import SwiftUI
-import UIKit
 
 /// Content that follows a sideways drag, and one down when that is a way off too (`Falls`). SwiftUI
 /// alone moves it: Roc hears nothing until it is let go, and then only a swipe (`SwipeSide`), once
@@ -44,7 +43,7 @@ struct RocSwipe<Content: View>: View {
             } action: {
                 width = $0
             }
-            .gesture(CardPan(falls: down != nil, moved: moved))
+            .cardPan(falls: down != nil, moved: moved)
             .accessibilityElement(children: .combine)
             .accessibilityAction(named: props.left) { send(.left) }
             .accessibilityAction(named: props.right) { send(.right) }
@@ -64,7 +63,7 @@ struct RocSwipe<Content: View>: View {
         }
     }
 
-    private func moved(_ drag: CardPan.Drag) {
+    private func moved(_ drag: Drag) {
         switch (motion, drag) {
         case (.leaving, _), (.fallen, _): return
         case (_, .aside(let moved)): motion = .following(moved)
@@ -115,82 +114,126 @@ struct Falls {
     }
 }
 
-/// The drags that are the card's: sideways, and down if it `falls` and every scroll under the finger
-/// was at its top when the finger came down. It settles which as the drag starts, and the scrolls
-/// wait for it: one that is not the card's is theirs. (UIKit's, because a SwiftUI drag around a
-/// scroll view keeps that from scrolling.)
-private struct CardPan: UIGestureRecognizerRepresentable {
-    /// Whether down is the card's.
-    let falls: Bool
-    /// Hears the drag.
-    let moved: @MainActor (Drag) -> Void
+/// What a finger, or a mouse held down, does to a card.
+private enum Drag {
+    /// It has moved this far sideways (right is above zero).
+    case aside(CGFloat)
+    /// It has moved this far down.
+    case down(CGFloat)
+    /// It is up, at a speed that would carry it this much further.
+    case letGo(CGSize)
+    /// The phone took it away (a call comes in).
+    case lost
+}
 
-    /// What the finger does to the card.
-    enum Drag {
-        /// It has moved this far sideways (right is above zero).
-        case aside(CGFloat)
-        /// It has moved this far down.
-        case down(CGFloat)
-        /// It is up, at a speed that would carry it this much further.
-        case letGo(CGSize)
-        /// The phone took it away (a call comes in).
-        case lost
-    }
-
-    func makeCoordinator(converter: CoordinateSpaceConverter) -> Settles { Settles() }
-
-    func makeUIGestureRecognizer(context: Context) -> UIPanGestureRecognizer {
-        let pan = UIPanGestureRecognizer()
-        pan.maximumNumberOfTouches = 1
-        pan.delegate = context.coordinator
-        context.coordinator.falls = falls
-        return pan
-    }
-
-    func updateUIGestureRecognizer(_ pan: UIPanGestureRecognizer, context: Context) {
-        context.coordinator.falls = falls
-    }
-
-    func handleUIGestureRecognizerAction(_ pan: UIPanGestureRecognizer, context: Context) {
-        let far = pan.translation(in: nil)
-        switch pan.state {
-        case .began, .changed: moved(context.coordinator.sideways ? .aside(far.x) : .down(far.y))
-        case .ended:
-            // How far a finger's speed carries, in seconds of it, as SwiftUI's own drag predicts it.
-            let speed = pan.velocity(in: nil)
-            moved(.letGo(CGSize(width: speed.x / 4, height: speed.y / 4)))
-        case .cancelled, .failed: moved(.lost)
-        default: break
-        }
-    }
-
-    /// Settles whose a drag is.
-    @MainActor
-    final class Settles: NSObject, UIGestureRecognizerDelegate {
-        /// Whether down is the card's.
-        var falls = false
-        /// Whether the card's drag set off sideways, not down.
-        private(set) var sideways = true
-        private var fromTop = true
-
-        func gestureRecognizer(_: UIGestureRecognizer, shouldReceive touch: UITouch) -> Bool {
-            let around = sequence(first: touch.view, next: { $0?.superview }).compactMap { $0 as? UIScrollView }
-            fromTop = around.allSatisfy { $0.contentOffset.y + $0.adjustedContentInset.top <= 1 }
-            return true
-        }
-
-        func gestureRecognizerShouldBegin(_ recognizer: UIGestureRecognizer) -> Bool {
-            guard let pan = recognizer as? UIPanGestureRecognizer else { return false }
-            // Its speed: iOS asks before it counts how far the finger has come.
-            let way = pan.velocity(in: nil)
-            sideways = abs(way.x) > abs(way.y)
-            return sideways || (falls && fromTop && way.y > 0)
-        }
-
-        func gestureRecognizer(
-            _: UIGestureRecognizer, shouldBeRequiredToFailBy other: UIGestureRecognizer
-        ) -> Bool {
-            other.view is UIScrollView && other is UIPanGestureRecognizer
-        }
+extension View {
+    /// Tells `moved` of the drags that are the card's.
+    @ViewBuilder
+    fileprivate func cardPan(falls: Bool, moved: @escaping @MainActor (Drag) -> Void) -> some View {
+        #if os(iOS)
+            gesture(CardPan(falls: falls, moved: moved))
+        #else
+            modifier(CardDrag(falls: falls, moved: moved))
+        #endif
     }
 }
+
+#if os(macOS)
+    /// A mouse's drags of a card: sideways, and down if it `falls`. A Mac scrolls with no button held, so
+    /// no scroll wants them.
+    private struct CardDrag: ViewModifier {
+        let falls: Bool
+        let moved: @MainActor (Drag) -> Void
+        /// Which way the drag set off, until it ends.
+        @State private var way: Axis?
+
+        func body(content: Content) -> some View {
+            content.gesture(
+                DragGesture()
+                    .onChanged { drag in
+                        let far = drag.translation
+                        let sets = way ?? (falls && abs(far.height) > abs(far.width) ? .vertical : .horizontal)
+                        way = sets
+                        moved(sets == .horizontal ? .aside(far.width) : .down(far.height))
+                    }
+                    .onEnded { drag in
+                        way = nil
+                        moved(
+                            .letGo(
+                                CGSize(
+                                    width: drag.predictedEndTranslation.width - drag.translation.width,
+                                    height: drag.predictedEndTranslation.height - drag.translation.height)))
+                    })
+        }
+    }
+#endif
+
+#if os(iOS)
+    /// The drags that are the card's: sideways, and down if it `falls` and every scroll under the finger
+    /// was at its top when the finger came down. It settles which as the drag starts, and the scrolls
+    /// wait for it: one that is not the card's is theirs. (UIKit's, because a SwiftUI drag around a
+    /// scroll view keeps that from scrolling.)
+    private struct CardPan: UIGestureRecognizerRepresentable {
+        /// Whether down is the card's.
+        let falls: Bool
+        /// Hears the drag.
+        let moved: @MainActor (Drag) -> Void
+
+        func makeCoordinator(converter: CoordinateSpaceConverter) -> Settles { Settles() }
+
+        func makeUIGestureRecognizer(context: Context) -> UIPanGestureRecognizer {
+            let pan = UIPanGestureRecognizer()
+            pan.maximumNumberOfTouches = 1
+            pan.delegate = context.coordinator
+            context.coordinator.falls = falls
+            return pan
+        }
+
+        func updateUIGestureRecognizer(_ pan: UIPanGestureRecognizer, context: Context) {
+            context.coordinator.falls = falls
+        }
+
+        func handleUIGestureRecognizerAction(_ pan: UIPanGestureRecognizer, context: Context) {
+            let far = pan.translation(in: nil)
+            switch pan.state {
+            case .began, .changed: moved(context.coordinator.sideways ? .aside(far.x) : .down(far.y))
+            case .ended:
+                // How far a finger's speed carries, in seconds of it, as SwiftUI's own drag predicts it.
+                let speed = pan.velocity(in: nil)
+                moved(.letGo(CGSize(width: speed.x / 4, height: speed.y / 4)))
+            case .cancelled, .failed: moved(.lost)
+            default: break
+            }
+        }
+
+        /// Settles whose a drag is.
+        @MainActor
+        final class Settles: NSObject, UIGestureRecognizerDelegate {
+            /// Whether down is the card's.
+            var falls = false
+            /// Whether the card's drag set off sideways, not down.
+            private(set) var sideways = true
+            private var fromTop = true
+
+            func gestureRecognizer(_: UIGestureRecognizer, shouldReceive touch: UITouch) -> Bool {
+                let around = sequence(first: touch.view, next: { $0?.superview }).compactMap { $0 as? UIScrollView }
+                fromTop = around.allSatisfy { $0.contentOffset.y + $0.adjustedContentInset.top <= 1 }
+                return true
+            }
+
+            func gestureRecognizerShouldBegin(_ recognizer: UIGestureRecognizer) -> Bool {
+                guard let pan = recognizer as? UIPanGestureRecognizer else { return false }
+                // Its speed: iOS asks before it counts how far the finger has come.
+                let way = pan.velocity(in: nil)
+                sideways = abs(way.x) > abs(way.y)
+                return sideways || (falls && fromTop && way.y > 0)
+            }
+
+            func gestureRecognizer(
+                _: UIGestureRecognizer, shouldBeRequiredToFailBy other: UIGestureRecognizer
+            ) -> Bool {
+                other.view is UIScrollView && other is UIPanGestureRecognizer
+            }
+        }
+    }
+#endif

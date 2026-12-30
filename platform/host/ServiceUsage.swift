@@ -28,8 +28,13 @@ enum Service: CaseIterable {
 
     /// The keys `services` read that `info` (an app's Info.plist) does not hold as words.
     static func missingUsage(_ services: [Service], in info: [String: Any]) -> [String] {
+        missing(services.flatMap(\.usageKeys), in: info)
+    }
+
+    /// The `keys` that `info` does not hold as words.
+    static func missing(_ keys: [String], in info: [String: Any]) -> [String] {
         // A boundary: Info.plist is a property list, read at run time.
-        services.flatMap(\.usageKeys).filter { key in
+        keys.filter { key in
             guard let words = info[key] as? String else { return true }
             return words.isEmpty
         }

@@ -41,9 +41,11 @@ cat > "$folder/LiveServices.swift" << SWIFT
 
 extension Services {
     /// The live services this app uses, each made as the app starts. It was built with no other.
-    static func live() -> Services {
+    /// \`native\` makes the services the app brings itself.
+    static func live(native: @escaping @MainActor (String) -> (any NativeService)? = { _ in nil }) -> Services {
         Services(
-            $arguments)
+            $arguments,
+            native: native)
     }
 }
 SWIFT

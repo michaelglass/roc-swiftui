@@ -1,6 +1,5 @@
 import Charts
 import SwiftUI
-import UIKit
 
 /// A screen Roc draws (`RocViews.root`, parsed into `RocElement`s), shown with SwiftUI. Each tap
 /// or keystroke goes to `event` with its route and payload; the app sends it to Roc, which drops
@@ -66,6 +65,8 @@ import UIKit
 /// - A frame wider or taller than its view lines the view up leading and centred along the
 ///   height; a vertical stack sits in its frame as it lines up its children (centred, or
 ///   leading), and a button's title is centred in its frame, as SwiftUI's own are.
+/// - A view of the app's own is what its Swift draws (`NativeViews`), in its frame. A drawing is a
+///   `Canvas` as large as fits its room in its plan's proportions (`RocDrawing`).
 /// - An alert is the system's alert (title, message, the action in red, then cancel), up while
 ///   Roc holds it: either button tells Roc, whose turn takes it away. SwiftUI does not pass its
 ///   test id on to the alert's buttons, so tests find those by their words.
@@ -74,6 +75,8 @@ struct RocScreen: View {
     let children: [RocChild]
     /// The moves Roc asks of the screen, if the app asks any (`Effect.focus` and the like).
     var moves: ScreenMoves?
+    /// The app's own views, if it has any (`Draw.native`).
+    var natives: NativeViews?
     /// Where each tap and keystroke goes, with its route and payload.
     let event: @MainActor (Route, [UInt8]) -> Void
 
@@ -85,7 +88,11 @@ struct RocScreen: View {
         }
         .presenting(children, event: event)
         .environment(moves)
+        .environment(\.nativeViews, natives ?? around)
     }
+
+    /// A page's screen is inside the app's, whose own views are its too.
+    @Environment(\.nativeViews) private var around
 }
 
 private struct RocElementView: View {
@@ -239,9 +246,28 @@ private struct RocElementView: View {
         case .decimalField(let props, let range, let number, let change):
             RocDecimalField(props: props, range: range, number: number) { event(change, Array($0.utf8)) }
                 .testID(props.testID)
+        case .native(let props, let said):
+            RocNativeView(props: props, say: saying(to: said))
+                .roc(props.frame)
+                .testID(props.testID)
+        case .drawing(let props, let shapes, let spot):
+            RocDrawing(props: props, shapes: shapes, tapped: tapping(to: spot))
+                .spokenAsOne(props.spoken)
+                .testID(props.testID)
         case .tabBar(let props, let above, let tabs):
             RocTabBar(props: props, above: above, tabs: tabs, event: event)
         }
+    }
+
+    /// Sends what a view of the app's own says to `route`, if Roc hears it.
+    private func saying(to route: Route?) -> @MainActor (String) -> Void {
+        { words in if let route { event(route, Array(words.utf8)) } }
+    }
+
+    /// Sends a tap on a drawing to `route`, as `x,y`; none if Roc hears no taps there.
+    private func tapping(to route: Route?) -> (@MainActor (Spot) -> Void)? {
+        guard let route else { return nil }
+        return { spot in event(route, Array("\(Int(spot.x)),\(Int(spot.y))".utf8)) }
     }
 }
 
@@ -460,6 +486,7 @@ private struct RocButton: View {
         case .pill(let fill, let ink, .regular):
             // A header's action: a subheadline on a capsule as wide as its title, 44 points high.
             props.button(title, action: tap)
+                .noBezelOfItsOwn()
                 .font(.system(.subheadline, design: .rounded, weight: .bold))
                 .padding(.horizontal, 18)
                 .frame(minHeight: 44)
@@ -502,10 +529,22 @@ private struct RocButton: View {
             props.button(action: tap) {
                 Image(systemName: symbol).roc(props.frame, aligned: .center)
             }
+            .noBezelOfItsOwn()
             .foregroundStyle(ink.color)
             .accessibilityLabel(title)
             .testID(props.testID)
         }
+    }
+}
+
+extension View {
+    /// Buttons without the bezel a Mac gives each by itself, which an iPhone does not.
+    fileprivate func noBezelOfItsOwn() -> some View {
+        #if os(iOS)
+            self
+        #else
+            buttonStyle(.borderless)
+        #endif
     }
 }
 
@@ -528,7 +567,7 @@ private struct RocDecimalField: View {
     /// A one-line field, its digits trailing.
     var body: some View {
         TextField(props.placeholder.text, text: Binding(get: { shown }, set: send))
-            .keyboardType(range.keyboard)
+            .numbers(belowZero: range.reachesBelowZero)
             .focusedByName($focused)
             .multilineTextAlignment(.trailing)
             .font(props.font.swift(weight: props.weight, design: props.design))
@@ -544,10 +583,16 @@ private struct RocDecimalField: View {
     }
 }
 
-extension FieldRange {
-    /// The keyboard for a field of this range: the decimal pad, unless the range reaches below
-    /// zero, which needs a minus key the pad does not have.
-    fileprivate var keyboard: UIKeyboardType { reachesBelowZero ? .numbersAndPunctuation : .decimalPad }
+extension View {
+    /// A phone's keyboard for a number: the decimal pad, unless it may be below zero, which needs a
+    /// minus key the pad does not have. A Mac has its own keyboard.
+    fileprivate func numbers(belowZero: Bool) -> some View {
+        #if os(iOS)
+            keyboardType(belowZero ? .numbersAndPunctuation : .decimalPad)
+        #else
+            self
+        #endif
+    }
 }
 
 /// What a decimal field shows: Roc's number, or what the person typed, kept while Roc holds the
@@ -675,24 +720,49 @@ extension View {
 }
 
 extension RocColor {
-    fileprivate var color: Color {
+    /// The colour in SwiftUI. Internal, not fileprivate, for `RocDrawing`.
+    var color: Color {
         switch self {
         case .label: .primary
         case .clear: .clear
         case .adaptive(let light, let dark):
-            Color(uiColor: UIColor { $0.userInterfaceStyle == .dark ? UIColor(rgb: dark) : UIColor(rgb: light) })
+            Color(light: light, dark: dark)
         case .translucent(let light, let dark, let opacity):
             RocColor.adaptive(light: light, dark: dark).color.opacity(opacity.fraction)
         }
     }
 }
 
-extension UIColor {
+extension Color {
+    /// `0xRRGGBB` in light and in dark appearance.
+    fileprivate init(light: UInt32, dark: UInt32) {
+        #if os(iOS)
+            self.init(uiColor: UIColor { $0.userInterfaceStyle == .dark ? UIColor(rgb: dark) : UIColor(rgb: light) })
+        #else
+            self.init(
+                nsColor: NSColor(name: nil) { appearance in
+                    appearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua
+                        ? PlatformColor(rgb: dark) : PlatformColor(rgb: light)
+                })
+        #endif
+    }
+}
+
+#if os(iOS)
+    private typealias PlatformColor = UIColor
+#else
+    private typealias PlatformColor = NSColor
+#endif
+
+extension PlatformColor {
     /// `0xRRGGBB`, opaque, in sRGB.
     fileprivate convenience init(rgb: UInt32) {
-        self.init(
-            red: CGFloat((rgb >> 16) & 0xff) / 255, green: CGFloat((rgb >> 8) & 0xff) / 255,
-            blue: CGFloat(rgb & 0xff) / 255, alpha: 1)
+        let (red, green, blue) = ((rgb >> 16) & 0xff, (rgb >> 8) & 0xff, rgb & 0xff)
+        #if os(iOS)
+            self.init(red: CGFloat(red) / 255, green: CGFloat(green) / 255, blue: CGFloat(blue) / 255, alpha: 1)
+        #else
+            self.init(srgbRed: CGFloat(red) / 255, green: CGFloat(green) / 255, blue: CGFloat(blue) / 255, alpha: 1)
+        #endif
     }
 }
 

@@ -9,10 +9,12 @@ extension Services {
         storage: Linked<any StorageService> = .left,
         dates: Linked<any DatesService> = .left,
         notifications: Linked<any NotificationsService> = .left,
-        http: Linked<any HttpService> = .left
+        http: Linked<any HttpService> = .left,
+        native: @escaping @MainActor (String) -> (any NativeService)? = { _ in nil }
     ) -> Services {
         Services(
             addressBook: addressBook, settings: settings, fileImport: fileImport, storage: storage,
-            dates: dates, notifications: notifications, http: http)
+            dates: dates, notifications: notifications, http: http,
+            native: native)
     }
 }

@@ -48,6 +48,9 @@ final class Services {
     /// Requests over the web.
     private(set) lazy var http = make(linkedHttp, .http)
 
+    /// The app's own services, by name: each made when it is first asked for, and kept.
+    private var natives: [String: any NativeService] = [:]
+
     /// The services in the app.
     let uses: [Service]
 
@@ -58,8 +61,10 @@ final class Services {
     private let linkedDates: Linked<any DatesService>
     private let linkedNotifications: Linked<any NotificationsService>
     private let linkedHttp: Linked<any HttpService>
+    private let makeNative: @MainActor (String) -> (any NativeService)?
 
-    /// The services, each in the app or left out.
+    /// The services, each in the app or left out. `native` makes the app's own service of a name, `nil`
+    /// for a name it has none for; an app with none of its own leaves it out.
     init(
         addressBook: Linked<any AddressBookService>,
         settings: Linked<any SettingsService>,
@@ -67,7 +72,8 @@ final class Services {
         storage: Linked<any StorageService>,
         dates: Linked<any DatesService>,
         notifications: Linked<any NotificationsService>,
-        http: Linked<any HttpService>
+        http: Linked<any HttpService>,
+        native: @escaping @MainActor (String) -> (any NativeService)? = { _ in nil }
     ) {
         linkedAddressBook = addressBook
         linkedSettings = settings
@@ -76,6 +82,7 @@ final class Services {
         linkedDates = dates
         linkedNotifications = notifications
         linkedHttp = http
+        makeNative = native
         uses = Service.allCases.filter { service in
             switch service {
             case .addressBook: addressBook.isIn
@@ -98,6 +105,19 @@ final class Services {
             fatalError(
                 "the app was built without \(service): run scripts/services.sh on its archive, and build it again")
         }
+    }
+
+    /// The app's own service `name`, which its Swift must have. It is made when it is first used, and
+    /// `info` (the app's Info.plist) is checked then for the words iOS shows when it asks.
+    fileprivate func native(_ name: String, in info: [String: Any]) -> any NativeService {
+        if let made = natives[name] { return made }
+        guard let made = makeNative(name) else {
+            fatalError("the app's Roc uses its own service \"\(name)\", which its Swift does not have")
+        }
+        let missing = Service.missing(made.usageKeys, in: info)
+        if !missing.isEmpty { stopForUsage(missing) }
+        natives[name] = made
+        return made
     }
 
     /// Makes the services in the app. At launch, not at the first effect: a notification an
@@ -127,6 +147,8 @@ final class RocApp {
     private let opening: Opening
     /// The thread every Roc call runs on.
     private let roc: RocThread
+    /// The app's Info.plist, which the app's own services are checked against as each is first used.
+    private let info: [String: Any]
     /// The threads background work runs on (`Job.in_background`).
     private let workers: RocWorkers
     /// Applies a turn's patches to the screen.
@@ -164,10 +186,7 @@ final class RocApp {
         move: @escaping @MainActor (ScreenMove) -> Void
     ) {
         let missing = Service.missingUsage(services.uses, in: info)
-        if !missing.isEmpty {
-            fatalError(
-                "Info.plist has no \(missing.joined(separator: ", ")): add the words iOS shows when the app asks")
-        }
+        if !missing.isEmpty { stopForUsage(missing) }
         let taken = roc.run { Roc.programOpening() }
         let mismatches = FileImport.documentTypeMismatches(taken, in: info)
         if !mismatches.isEmpty {
@@ -181,6 +200,7 @@ final class RocApp {
         held = started.held
         self.services = services
         self.roc = roc
+        self.info = info
         self.workers = workers
         self.draw = draw
         self.move = move
@@ -304,6 +324,11 @@ final class RocApp {
                     let answer = await services.http.send(request)
                     return { app, work in app.answered(work, answer) }
                 }
+            case .listen(let asking, let place, let to, let work):
+                listen(InFlight(work), place, to: to, asking: asking)
+            case .tell(let to, let words):
+                // No answer: nothing is in flight.
+                services.native(to, in: info).tell(words)
             case .stop(let name):
                 stop(name)
             case .move(let to):
@@ -376,6 +401,40 @@ final class RocApp {
         }
         tasks[carrier] = task
         if let line { last[line] = task }
+    }
+
+    /// Listens to the app's own service `name`: each thing it says is a turn, on the model as it then
+    /// stands, and so is its end. The listening is in flight until then. If it is stopped or the app
+    /// goes first, the task is cancelled, which ends the service's stream, and `work` is dropped.
+    private func listen(_ work: InFlight<ListenWork>, _ place: Place, to name: String, asking: String) {
+        let carrier = ObjectIdentifier(work)
+        begin(carrier, place) { [roc] in roc.run(work.take()) { Roc.nativeDrop($0) } }
+        let says = services.native(name, in: info).listen(asking)
+        tasks[carrier] = Task { @MainActor [weak self] in
+            var ending = Native.Ending.finished
+            do {
+                for try await words in says {
+                    guard let self, inFlight[carrier] != nil else { return }
+                    said(words, to: work)
+                }
+            } catch {
+                ending = .broke(error.localizedDescription)
+            }
+            guard let self, ended(carrier) else { return }
+            let pointer = held.pointer
+            took(roc.run(work.take()) { Roc.nativeEnded(pointer, $0, ending) })
+            settled()
+        }
+    }
+
+    /// The turn of something said to a listening, whose box comes back before the turn's effects are
+    /// done: one of them may stop it.
+    private func said(_ words: String, to work: InFlight<ListenWork>) {
+        let pointer = held.pointer
+        let listened = roc.run(work.take()) { Roc.nativeSaid(pointer, $0, words) }
+        let turn = listened.turn
+        work.put(listened.work)
+        took(turn)
     }
 
     /// Runs `work` on a worker up to its next message, takes that message's turn on the model as it
@@ -520,6 +579,11 @@ private final class InFlight<Work: ~Copyable> {
     func take() -> Work {
         work.take()!
     }
+
+    /// The box back, for its next answer: a listening has any number.
+    func put(_ back: consuming Work) {
+        work = .some(back)
+    }
 }
 
 /// A file opened into the app, being read: only its identity is used, to key the read in flight.
@@ -540,4 +604,9 @@ private enum Line {
     case storage
     /// Sets of notifications: the newest is what is left.
     case notifications
+}
+
+/// Stops the app, which lacks the words iOS shows for `missing`, naming them.
+private func stopForUsage(_ missing: [String]) -> Never {
+    fatalError("Info.plist has no \(missing.joined(separator: ", ")): add the words iOS shows when the app asks")
 }

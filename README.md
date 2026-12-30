@@ -1,15 +1,15 @@
 # roc-swiftui
 
-Build native iOS apps in [Roc](https://www.roc-lang.org), drawn by SwiftUI.
+Build native iOS and Mac apps in [Roc](https://www.roc-lang.org), drawn by SwiftUI.
 
 It uses The Elm Architecture: you write a model, an `update` and a `view`, and SwiftUI draws real
-iOS controls. Your app's logic and tests stay in Roc.
+iOS (or Mac) controls. Your app's logic and tests stay in Roc.
 
 [Example](#example) • [Getting started](#getting-started) • [Platform guide](platform/README.md) • [UI elements](packages/ui/README.md)
 
-**Building for the Mac?** Use Luke Boswell's
-[roc-native-macos](https://github.com/lukewilliamboswell/roc-native-macos). roc-swiftui only runs on
-iOS today.
+**Building for the Mac?** The same app runs there too (`scripts/app.sh run-mac`), newly and little
+tried. Luke Boswell's [roc-native-macos](https://github.com/lukewilliamboswell/roc-native-macos) is
+made for the Mac.
 
 ## Status
 
@@ -26,9 +26,10 @@ basically alpha. this is all AI slop. use at your own risk :p
 - **Testing:** test whole flows in Roc, with a fake iOS that gives the answers you choose. The same
   UI test can also run on a simulator, with real taps.
 
-**What doesn't yet:**
-
-- Your own SwiftUI views, without changing this repo.
+- **Your own Swift:** a service (a sensor, a connection) your Roc listens to and tells things, and a
+  SwiftUI view it places, in files beside your `main.roc`
+  ([guide](platform/README.md#a-service-or-a-view-of-your-own)).
+- **Drawings:** shapes on a plan of your own, such as a floor plan, that hear where they are tapped.
 
 ## Example
 

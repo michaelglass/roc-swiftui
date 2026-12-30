@@ -13,7 +13,8 @@
 ## and `ChoiceStyle`; Swift Charts' charts; the clock, `until` and the decimal field with its range;
 ## a box's border, `alignment` and `Radius.Square`; the parsed numbers (`Percent`, `Kerning`,
 ## `HalfPoints`, `SquarePoints`); and elements only a phone has: the tab bar and its tabs,
-## `navigation`, `more`, `sheet`, `alert`, `day`, `symbol` and the slots. A colour, label or
+## `navigation`, `more`, `sheet`, `alert`, `day`, `symbol` and the slots; `drawing` and its shapes; and
+## `native`, a view of the app's own. A colour, label or
 ## placeholder lives only in the variant it means something in.
 ##
 ## What is pinned where: the tests below pin each look's words and the attributes each
@@ -409,6 +410,110 @@ Ui := [].{
 	## Added: a chart's plot: a line or dots through its points.
 	ChartPlot : [Line(List(Ui.ChartPoint), ChartLineProps), Dots(List(Ui.ChartPoint), ChartDotsProps)]
 
+	## Added: a view of the app's own: its name, as the app's Swift knows it; what it is told, in a
+	## form the two agree on; and its frame.
+	NativeProps := {
+		name : Str,
+		words : Str ?? "",
+		width : Length ?? Fill,
+		height : Length ?? Auto,
+		test_id : TestId ?? Untested,
+	}
+
+	## Added: a `native`'s attributes.
+	native_attrs : NativeProps -> List(Ui.Attr)
+	native_attrs = |p| [(Name, p.name), (Words, p.words)].concat(Ui.frame_attrs({ width: p.width, height: p.height })).concat(Ui.test_attrs(p.test_id))
+
+	## Added: a place on a drawing's plan, in its units: right of its left edge and below its top.
+	Spot : { x : I64, y : I64 }
+
+	## Added: a drawing's plan, how many units it is across and down; what VoiceOver reads for it
+	## (`AsShown`: each of its words); and the name UI tests know it by.
+	DrawingProps := {
+		across : Ui.Units,
+		down : Ui.Units,
+		spoken : Spoken ?? AsShown,
+		test_id : TestId ?? Untested,
+	}
+
+	## Added: a length on a drawing's plan, above none. Only `Units.from_u32` makes one.
+	Units :: { units : U32 }.{
+		is_eq : _
+
+		## `units`, if above none.
+		from_u32 : U32 -> Try(Ui.Units, [NoLength])
+		from_u32 = |units|
+			if units >= 1 {
+				Ok({ units: units })
+			} else {
+				Err(NoLength)
+			}
+
+		## The number of units.
+		to_u32 : Ui.Units -> U32
+		to_u32 = |held| held.units
+	}
+
+	## Added: what a drawing is made of. Places are on the plan and squares are measured in its units,
+	## so they grow with the drawing; a line's width and a dot's radius are in points on the screen,
+	## so they do not.
+	Shape : [
+		## The room inside `corners`, in order, its last joined to its first.
+		Area({ corners : List(Ui.Spot), fill : Color }),
+
+		## Lines from each place to the next; `Closed`, the last to the first too.
+		Path({ through : List(Ui.Spot), ends : [Open, Closed], color : Color, width : Ui.HalfPoints, look : [Solid, Dashed] }),
+
+		## A square, `side` units wide, about each of `centres`.
+		Squares({ centres : List(Ui.Spot), side : Ui.Units, fill : Color }),
+
+		## A dot about each of `centres`, its `radius` in points.
+		Dots({ centres : List(Ui.Spot), radius : Ui.HalfPoints, fill : Color }),
+
+		## Words centred on a place.
+		Words(Str, { at : Ui.Spot, style : TextStyle, weight : Weight, color : Color }),
+	]
+
+	## Added: a `drawing`'s attributes.
+	drawing_attrs : DrawingProps -> List(Ui.Attr)
+	drawing_attrs = |p| [(Across, p.across.to_u32().to_str()), (Down, p.down.to_u32().to_str())].concat(spoken_attrs(p.spoken)).concat(Ui.test_attrs(p.test_id))
+
+	## Added: a shape's element. For `Draw`.
+	shape_tag : Ui.Shape -> Str
+	shape_tag = |shape|
+		match shape {
+			Area(_) => "ui-shape-area"
+			Path(_) => "ui-shape-path"
+			Squares(_) => "ui-shape-squares"
+			Dots(_) => "ui-shape-dots"
+			Words(_, _) => "ui-shape-words"
+		}
+
+	## Added: a shape's attributes. For `Draw`.
+	shape_attrs : Ui.Shape -> List(Ui.Attr)
+	shape_attrs = |shape|
+		match shape {
+			Area({ corners, fill }) => [(Points, spots_word(corners)), (Fill, Ui.color_word(fill))]
+			Path({ through, ends, color, width, look }) => [
+				(Points, spots_word(through)),
+				(Shape, if (ends == Closed) "closed" else "open"),
+				(Color, Ui.color_word(color)),
+				(Size, half_points_word(width)),
+				(Border, if (look == Dashed) "dashed" else "solid"),
+			]
+			Squares({ centres, side, fill }) => [(Points, spots_word(centres)), (Size, side.to_u32().to_str()), (Fill, Ui.color_word(fill))]
+			Dots({ centres, radius, fill }) => [(Points, spots_word(centres)), (Radius, half_points_word(radius)), (Fill, Ui.color_word(fill))]
+			Words(_, { at, style, weight, color }) => [(Points, spots_word([at])), (TextStyle, Values.text_style_word(style)), (Color, Ui.color_word(color))].concat(Ui.sent(Weight, Values.weight_word(weight)))
+		}
+
+	## Added: where on a drawing a tap fell, as the host writes it: `x,y`.
+	spot_from_sent : Str -> Ui.Spot
+	spot_from_sent = |words|
+		match words.split_on(",").map(I64.from_str) {
+			[Ok(x), Ok(y)] => { x, y }
+			_ => crash "contract: the host sent the spot ${words}"
+		}
+
 	## Added: a `day`'s attributes: the day `seconds` falls on.
 	day_attrs : I64, TextProps -> List(Ui.Attr)
 	day_attrs = |seconds, p| [(Seconds, seconds.to_str())].concat(Ui.text_attrs(p))
@@ -441,6 +546,7 @@ Ui := [].{
 	## Added: every attribute name the host reads. Closed, so a misspelt name fails `roc check`;
 	## `to_str` is the one place each is spelled as the host reads it.
 	AttrName := [
+		Across,
 		Action,
 		Alignment,
 		Background,
@@ -504,6 +610,7 @@ Ui := [].{
 		Value,
 		Weight,
 		Width,
+		Words,
 		XLabel,
 		YLabel,
 	].{
@@ -512,6 +619,7 @@ Ui := [].{
 		to_str : Ui.AttrName -> Str
 		to_str = |name|
 			match name {
+				Across => "across"
 				Action => "action"
 				Alignment => "alignment"
 				Background => "background"
@@ -575,6 +683,7 @@ Ui := [].{
 				Value => "value"
 				Weight => "weight"
 				Width => "width"
+				Words => "words"
 				XLabel => "x-label"
 				YLabel => "y-label"
 			}
@@ -1050,6 +1159,16 @@ dot_size_word = |size|
 		Standard => "standard"
 		Area(area) => area.to_points().to_str()
 	}
+
+## Added: places on a drawing as the host reads them: each `x,y`, one space apart.
+spots_word : List(Ui.Spot) -> Str
+spots_word = |spots| Str.join_with(spots.map(|{ x, y }| "${x.to_str()},${y.to_str()}"), " ")
+
+expect Ui.shape_attrs(Path({ through: [{ x: 0, y: -5 }, { x: 12, y: 3 }], ends: Closed, color: Label, width: test_halves(3), look: Dashed })) == [(Points, "0,-5 12,3"), (Shape, "closed"), (Color, "label"), (Size, "1.5"), (Border, "dashed")]
+expect Ui.shape_attrs(Dots({ centres: [], radius: test_halves(8), fill: Clear })) == [(Points, ""), (Radius, "4"), (Fill, "clear")]
+expect Ui.spot_from_sent("120,-4") == { x: 120, y: -4 }
+expect Ui.Units.from_u32(0) == Err(NoLength)
+expect Ui.native_attrs({ name: "camera", height: Fixed(200) }) == [(Name, "camera"), (Words, "")].concat(Ui.frame_attrs({ width: Fill, height: Fixed(200) }))
 
 ## Added: a chart's points as the host reads them: each `at:value` (Unix seconds, then the
 ## value as Roc writes a `Dec`), one space apart, oldest first.

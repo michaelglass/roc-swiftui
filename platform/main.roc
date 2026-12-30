@@ -16,7 +16,7 @@ platform ""
 			foreground : Foreground(msg),
 		}
 	}
-	exposes [AddressBook, Dates, Effect, FakeHost, FileImport, Foreground, Http, Job, Notifications, ScreenMove, Service, Storage]
+	exposes [AddressBook, Dates, Effect, FakeHost, FileImport, Foreground, Http, Job, Native, Notifications, ScreenMove, Service, Storage]
 	# readme: packages
 	packages {
 		view: "../packages/view/roc/main.roc",
@@ -38,6 +38,9 @@ platform ""
 		"roc_file_opened": file_opened_for_host!,
 		"roc_http_answered": http_answered_for_host!,
 		"roc_http_answered_drop": http_answered_drop_for_host,
+		"roc_native_drop": native_drop_for_host,
+		"roc_native_ended": native_ended_for_host!,
+		"roc_native_said": native_said_for_host!,
 		"roc_notifications_access": notifications_access_for_host!,
 		"roc_notifications_access_drop": notifications_access_drop_for_host,
 		"roc_notifications_scheduled": notifications_scheduled_for_host!,
@@ -81,6 +84,7 @@ import FileImport
 import Foreground
 import Http
 import Job
+import Native
 import Notifications
 import ScreenMove
 import Service
@@ -110,6 +114,8 @@ HostEffect := [
 	Wait({ work : Box(TimerWork), milliseconds : U64, place : Place }),
 	Fetch({ work : Box(HttpWork), request : Http.Request, place : Place }),
 	InBackground({ work : Box(BackgroundWork), place : Place }),
+	Listen({ work : Box(ListenWork), to : Str, asking : Str, place : Place }),
+	Tell({ to : Str, words : Str }),
 	Stop({ name : Str }),
 	Move({ to : ScreenMove }),
 ]
@@ -149,6 +155,13 @@ TimerWork := { msg : Box(Msg) }
 
 ## A request sent, until its answer comes back (`roc_http_answered`).
 HttpWork := { done : Try(Http.Response, Http.Failure) -> Msg }
+
+## A listening to a service of the app's own, until it ends (`roc_native_ended`): each thing the
+## service says (`roc_native_said`) hands the box back, for the next.
+ListenWork := { heard : Native.Heard -> Msg }
+
+## A turn that something said to a listening made, and the listening, which goes on.
+Listened := { turn : Turn, work : Box(ListenWork) }
 
 ## Work to run on a background thread, up to its next message (`roc_background_run`).
 BackgroundWork := { run : () -> Job.Step(Msg) }
@@ -197,6 +210,8 @@ for_host! = |effects| {
 				Start({ job: After({ wait, msg }), place }) => Wait({ work: Box.box({ msg: Box.box(msg) }), milliseconds: milliseconds(wait), place: place_for_host(place) })
 				Start({ job: Fetch({ request, done, .. }), place }) => Fetch({ work: Box.box({ done: done }), request, place: place_for_host(place) })
 				Start({ job: Work(run), place }) => InBackground({ work: Box.box({ run: run }), place: place_for_host(place) })
+				Start({ job: Listen({ to, asking, heard: hear }), place }) => Listen({ work: Box.box({ heard: hear }), to, asking, place: place_for_host(place) })
+				Tell({ to, words }) => Tell({ to, words })
 				Stop(name) => Stop({ name: name })
 				Move(to) => Move({ to: to })
 				ScheduleNotifications({ set, done, .. }) => ScheduleNotifications({ work: Box.box({ done: done }), set: set.map(Notifications.planned) })
@@ -308,6 +323,15 @@ timer_due_for_host! = |held, work| heard!(held, Box.unbox(Box.unbox(work).msg))
 http_answered_for_host! : Held, Box(HttpWork), Try(Http.Response, Http.Failure) => Turn
 http_answered_for_host! = |held, work, answer| heard!(held, (Box.unbox(work).done)(answer))
 
+## Something a service of the app's own said, as the message its listening makes of it. The box goes
+## back, for the next.
+native_said_for_host! : Held, Box(ListenWork), Str => Listened
+native_said_for_host! = |held, work, words| { turn: heard!(held, (Box.unbox(work).heard)(Said(words))), work }
+
+## A listening ended, as the message it makes of that.
+native_ended_for_host! : Held, Box(ListenWork), Native.Ending => Turn
+native_ended_for_host! = |held, work, ending| heard!(held, (Box.unbox(work).heard)(Native.ended(ending)))
+
 ## What background work said, as the message it made.
 background_heard_for_host! : Held, Box(BackgroundAnswer) => Turn
 background_heard_for_host! = |held, answer| heard!(held, Box.unbox(Box.unbox(answer).msg))
@@ -380,6 +404,10 @@ timer_due_drop_for_host = |_work| {}
 ## A request stopped, or still out when the app goes.
 http_answered_drop_for_host : Box(HttpWork) -> {}
 http_answered_drop_for_host = |_work| {}
+
+## A listening stopped, or still going when the app goes.
+native_drop_for_host : Box(ListenWork) -> {}
+native_drop_for_host = |_work| {}
 
 ## Background work stopped, or not begun when the app goes.
 background_run_drop_for_host : Box(BackgroundWork) -> {}
