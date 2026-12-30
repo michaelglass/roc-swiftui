@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 0.1.0
+
 - feat!: `Tree` is `View`: `Tree.Node(msg)` is `View(msg)`, `Tree.keyed` is `View.keyed`, and so on;
   the package is `packages/view`, imported as `view.View`. On the host, `TreePatch` is `ViewPatch`,
   `TreeSubtree` is `ViewNode`, and `TreeDiff` is `ViewDiff`.

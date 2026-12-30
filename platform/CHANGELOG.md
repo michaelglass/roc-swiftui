@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 0.1.0
+
 - feat: releases. An app names the platform, `ui` and `view` by address and needs no copy of this repository; the
   `roc-swiftui` command makes, checks, tests, builds, runs and upgrades it, with the Swift of the release it
   is on. The version is worked out from what changed: 0.X.Y, where a new X may break an app.

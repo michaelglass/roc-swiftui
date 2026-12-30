@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 0.1.0
+
 - feat: name what a builder takes: `Draw.VStackProps`, `Draw.ButtonProps` and the rest.
 - feat: draw shapes on a plan in units of the app's own, and hear where it is tapped (`Draw.drawing`,
   `Draw.drawing_tapped`); a UI test taps one with `TapAt`.

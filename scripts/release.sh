@@ -102,6 +102,7 @@ make() {
     chmod +x "$out/roc-swiftui"
 
     {
+        case "$version" in 0.*) printf 'Alpha: expect breaking changes. Each one moves the middle number.\n\n' ;; esac
         echo "A new app: download \`roc-swiftui\` below and see [Getting started](https://github.com/$repo#getting-started)."
         echo "An app you have: \`roc-swiftui upgrade <folder>\`, or put these in its \`main.roc\`:"
         printf '\n```roc\npf: platform "%s",\nui: "%s",\nview: "%s",\n```\n\nRoc: `%s`\n' "$platform" "$ui" "$view" "$(tr -d '[:space:]' < roc/NIGHTLY)"
