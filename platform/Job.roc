@@ -2,10 +2,11 @@
 ## request over the web, or long work. `Effect.start` starts one, `Effect.latest` one in place
 ## of another. Nothing is lost by stopping one, so what must finish (a save) is no job.
 import Http
+import Service
 
 Job(msg) := [
 	After({ wait : Job.Wait, msg : msg }),
-	Fetch({ request : Http.Request, done : Try(Http.Response, Http.Failure) -> msg }),
+	Fetch({ service : Service, request : Http.Request, done : Try(Http.Response, Http.Failure) -> msg }),
 	Work(() -> Job.Step(msg)),
 ].{
 
@@ -22,7 +23,7 @@ Job(msg) := [
 
 	## A request over the web; `done` makes its answer's message.
 	fetch : Http.Request, (Try(Http.Response, Http.Failure) -> msg) -> Job(msg)
-	fetch = |request, done| Fetch({ request, done })
+	fetch = |request, done| Fetch({ service: Service.http, request, done })
 
 	## `work` run on a background thread, so taps and drawing go on meanwhile; `done` makes its
 	## answer's message. Give `work` what it needs from the model: it sees the model as it was when

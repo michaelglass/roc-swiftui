@@ -1,44 +1,42 @@
-## A native service an app on the platform uses. The app declares each one it uses
-## (`program.services`), so the host can check at launch that the app's Info.plist holds the
-## words iOS shows when the service asks the person: iOS ends an app that asks without them,
-## naming no line of its own. An effect of a service the app did not declare stops the app.
-## `AddressBook` is the person's contacts; `Settings`, this app's page in the Settings app;
-## `FileImport`, a file the person picks; `Storage`, what the app keeps between launches; `Dates`,
-## today's date; `Notifications`, what the phone shows at a time the app sets; `Http`, requests over the web. All but
-## AddressBook have no Info.plist words (opening Settings, keeping the app's own files,
-## reading the clock and using the web ask nothing; picking a file is the permission; iOS's prompt for
-## notifications has words of its own), so declaring them checks nothing at
-## launch. They are declared all the same, so `services` is the whole of what the app asks of the
-## host, which a reader (or a review of an app's reach) can take from one line; and the platform's
-## one rule stays one rule.
-Service := [AddressBook, Settings, FileImport, Storage, Dates, Notifications, Http].{
-	is_eq : _
+## A native service, as each effect that needs one carries it: the app declares nothing. Roc drops
+## what an app cannot reach, so an app that never makes an effect of the address book has no
+## `address_book` in it, nor its call to the host; `scripts/services.sh` reads the calls that are left, and the app
+## is built with those services' Swift and no other. It is opaque, and made only here, so no
+## effect can be made without its service.
+import Uses
 
-	## The service's name, as the app writes it.
-	to_str : Service -> Str
-	to_str = |service|
-		match service {
-			AddressBook => "AddressBook"
-			Settings => "Settings"
-			FileImport => "FileImport"
-			Storage => "Storage"
-			Dates => "Dates"
-			Notifications => "Notifications"
-			Http => "Http"
-		}
+Service :: { use! : () => {} }.{
 
-	## Stops the app when the service an effect uses (`Effect.service`) is not among `declared` (`program.services`): the host checked
-	## the Info.plist words of the declared ones only. The platform and its fake host both stop so,
-	## so an app's own `roc test` meets an undeclared service before a phone does.
-	declared : [Uses(Service), NoService], List(Service) -> {}
-	declared = |used, services|
-		match used {
-			NoService => {}
-			Uses(service) =>
-				if services.contains(service) {
-					{}
-				} else {
-					crash "the app asks the host for ${Service.to_str(service)}, which program.services does not declare"
-				}
-		}
+	## The person's contacts.
+	address_book : Service
+	address_book = { use!: || Uses.address_book!() }
+
+	## This app's page in the Settings app.
+	settings : Service
+	settings = { use!: || Uses.settings!() }
+
+	## A file the person picks, or opens into the app.
+	file_import : Service
+	file_import = { use!: || Uses.file_import!() }
+
+	## What the app keeps between launches.
+	storage : Service
+	storage = { use!: || Uses.storage!() }
+
+	## Today's date.
+	dates : Service
+	dates = { use!: || Uses.dates!() }
+
+	## What the phone shows at a time the app sets.
+	notifications : Service
+	notifications = { use!: || Uses.notifications!() }
+
+	## Requests over the web.
+	http : Service
+	http = { use!: || Uses.http!() }
+
+	## The platform only: calls the host's empty function for the service. This call is what keeps the
+	## service in the app.
+	use! : Service => {}
+	use! = |service| (service.use!)()
 }

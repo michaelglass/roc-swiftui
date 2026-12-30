@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- feat!: an app is built with only the native services it uses, worked out from its effects. Remove `services`
+  from `program`. An app that takes files opened into it says so with `FileImport.takes(…)` (was `Takes(…)`).
+  `FakeHost.answered` no longer takes the `program`. A host of your own runs `scripts/services.sh` on the archive,
+  which writes `Services.live()`, and `Services` takes each service as `.made(…)` or `.left`.
 - feat!: `view` returns a `View(msg)` (was `Tree.Node(msg)`). On the host, `TreeApp` is `RocApp`.
 - feat: make and run an app from a `main.roc` and an `Info.plist` (`scripts/app.sh`), on the ready-made
   Swift app in `platform/ios`.
@@ -13,7 +17,7 @@
   `RocApp` takes the threads background work runs on (`RocWorkers`), by default up to four, and
   `Services` an `http` (`LiveHttp`, which keeps no cookies or cache).
 - feat: run any app drawn as a tree on iOS by giving the platform `program`: `init`, `update`,
-  `view`, `services`, `opening` and `foreground`.
+  `view`, `opening` and `foreground`.
 - feat: ask the host for effects from `init` and `update`, each naming the message its answer
   comes back as (`Effect`).
 - feat: check, ask for and read the address book (`Effect.check_contacts`, `ask_contacts`,
@@ -62,14 +66,13 @@
 - feat!: hear the person come back to the app: `program.foreground` is `Ignored` or `Heard(msg)`.
   The app's host hands `TreeApp.scene(phase)` each change of `scenePhase`. Test it with
   `FakeHost.returned`.
-- feat: declare the native services an app uses (`Service`); the host stops at launch, naming
-  the key, when the app's `Info.plist` lacks the words iOS shows for one, and an effect of an
-  undeclared service stops the app.
+- feat: the host stops at launch, naming the key, when `Info.plist` lacks the words iOS shows for a service
+  the app uses.
 - feat: test an app's effects in Roc with `FakeHost.answered` and `FakeHost.settled`, given only
   the answers the app asks for (`FakeHost.Answer`: `Status`, `Fetched`, `Imported`); a question
   with no answer given stops the test, naming the kind.
 - feat: host the app in Swift with `TreeApp`, given every service (`Services`; `Services.live()` is
-  the phone's own); tests hand fakes. The host makes only the services the app declares.
+  the phone's own); tests hand fakes. The host makes only the services the app uses.
 - feat: bridge the Swift host with `host/Bridging.h`.
 - test: drive the live document picker with an XCUITest, and open a vCard into the app, on a
   simulator made for the run (`mise run platform-picker-sim`, not in check).

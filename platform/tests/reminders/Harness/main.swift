@@ -23,7 +23,7 @@ let roc = RocThread(stackSize: 8 << 20)
 func start(_ notifications: FakeNotifications) -> (RocApp, Shown) {
     let shown = Shown()
     let app = RocApp(
-        services: .fake(notifications: notifications),
+        services: .fake(notifications: .made(notifications)),
         roc: roc, info: [:], draw: shown.apply, move: shown.move)
     return (app, shown)
 }

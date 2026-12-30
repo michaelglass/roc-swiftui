@@ -1,7 +1,8 @@
 ## What an app asks of the host beside its next model, generic in the app's message: each effect
 ## that has an answer names the message it comes back as (`done`), and the host sends that answer
 ## back as a turn of its own. The app never sees the host's words: the platform turns them into what the
-## app reads (`AddressBook.access_of`, `AddressBook.read_of`).
+## app reads (`AddressBook.access_of`, `AddressBook.read_of`). One that needs iOS carries its `Service`,
+## which is what builds that service into the app.
 import AddressBook
 import Dates
 import FileImport
@@ -13,40 +14,40 @@ import Storage
 
 Effect(msg) := [
 	## How the person has answered for the contacts so far. Shows no prompt.
-	CheckContacts(AddressBook.Access -> msg),
+	CheckContacts({ service : Service, done : AddressBook.Access -> msg }),
 
 	## iOS's prompt for the contacts. Needs the `Asker` only `NotAsked` holds.
-	AskContacts({ asker : AddressBook.Asker, done : AddressBook.Access -> msg }),
+	AskContacts({ service : Service, asker : AddressBook.Asker, done : AddressBook.Access -> msg }),
 
 	## The contacts the app may see. Needs the `Reader` only `Limited` and `Full` hold.
-	ReadContacts({ reader : AddressBook.Reader, done : Try(AddressBook.Read, AddressBook.Unread) -> msg }),
+	ReadContacts({ service : Service, reader : AddressBook.Reader, done : Try(AddressBook.Read, AddressBook.Unread) -> msg }),
 
 	## This app's page in the Settings app, where the person can change what they allowed (say,
 	## after denying the contacts). No answer: the person comes back when they will.
-	OpenSettings,
+	OpenSettings({ service : Service }),
 
 	## iOS's document picker, for one file the person picks. Needs no value from an earlier answer:
 	## picking is the permission.
-	ImportFile(FileImport.Outcome -> msg),
+	ImportFile({ service : Service, done : FileImport.Outcome -> msg }),
 
 	## What was last saved under a name.
-	Load({ name : Str, done : Storage.Loaded -> msg }),
+	Load({ service : Service, name : Str, done : Storage.Loaded -> msg }),
 
 	## Bytes kept under a name, over what was there.
-	Save({ name : Str, bytes : List(U8), done : Storage.Saved -> msg }),
+	Save({ service : Service, name : Str, bytes : List(U8), done : Storage.Saved -> msg }),
 
 	## Today's date where the person is.
-	Today(Dates.Date -> msg),
+	Today({ service : Service, done : Dates.Date -> msg }),
 
 	## How the person has answered for notifications so far. Shows no prompt.
-	CheckNotifications(Notifications.Access -> msg),
+	CheckNotifications({ service : Service, done : Notifications.Access -> msg }),
 
 	## iOS's prompt for notifications. Needs the `Asker` only `NotAsked` holds.
-	AskNotifications({ asker : Notifications.Asker, done : Notifications.Access -> msg }),
+	AskNotifications({ service : Service, asker : Notifications.Asker, done : Notifications.Access -> msg }),
 
 	## The whole set of notifications to show, in place of the one before. Needs the `Scheduler`
 	## only `Allowed` holds.
-	ScheduleNotifications({ scheduler : Notifications.Scheduler, set : List(Notifications.Notification), done : Try(Notifications.Scheduled, Notifications.Unscheduled) -> msg }),
+	ScheduleNotifications({ service : Service, scheduler : Notifications.Scheduler, set : List(Notifications.Notification), done : Try(Notifications.Scheduled, Notifications.Unscheduled) -> msg }),
 
 	## A job started, alone or in place of the one before under a name.
 	Start({ job : Job(msg), place : [Alone, Latest(Str)] }),
@@ -60,48 +61,48 @@ Effect(msg) := [
 
 	## How the person has answered for the contacts so far; `done` makes the answer's message.
 	check_contacts : (AddressBook.Access -> msg) -> Effect(msg)
-	check_contacts = |done| CheckContacts(done)
+	check_contacts = |done| CheckContacts({ service: Service.address_book, done })
 
 	## iOS's prompt for the contacts, with the asker only `NotAsked` holds.
 	ask_contacts : AddressBook.Asker, (AddressBook.Access -> msg) -> Effect(msg)
-	ask_contacts = |asker, done| AskContacts({ asker, done })
+	ask_contacts = |asker, done| AskContacts({ service: Service.address_book, asker, done })
 
 	## The contacts the app may see, with the reader only `Limited` and `Full` hold.
 	read_contacts : AddressBook.Reader, (Try(AddressBook.Read, AddressBook.Unread) -> msg) -> Effect(msg)
-	read_contacts = |reader, done| ReadContacts({ reader, done })
+	read_contacts = |reader, done| ReadContacts({ service: Service.address_book, reader, done })
 
 	## This app's page in the Settings app.
 	open_settings : Effect(msg)
-	open_settings = OpenSettings
+	open_settings = OpenSettings({ service: Service.settings })
 
 	## iOS's document picker, for one file; `done` makes the outcome's message.
 	import_file : (FileImport.Outcome -> msg) -> Effect(msg)
-	import_file = |done| ImportFile(done)
+	import_file = |done| ImportFile({ service: Service.file_import, done })
 
 	## What was last saved under `name`; `done` makes the answer's message.
 	load : Str, (Storage.Loaded -> msg) -> Effect(msg)
-	load = |name, done| Load({ name, done })
+	load = |name, done| Load({ service: Service.storage, name, done })
 
 	## `bytes` kept under `name`, over what was there; `done` makes the answer's message.
 	save : { name : Str, bytes : List(U8) }, (Storage.Saved -> msg) -> Effect(msg)
-	save = |{ name, bytes }, done| Save({ name, bytes, done })
+	save = |{ name, bytes }, done| Save({ service: Service.storage, name, bytes, done })
 
 	## Today's date where the person is; `done` makes the answer's message.
 	today : (Dates.Date -> msg) -> Effect(msg)
-	today = |done| Today(done)
+	today = |done| Today({ service: Service.dates, done })
 
 	## How the person has answered for notifications so far; `done` makes the answer's message.
 	check_notifications : (Notifications.Access -> msg) -> Effect(msg)
-	check_notifications = |done| CheckNotifications(done)
+	check_notifications = |done| CheckNotifications({ service: Service.notifications, done })
 
 	## iOS's prompt for notifications, with the asker only `NotAsked` holds.
 	ask_notifications : Notifications.Asker, (Notifications.Access -> msg) -> Effect(msg)
-	ask_notifications = |asker, done| AskNotifications({ asker, done })
+	ask_notifications = |asker, done| AskNotifications({ service: Service.notifications, asker, done })
 
 	## The phone shows `set`, each at its time, in place of the whole set before (an empty one
 	## takes them all away), with the scheduler only `Allowed` holds.
 	schedule_notifications : Notifications.Scheduler, List(Notifications.Notification), (Try(Notifications.Scheduled, Notifications.Unscheduled) -> msg) -> Effect(msg)
-	schedule_notifications = |scheduler, set, done| ScheduleNotifications({ scheduler, set, done })
+	schedule_notifications = |scheduler, set, done| ScheduleNotifications({ service: Service.notifications, scheduler, set, done })
 
 	## Starts `job`: a wait, a request, or background work (`Job`). Any number run at once, and
 	## answer in the order they finish.
@@ -130,17 +131,18 @@ Effect(msg) := [
 	hide_keyboard : Effect(msg)
 	hide_keyboard = Move(HideKeyboard)
 
-	## The service an effect uses: none for a wait, a move of the screen, or work done in Roc.
-	service : Effect(msg) -> [Uses(Service), NoService]
-	service = |effect|
+	## The platform only: keeps the service an effect needs in the app (`Service.use!`). A wait, a move of
+	## the screen and work done in Roc need none.
+	use! : Effect(msg) => {}
+	use! = |effect|
 		match effect {
-			CheckContacts(_) | AskContacts(_) | ReadContacts(_) => Uses(AddressBook)
-			OpenSettings => Uses(Settings)
-			ImportFile(_) => Uses(FileImport)
-			Load(_) | Save(_) => Uses(Storage)
-			Today(_) => Uses(Dates)
-			CheckNotifications(_) | AskNotifications(_) | ScheduleNotifications(_) => Uses(Notifications)
-			Start({ job: Fetch(_), .. }) => Uses(Http)
-			Start({ job: After(_), .. }) | Start({ job: Work(_), .. }) | Stop(_) | Move(_) => NoService
+			CheckContacts({ service, .. }) | AskContacts({ service, .. }) | ReadContacts({ service, .. }) => Service.use!(service)
+			OpenSettings({ service }) => Service.use!(service)
+			ImportFile({ service, .. }) => Service.use!(service)
+			Load({ service, .. }) | Save({ service, .. }) => Service.use!(service)
+			Today({ service, .. }) => Service.use!(service)
+			CheckNotifications({ service, .. }) | AskNotifications({ service, .. }) | ScheduleNotifications({ service, .. }) => Service.use!(service)
+			Start({ job: Fetch({ service, .. }), .. }) => Service.use!(service)
+			Start({ job: After(_), .. }) | Start({ job: Work(_), .. }) | Stop(_) | Move(_) => {}
 		}
 }

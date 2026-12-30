@@ -7,17 +7,13 @@ import pf.Effect
 import pf.FakeHost
 import pf.FileImport
 import pf.Foreground
-import pf.Service
 import view.View
 
 Model : [Asking, Today(Dates.Date)]
 
 Msg : [Returned, Told(Dates.Date)]
 
-program = { init, update, view, services, opening, foreground }
-
-services : List(Service)
-services = [Dates]
+program = { init, update, view, opening, foreground }
 
 ## The app takes no file opened into it.
 opening : FileImport.Opening(Msg)

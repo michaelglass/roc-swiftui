@@ -22,6 +22,8 @@ target=arm64-apple-ios18.0-simulator
 "$package/scripts/ios-archive.sh" "$work/mac.a" "$work/app.a" > /dev/null
 # readme: end
 "$roc" glue "$root/glue/SwiftGlue.roc" "$work" "$platform/main.roc" > /dev/null
+"$root/scripts/services.sh" "$work/app.a" "$work/services"
+source "$platform/tests/host-files.sh"
 # readme: runtime
 clang -c -target "$target" -isysroot "$sdk" -Wall -Wextra -Werror -I "$work" "$package/runtime/Runtime.c" -o "$work/Runtime.o"
 # readme: end
@@ -30,8 +32,7 @@ mkdir -p "$app"
 cp "$here/Info.plist" "$app/Info.plist"
 swiftc -swift-version 6 -warnings-as-errors -target "$target" -sdk "$sdk" \
     -import-objc-header "$platform/host/Bridging.h" -I "$work" -I "$package/host" \
-    "$work/RocGlue.swift" "$package/host/ViewPatch.swift" "$package/host/RocThread.swift" \
-    "$platform"/host/*.swift "$here/Shown.swift" "$here/main.swift" "$work/Runtime.o" "$work/app.a" \
+    "${host[@]}" "$work"/services/*.swift "$here/Shown.swift" "$here/main.swift" "$work/Runtime.o" "$work/app.a" \
     -o "$app/$(/usr/libexec/PlistBuddy -c 'Print CFBundleExecutable' "$here/Info.plist")" 2> "$work/swiftc.log" || {
     cat "$work/swiftc.log" >&2
     exit 1

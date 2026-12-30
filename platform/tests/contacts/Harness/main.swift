@@ -101,7 +101,7 @@ func launched(
 ) async -> (RocApp, Shown) {
     let shown = Shown()
     let app = RocApp(
-        services: .fake(addressBook: contacts, settings: settings, fileImport: files),
+        services: .fake(addressBook: .made(contacts), settings: .made(settings), fileImport: .made(files)),
         roc: roc, info: info, draw: shown.apply, move: shown.move)
     await app.idle()
     return (app, shown)
@@ -223,13 +223,12 @@ func run() async {
         }
         let app = RocApp(
             services: .fake(
-                addressBook: noted("addressBook", FakeAddressBook(.denied)),
-                settings: noted("settings", FakeSettings()),
-                fileImport: noted("fileImport", FakeFileImport()), storage: noted("storage", FakeStorage()),
-                dates: noted("dates", FakeDates()), notifications: noted("notifications", FakeNotifications())),
+                addressBook: .made(noted("addressBook", FakeAddressBook(.denied))),
+                settings: .made(noted("settings", FakeSettings())),
+                fileImport: .made(noted("fileImport", FakeFileImport()))),
             roc: roc, info: info, draw: Shown().apply, move: { _ in })
         check(
-            "a launch makes the services the app declares, used yet or not, and no other",
+            "a launch makes every service in the app, asked for yet or not",
             made == ["addressBook", "settings", "fileImport"], "\(made)")
         await app.idle()
     }
@@ -238,7 +237,7 @@ func run() async {
         let before = contacts_live_blocks()
         let contacts = FakeAddressBook(.notDetermined, prompt: .leftUp)
         var app: RocApp? = RocApp(
-            services: .fake(addressBook: contacts),
+            services: .fake(addressBook: .made(contacts)),
             roc: roc, info: info, draw: Shown().apply, move: { _ in })
         await app?.idle()
         app?.event([0, 1], "action")
@@ -253,7 +252,7 @@ func run() async {
         let before = contacts_live_blocks()
         let files = FakeFileImport(.leftUp)
         var app: RocApp? = RocApp(
-            services: .fake(fileImport: files),
+            services: .fake(addressBook: .made(FakeAddressBook(.denied)), fileImport: .made(files)),
             roc: roc, info: info, draw: Shown().apply, move: { _ in })
         await app?.idle()
         app?.event([1, 0], "action")

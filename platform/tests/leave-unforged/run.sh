@@ -52,8 +52,6 @@ expect_run "an expect block closed by an indented brace fails what follows" 1 'e
 	}
 forged_i = AddressBook.access_of(Full)'
 expect_run "a type named in full passes" 0 'Reading : AddressBook.Reader'
-expect_run "a Service tag of the same name passes" 0 'services : List(Service)
-services = [AddressBook, Settings]'
 expect_run "access_of as a value fails" 1 'forge = AddressBook.access_of'
 expect_run "access_of in parentheses fails" 1 'x = (AddressBook.access_of)(Full)'
 expect_run "an alias of the module fails" 1 'import pf.AddressBook as Book'

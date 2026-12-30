@@ -24,7 +24,8 @@ targetTemplates:
       - path: ROOT/packages/view/host/RocThread.swift
       - path: ROOT/packages/view/host/ViewDiff.c
       - path: ROOT/platform/host
-        excludes: ["*.h"]
+        excludes: ["*.h", "Live*.swift"]
+      - path: WORK/services
     settings:
       base:
         SWIFT_OBJC_BRIDGING_HEADER: ROOT/platform/host/Bridging.h

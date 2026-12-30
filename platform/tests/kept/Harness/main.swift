@@ -21,7 +21,7 @@ let roc = RocThread(stackSize: 8 << 20)
 func start(_ storage: any StorageService) -> (RocApp, Shown) {
     let shown = Shown()
     let app = RocApp(
-        services: .fake(storage: storage),
+        services: .fake(storage: .made(storage)),
         roc: roc, info: [:], draw: shown.apply, move: shown.move)
     return (app, shown)
 }

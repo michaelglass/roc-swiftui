@@ -11,7 +11,6 @@ import Foreground
 import Http
 import Job
 import Notifications
-import Service
 import Storage
 
 FakeHost := [].{
@@ -26,22 +25,20 @@ FakeHost := [].{
 	## would send back for `effect`, answering every question as `answers` say: one for a
 	## question, none for an effect with no answer. A wait is over at once, and
 	## background work is Roc, so it is done here, every step heard: neither needs an answer from the test. Each answer is made from the effect it answers,
-	## so none can be for another. It takes the app's `program`, and stops, as the platform does, on
-	## an effect of a service its `services` do not declare: a test cannot hand it another list. It
-	## stops too, naming the kind, when the app asks a question `answers` has no answer for.
-	answered : Effect(msg), { services : List(Service), ..others }, List(FakeHost.Answer) -> List(msg)
-	answered = |effect, program, answers| {
-		Service.declared(Effect.service(effect), program.services)
+	## so none can be for another. It stops, naming the kind, when the app asks a question `answers` has
+	## no answer for.
+	answered : Effect(msg), List(FakeHost.Answer) -> List(msg)
+	answered = |effect, answers|
 		match effect {
-			CheckContacts(done) => [done(AddressBook.access_of(status_in(answers)))]
+			CheckContacts({ done, .. }) => [done(AddressBook.access_of(status_in(answers)))]
 			AskContacts({ done, .. }) => [done(AddressBook.access_of(status_in(answers)))]
 			ReadContacts({ done, .. }) => [done(AddressBook.read_of(fetched_in(answers)))]
-			OpenSettings => []
-			ImportFile(done) => [done(imported_in(answers))]
+			OpenSettings(_) => []
+			ImportFile({ done, .. }) => [done(imported_in(answers))]
 			Load({ done, .. }) => [done(loaded_in(answers))]
 			Save({ done, .. }) => [done(saved_in(answers))]
-			Today(done) => [done(date_in(answers))]
-			CheckNotifications(done) => [done(Notifications.allowed_of(notification_status_in(answers)))]
+			Today({ done, .. }) => [done(date_in(answers))]
+			CheckNotifications({ done, .. }) => [done(Notifications.allowed_of(notification_status_in(answers)))]
 			AskNotifications({ done, .. }) => [done(Notifications.allowed_of(notification_status_in(answers)))]
 			ScheduleNotifications({ done, .. }) => [done(Notifications.scheduled_of(notification_outcome_in(answers)))]
 			Start({ job: After({ msg, .. }), .. }) => [msg]
@@ -49,19 +46,18 @@ FakeHost := [].{
 			Start({ job: Work(work), .. }) => said_by(work, [])
 			Stop(_) | Move(_) => []
 		}
-	}
 
 	## Tests and the platform only (`platform/scripts/leave-unforged.sh`): the model once every
 	## effect of `turn` is answered as `answers` say, each answer's turn taken with `update` in
 	## order, and theirs, until none asks more. An app's tests hand it their `init()` or one
-	## `update`, and the app's `program` (its `update`, and its `services`, which `answered` checks).
+	## `update`, and the app's `program`.
 	## An app whose wait starts another for ever never settles: test it one `answered` at a time.
-	settled : (model, List(Effect(msg))), { update : model, msg -> (model, List(Effect(msg))), services : List(Service), ..others }, List(FakeHost.Answer) -> model
+	settled : (model, List(Effect(msg))), { update : model, msg -> (model, List(Effect(msg))), ..others }, List(FakeHost.Answer) -> model
 	settled = |(model, effects), program, answers|
 		not_replaced(effects).fold(
 			model,
 			|so_far, effect|
-				FakeHost.answered(effect, program, answers).fold(so_far, |before, msg| FakeHost.settled((program.update)(before, msg), program, answers)),
+				FakeHost.answered(effect, answers).fold(so_far, |before, msg| FakeHost.settled((program.update)(before, msg), program, answers)),
 		)
 
 	## Tests and the platform only (`platform/scripts/leave-unforged.sh`): the messages a host

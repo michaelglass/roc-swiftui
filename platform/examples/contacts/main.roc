@@ -10,7 +10,6 @@ import pf.Effect
 import pf.FakeHost
 import pf.FileImport
 import pf.Foreground
-import pf.Service
 import view.View
 
 ## The address book's state and the file's, side by side: neither waits for the other.
@@ -41,21 +40,13 @@ File : [NotImported, Picking, Imported(FileImport.Outcome), Opened(FileImport.Op
 ## A vCard opened into the app (AirDrop, the Share sheet, Files' "Open in") comes as `Opened`.
 Msg : [Checked(AddressBook.Access), Ask(AddressBook.Asker), Answered(AddressBook.Access), Read(Try(AddressBook.Read, AddressBook.Unread)), OpenSettings, ImportFile, Imported(FileImport.Outcome), Opened(FileImport.Opened)]
 
-program = { init, update, view, services, opening, foreground }
-
-# readme: services
-## The native services the list uses: the address book, Settings once access is denied, and a
-## file the person picks.
-services : List(Service)
-services = [AddressBook, Settings, FileImport]
-
-# readme: end
+program = { init, update, view, opening, foreground }
 
 # readme: opening
 ## The files the list takes when one is opened into it: vCards. Its Info.plist declares the same
 ## type, which the host checks at launch.
 opening : FileImport.Opening(Msg)
-opening = Takes({ type: "public.vcard", more: [], opened: |file| Opened(file) })
+opening = FileImport.takes({ type: "public.vcard", more: [], opened: |file| Opened(file) })
 
 # readme: end
 
@@ -258,8 +249,7 @@ said = |words| View.element("ui-text", [], [Text(words)])
 
 # ── Tests: the app driven through its effects by the platform's fake host (`FakeHost.settled`) ──
 # The fake host is named only inside `expect`s: anywhere else it would forge the permission only an
-# answer gives (`platform/scripts/leave-unforged.sh`). It stops on an effect of a service the app
-# did not declare, as the platform does.
+# answer gives (`platform/scripts/leave-unforged.sh`).
 
 ## Ada's card, as a host reads it: a birthday with its year, and a home address.
 ada : AddressBook.Card

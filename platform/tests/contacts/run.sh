@@ -13,29 +13,13 @@ work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 
 "$roc" test "$platform/examples/contacts/main.roc" > /dev/null
-# The example with Settings left out of its services: its own Roc tests must stop at the button
-# that opens Settings, naming the service, as the platform would on a phone. (A copy beside the
-# example, so its relative paths hold; removed on exit.)
-undeclared="$platform/examples/contacts/undeclared-check.roc"
-trap 'rm -rf "$work" "$undeclared"' EXIT
-sed 's/^services = \[AddressBook, Settings, FileImport\]$/services = [AddressBook, FileImport]/' "$platform/examples/contacts/main.roc" > "$undeclared"
-if grep -qx 'services = \[AddressBook, Settings, FileImport\]' "$undeclared"; then
-    echo "FAIL the undeclared copy still declares Settings" >&2
-    exit 1
-fi
-if "$roc" test "$undeclared" > "$work/undeclared.log" 2>&1; then
-    echo "FAIL an undeclared Settings passed the example's Roc tests" >&2
-    exit 1
-fi
-if ! grep -q "the app asks the host for Settings, which program.services does not declare" "$work/undeclared.log"; then
-    echo "FAIL the undeclared Settings failed the Roc tests, but not by name:" >&2
-    cat "$work/undeclared.log" >&2
-    exit 1
-fi
-echo "ok the fake host stops on a service the app did not declare"
+# Copies of the example with one of its tests changed. (Beside the example, so its relative paths hold;
+# removed on exit.)
+changed="$platform/examples/contacts/changed-check.roc"
+trap 'rm -rf "$work" "$changed"' EXIT
 # A test that gives the fake host no answer for a question its app asks stops, naming the kind.
-sed 's/program, \[Status(Full), Fetched(Read({ reach: All, cards: \[ada\] }))\]).book == Listed/program, [Status(Full)]).book == Listed/' "$platform/examples/contacts/main.roc" > "$undeclared"
-if "$roc" test "$undeclared" > "$work/unanswered.log" 2>&1; then
+sed 's/program, \[Status(Full), Fetched(Read({ reach: All, cards: \[ada\] }))\]).book == Listed/program, [Status(Full)]).book == Listed/' "$platform/examples/contacts/main.roc" > "$changed"
+if "$roc" test "$changed" > "$work/unanswered.log" 2>&1; then
     echo "FAIL a read with no Fetched answer passed the example's Roc tests" >&2
     exit 1
 fi
@@ -46,8 +30,8 @@ if ! grep -q "the app reads the contacts, and the test gives the fake host no Fe
 fi
 echo "ok the fake host stops on a question the test gives no answer for"
 # A test that gives the fake host two answers of one kind stops, naming the kind.
-sed 's/program, \[Status(Full), Fetched(Read({ reach: All, cards: \[ada\] }))\]).book == Listed/program, [Status(Full), Status(Denied), Fetched(Read({ reach: All, cards: [ada] }))]).book == Listed/' "$platform/examples/contacts/main.roc" > "$undeclared"
-if "$roc" test "$undeclared" > "$work/twice-answered.log" 2>&1; then
+sed 's/program, \[Status(Full), Fetched(Read({ reach: All, cards: \[ada\] }))\]).book == Listed/program, [Status(Full), Status(Denied), Fetched(Read({ reach: All, cards: [ada] }))]).book == Listed/' "$platform/examples/contacts/main.roc" > "$changed"
+if "$roc" test "$changed" > "$work/twice-answered.log" 2>&1; then
     echo "FAIL two Status answers passed the example's Roc tests" >&2
     exit 1
 fi
@@ -72,7 +56,7 @@ swiftc -swift-version 6 -warnings-as-errors -D DEBUG -import-objc-header "$here/
     exit 1
 }
 "$work/contacts-test"
-# An app that declares the address book, launched with no words for iOS to show, stops at launch
+# An app that uses the address book, launched with no words for iOS to show, stops at launch
 # naming the key. (The subshell keeps the shell's trap report in the log.)
 if ("$work/contacts-test" no-usage; exit $?) > "$work/no-usage.log" 2>&1; then
     echo "FAIL launched with no NSContactsUsageDescription" >&2

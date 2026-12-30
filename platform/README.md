@@ -1,8 +1,8 @@
 # platform
 
 A Roc platform for iOS apps that use The Elm Architecture. The app gives a model, its messages, an
-`update`, a `view` ([`packages/view`](../packages/view/README.md)) and the native services it uses.
-The host draws each view, sends taps and keystrokes back, and does the effects the app asks for: for
+`update` and a `view` ([`packages/view`](../packages/view/README.md)). The host draws each view, sends
+taps and keystrokes back, and does the effects the app asks for: for
 now the address book (with each contact's birthday and postal addresses), the app's page in Settings,
 a file the person picks, what the app keeps between launches, today's date, and notifications. It also waits, sends web requests, and runs long work in the background.
 
@@ -12,7 +12,8 @@ a file the person picks, what the app keeps between launches, today's date, and 
 - `host/`: the Swift host. `RocApp` starts the app, applies its patches and does its effects;
   `RocWorkers` runs background work;
   each service is a protocol (`AddressBookService`, `SettingsService`, `FileImportService`,
-  `StorageService`, `DatesService`, `NotificationsService`, `HttpService`) with a live one for iOS. `Bridging.h` is the Swift host's bridging header.
+  `StorageService`, `DatesService`, `NotificationsService`, `HttpService`) with a live one for iOS, built only into
+  apps that use it. `Bridging.h` is the Swift host's bridging header.
 - `examples/`: `counter`, the smallest app; `clicker`, the same drawn with `packages/ui` (the repository's README shows it); `contacts`, a list behind iOS's permission prompt,
   with birthdays and addresses, and a file imported; `kept`, a count kept between launches; `today`, the date, asked again on each return; `primes`, long work in the background; `search`, a web search as the person types; `reminders`, notifications on set days; `gallery`, every element of
   [`packages/ui`](../packages/ui/README.md). The contacts and gallery examples' `ios/build.sh`
@@ -26,8 +27,8 @@ Paths below are from the repository's root.
 ## Using it
 
 1. **Give the platform `program`**: `init` and `update` return the next model and the effects to
-   do; `view` draws the model; `services` lists the native services the app uses; `opening` says
-   which files the app takes when one is opened into it (`Closed`: none); `foreground`, what it hears
+   do; `view` draws the model; `opening` says which files the app takes when one is opened into it
+   (`Closed`: none); `foreground`, what it hears
    when the person comes back to it (`Ignored`: nothing).
 <!-- snippet: platform/examples/counter/main.roc#header -->
 ```roc
@@ -39,11 +40,7 @@ Model : { count : I64, note : Str }
 
 Msg : [Added, Taken, Noted(Str)]
 
-program = { init, update, view, services, opening, foreground }
-
-## The counter uses no native service.
-services : List(Service)
-services = []
+program = { init, update, view, opening, foreground }
 
 ## The counter takes no file opened into it.
 opening : FileImport.Opening(Msg)
@@ -56,20 +53,10 @@ foreground = Ignored
 init : () -> (Model, List(Effect(Msg)))
 init = || ({ count: 0, note: "" }, [])
 ```
-2. **Declare every service the app uses.** At launch the host checks that the app's
-   `Info.plist` holds the words iOS shows for each (`NSContactsUsageDescription` for the address
-   book) and stops, naming the key, if not. `Settings`, `FileImport`, `Storage`, `Dates`,
-   `Http` and `Notifications` need no key (opening Settings, keeping the app's own files, reading the
-   clock and using the web ask nothing, picking a file is the permission, and iOS's prompt for notifications has its own words), and are declared all the same. An effect of an undeclared
-   service stops the app, and the host never makes one: an app that does not declare
-   `Notifications` leaves the phone's notification centre to its own Swift.
-<!-- snippet: platform/examples/contacts/main.roc#services -->
-```roc
-## The native services the list uses: the address book, Settings once access is denied, and a
-## file the person picks.
-services : List(Service)
-services = [AddressBook, Settings, FileImport]
-```
+2. **Give `Info.plist` the words iOS shows** when the app asks the person: `NSContactsUsageDescription`,
+   if it uses the contacts. At launch the host stops, naming the key, if one is missing. No other service
+   needs one. There is no list of services to keep: an app is built with the ones its effects need, and with
+   no Swift or framework of the others.
 3. **Name the message each answer comes back as.** The host sends each answer back as a turn of
    its own:
 <!-- snippet: platform/examples/contacts/main.roc#effects -->
@@ -115,7 +102,7 @@ update = |model, msg|
 ## The files the list takes when one is opened into it: vCards. Its Info.plist declares the same
 ## type, which the host checks at launch.
 opening : FileImport.Opening(Msg)
-opening = Takes({ type: "public.vcard", more: [], opened: |file| Opened(file) })
+opening = FileImport.takes({ type: "public.vcard", more: [], opened: |file| Opened(file) })
 ```
 6. **Read what the host read, parsed.** The host hands each contact over in iOS's words (an
    `AddressBook.Card`), and the platform makes the app's `Contact` from it once. A birthday is
@@ -227,8 +214,8 @@ scheduling = |model, scheduler| (
 	[Effect.schedule_notifications(scheduler, model.cards, |came| Came(came))],
 )
 ```
-10. **Start a job** for what takes a while: a wait (`Job.after`), a request (`Job.fetch`, which needs
-   the `Http` service declared), or long work in Roc (`Job.in_background`). `Effect.start` starts one.
+10. **Start a job** for what takes a while: a wait (`Job.after`), a request (`Job.fetch`), or long work
+   in Roc (`Job.in_background`). `Effect.start` starts one.
    `Effect.latest` starts one in place of the last under the same name, and `Effect.stop` stops it; a
    job stopped is never heard. A search as the person types waits for a pause, then asks:
 <!-- snippet: platform/examples/search/main.roc#latest -->
@@ -343,11 +330,13 @@ and an `Info.plist`. Do them yourself to put Roc screens in a Swift app of your 
 ```sh
 clang -c -target "$target" -isysroot "$sdk" -Wall -Wextra -Werror -I "$work" "$view/runtime/Runtime.c" -o "$work/Runtime.o"
 ```
-15. **Start the app on iOS with `RocApp`**, handing it the services, the thread Roc runs on,
+15. **Build in the services the app uses.** `scripts/services.sh <archive> <folder>` reads them from the Roc
+   archive and fills the folder with their Swift and `Services.live()`. Compile it with `host/`, leaving out
+   `host/Live*.swift`, and run it again whenever the archive changes.
+16. **Start the app on iOS with `RocApp`**, handing it the services, the thread Roc runs on,
    the app's `Info.plist` and what draws each turn's patches (here into `packages/ui`'s
-   `RocViews`). `Services.live()` is every live one; hand `Services(…)` each by name to put one of
-   your own in. Whichever, the host makes only those the app declares. The file picker shows over
-   the frontmost view controller of the scene in the foreground.
+   `RocViews`). To put a service of your own in, hand `Services(…)` each by name, `.made(…)` or `.left`.
+   The file picker shows over the frontmost view controller of the scene in the foreground.
 <!-- snippet: platform/ios/ReadyApp.swift#start -->
 ```swift
 _app = State(
@@ -366,6 +355,7 @@ _app = State(
   scheduled in order, and no leaks), an answer of the wrong kind or given
   twice refused by the compiler, and the contacts and gallery examples built for the iOS
   simulator.
+  Each example is also checked to be built with the services it uses and no others (`tests/services`).
 - `mise run leave-unforged`: no example makes its own permission.
 - `mise run platform-sim`: the contacts example on a new simulator with a live address book,
   access granted (birthdays, Feb 29 with and without a year, and an address among the rows),

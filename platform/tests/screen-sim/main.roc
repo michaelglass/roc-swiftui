@@ -6,7 +6,6 @@ import pf.Effect
 import pf.FakeHost
 import pf.FileImport
 import pf.Foreground
-import pf.Service
 import view.View
 import ui.Draw
 import ui.Find
@@ -22,10 +21,7 @@ Shown : [Page, Rows({ built : Ui.Rows, count : U64 })]
 
 Msg : [AddNote, Noted(Str), Done, ToEnd, ShowRows, Built(Ui.Rows), Fewer]
 
-program = { init, update, view, services, opening, foreground }
-
-services : List(Service)
-services = []
+program = { init, update, view, opening, foreground }
 
 opening : FileImport.Opening(Msg)
 opening = Closed

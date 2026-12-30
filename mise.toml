@@ -95,6 +95,7 @@ run = [
     "packages/view/tests/memo/mistakes/run.sh",
     "platform/tests/counter/run.sh",
     "platform/tests/contacts/run.sh",
+    "platform/tests/services/run.sh",
     "platform/tests/gallery/run.sh",
     "platform/tests/kept/run.sh",
     "platform/tests/today/run.sh",

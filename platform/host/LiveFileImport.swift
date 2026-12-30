@@ -19,8 +19,8 @@ final class LiveFileImport: FileImportService {
 
     /// A picker shown over the frontmost view controller of the scene in the foreground: its key
     /// window's root, or whatever that presents on top.
-    static func overForegroundScene() -> LiveFileImport {
-        LiveFileImport {
+    convenience init() {
+        self.init {
             let scene = UIApplication.shared.connectedScenes.lazy.compactMap { $0 as? UIWindowScene }
                 .first { $0.activationState == .foregroundActive }
             var top = scene?.keyWindow?.rootViewController

@@ -7,7 +7,6 @@ app [program] { pf: platform "../../main.roc", view: "../../../packages/view/roc
 import pf.Effect
 import pf.FileImport
 import pf.Foreground
-import pf.Service
 import view.View
 
 # readme: program
@@ -15,11 +14,7 @@ Model : { count : I64, note : Str }
 
 Msg : [Added, Taken, Noted(Str)]
 
-program = { init, update, view, services, opening, foreground }
-
-## The counter uses no native service.
-services : List(Service)
-services = []
+program = { init, update, view, opening, foreground }
 
 ## The counter takes no file opened into it.
 opening : FileImport.Opening(Msg)

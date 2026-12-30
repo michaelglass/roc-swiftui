@@ -27,20 +27,23 @@ folder_of() {
 # `plist folder key`: a value in the app's Info.plist.
 plist() { /usr/libexec/PlistBuddy -c "Print $2" "$1/Info.plist"; }
 
-# `roc_half folder work opt`: the app's archive for iOS, its glue and Roc's runtime symbols in `work`.
+# `roc_half folder work opt`: the app's archive for iOS, its glue, the Swift of the services it uses and
+# Roc's runtime symbols in `work`.
 roc_half() {
     "$roc" build --opt="$3" --target=arm64mac --output="$2/mac.a" "$1/main.roc" > /dev/null
     "$root/packages/view/scripts/ios-archive.sh" "$2/mac.a" "$2/app.a" > /dev/null
     rm "$2/mac.a"
     "$roc" glue "$root/glue/SwiftGlue.roc" "$2" "$root/platform/main.roc" > /dev/null
+    "$root/scripts/services.sh" "$2/app.a" "$2/services"
     cp "$root/packages/view/runtime/Runtime.c" "$2/Runtime.c"
 }
 
-# `swift_files folder`: every Swift file of an app, one a line: this repository's, then its own. An
+# `swift_files folder work`: every Swift file of an app, one a line: this repository's, then its own. An
 # app with slots of its own (ios/Slots.swift) has them in place of the one at the top.
 swift_files() {
     printf '%s\n' "$root/packages/view/host/ViewPatch.swift" "$root/packages/view/host/RocThread.swift" \
-        "$root"/platform/host/*.swift "$root"/packages/ui/host/*.swift "$root/platform/ios/ReadyApp.swift"
+        "$2"/services/*.swift "$root"/packages/ui/host/*.swift "$root/platform/ios/ReadyApp.swift"
+    find "$root/platform/host" -name '*.swift' ! -name 'Live*' | sort
     [ -f "$1/ios/Slots.swift" ] || echo "$root/platform/ios/ReadySlot.swift"
     if [ -d "$1/ios" ]; then find "$1/ios" -name '*.swift' | sort; fi
 }
@@ -73,7 +76,7 @@ build() {
     roc_half "$folder" "$work" "${OPT:-dev}"
     clang -c -target "$target" -isysroot "$sdk" -I "$work" "$work/Runtime.c" -o "$work/Runtime.o"
     clang -c -target "$target" -isysroot "$sdk" -I "$work" "$root/packages/view/host/ViewDiff.c" -o "$work/ViewDiff.o"
-    while IFS= read -r file; do files+=("$file"); done < <(swift_files "$folder")
+    while IFS= read -r file; do files+=("$file"); done < <(swift_files "$folder" "$work")
     rm -rf "$app"
     mkdir -p "$app"
     cp "$folder/Info.plist" "$app/Info.plist"
@@ -144,7 +147,7 @@ targets:
       - path: "$work/Runtime.c"
       - path: "$root/packages/view/host/ViewDiff.c"
 YML
-        swift_files "$folder" | sed 's/.*/      - path: "&"/'
+        swift_files "$folder" "$work" | sed 's/.*/      - path: "&"/'
         cat << YML
     settings:
       base:

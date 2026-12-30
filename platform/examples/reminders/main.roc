@@ -8,7 +8,6 @@ import pf.FakeHost
 import pf.FileImport
 import pf.Foreground
 import pf.Notifications
-import pf.Service
 import view.View
 
 ## The cards, and how their reminders stand.
@@ -27,10 +26,7 @@ Msg : [
 	Came(Try(Notifications.Scheduled, Notifications.Unscheduled)),
 ]
 
-program = { init, update, view, services, opening, foreground }
-
-services : List(Service)
-services = [Notifications]
+program = { init, update, view, opening, foreground }
 
 ## The app takes no file opened into it.
 opening : FileImport.Opening(Msg)

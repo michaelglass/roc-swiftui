@@ -7,6 +7,8 @@
 ## "Open in"), unasked, and the app hears it through `program.opening`. Either way the host reads
 ## the file inside iOS's security-scoped access and gives it up once read; the app gets the bytes,
 ## never the file's place.
+import Service
+
 FileImport := [].{
 
 	## What came of asking the person for a file: the file picked, its name and every byte; the
@@ -20,13 +22,17 @@ FileImport := [].{
 	}
 
 	## The files an app takes when one is opened into it: none (`Closed`), or those of one type or
-	## more (UTIs, as `public.vcard`: `type`, then any `more`), each heard as the message `opened`
-	## makes. The app's Info.plist must declare exactly these types (`CFBundleDocumentTypes`'s
+	## more (`FileImport.takes`). The app's Info.plist must declare exactly these types (`CFBundleDocumentTypes`'s
 	## `LSItemContentTypes`), or iOS would offer it files it does not take, or none it does: the
 	## host checks at launch and stops, naming each type that differs. Types are matched as iOS
 	## matches them, ignoring case and by conformance (an app taking `public.text` takes a declared
 	## `public.vcard`); a document type declared by extension only is refused at launch.
-	Opening(msg) := [Closed, Takes({ type : Str, more : List(Str), opened : FileImport.Opened -> msg })]
+	Opening(msg) := [Closed, Takes({ service : Service, type : Str, more : List(Str), opened : FileImport.Opened -> msg })]
+
+	## Files of type `type`, and any of `more` (UTIs, as `public.vcard`), each heard as the message
+	## `opened` makes.
+	takes : { type : Str, more : List(Str), opened : FileImport.Opened -> msg } -> FileImport.Opening(msg)
+	takes = |{ type, more, opened }| Takes({ service: Service.file_import, type, more, opened })
 
 	## A file opened into the app: its name and every byte, or why it could not be read (as for a
 	## picked file: over 50 MiB, a package, taken away, not reachable).

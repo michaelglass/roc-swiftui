@@ -6,17 +6,13 @@ import pf.Effect
 import pf.FileImport
 import pf.Foreground
 import pf.Job
-import pf.Service
 import view.View
 
 Model : { words : List(Str), asked : U64, right : U64, wrong : U64, last : List(Str) }
 
 Msg : [Go, Joined({ words : List(Str), want : U64, joined : Str })]
 
-program = { init, update, view, services, opening, foreground }
-
-services : List(Service)
-services = []
+program = { init, update, view, opening, foreground }
 
 opening : FileImport.Opening(Msg)
 opening = Closed

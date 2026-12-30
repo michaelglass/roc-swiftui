@@ -34,7 +34,6 @@ import pf.Effect
 import pf.FakeHost
 import pf.FileImport
 import pf.Foreground
-import pf.Service
 import view.View
 import ui.Draw
 import ui.Find

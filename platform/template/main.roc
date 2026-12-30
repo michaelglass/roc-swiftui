@@ -11,9 +11,8 @@ Model : { count : I64 }
 
 Msg : [Added(I64)]
 
-## `services` lists what the app uses of iOS (contacts, storage, the web…), `opening` the files it takes
-## from other apps, `foreground` what it hears when the person comes back: nothing yet.
-program = { init, update, view, services: [], opening: Closed, foreground: Ignored }
+## `opening` is the files the app takes from other apps, `foreground` what it hears when the person comes back: nothing yet.
+program = { init, update, view, opening: Closed, foreground: Ignored }
 
 init : () -> (Model, List(Effect(Msg)))
 init = || ({ count: 0 }, [])

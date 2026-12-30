@@ -8,7 +8,6 @@ import pf.FileImport
 import pf.Foreground
 import pf.Http
 import pf.Job
-import pf.Service
 import view.View
 
 Model : { words : Str, results : Results }
@@ -17,10 +16,7 @@ Results : [NothingAsked, Searching, Found(Str), NotFound(Str)]
 
 Msg : [Typed(Str), Paused(Str), Answered(Try(Http.Response, Http.Failure))]
 
-program = { init, update, view, services, opening, foreground }
-
-services : List(Service)
-services = [Http]
+program = { init, update, view, opening, foreground }
 
 ## The app takes no file opened into it.
 opening : FileImport.Opening(Msg)

@@ -21,6 +21,7 @@ basically alpha. this is all AI slop. use at your own risk :p
   charts and lists of any length.
 - **iOS services:** web requests, contacts, files, storage, notifications and today's date. An app can't read
   contacts or schedule a notification until iOS has said yes: the types don't allow it.
+- **Small builds:** an app is built with only the iOS services it uses, worked out from its code.
 - **Jobs:** timers, web requests and long work in the background, which you can replace or stop.
 - **Testing:** test whole flows in Roc, with a fake iOS that gives the answers you choose. The same
   UI test can also run on a simulator, with real taps.
@@ -47,7 +48,7 @@ Model : { count : I64 }
 
 Msg : [Increment, Decrement]
 
-program = { init, update, view, services: [], opening: Closed, foreground: Ignored }
+program = { init, update, view, opening: Closed, foreground: Ignored }
 
 init : () -> (Model, List(Effect(Msg)))
 init = || ({ count: 0 }, [])

@@ -5,15 +5,13 @@
 ## changes. Like Elm's `(model, Cmd msg)`, `init` and `update` return the next model with the
 ## effects the host is to do (`Effect`); each effect names the message its answer comes back
 ## as, and the host sends each answer back as a turn of its own, through the entry for that
-## kind of answer. The app declares the native services it uses (`services`), which the host
-## checks at launch.
+## kind of answer. The native services an app is built with are the ones its effects need (`Service`).
 platform ""
 	requires {
 		[Model : model, Msg : msg] for program : {
 			init : () -> (model, List(Effect(msg))),
 			update : model, msg -> (model, List(Effect(msg))),
 			view : model -> View(msg),
-			services : List(Service),
 			opening : FileImport.Opening(msg),
 			foreground : Foreground(msg),
 		}
@@ -25,40 +23,48 @@ platform ""
 	}
 	# readme: end
 	provides {
-		"roc_background_heard": background_heard_for_host,
+		"roc_background_heard": background_heard_for_host!,
 		"roc_background_heard_drop": background_heard_drop_for_host,
 		"roc_background_run": background_run_for_host,
 		"roc_background_run_drop": background_run_drop_for_host,
-		"roc_contacts_access": contacts_access_for_host,
+		"roc_contacts_access": contacts_access_for_host!,
 		"roc_contacts_access_drop": contacts_access_drop_for_host,
-		"roc_contacts_read": contacts_read_for_host,
+		"roc_contacts_read": contacts_read_for_host!,
 		"roc_contacts_read_drop": contacts_read_drop_for_host,
-		"roc_dates_today": dates_today_for_host,
+		"roc_dates_today": dates_today_for_host!,
 		"roc_dates_today_drop": dates_today_drop_for_host,
-		"roc_file_imported": file_imported_for_host,
+		"roc_file_imported": file_imported_for_host!,
 		"roc_file_imported_drop": file_imported_drop_for_host,
-		"roc_file_opened": file_opened_for_host,
-		"roc_http_answered": http_answered_for_host,
+		"roc_file_opened": file_opened_for_host!,
+		"roc_http_answered": http_answered_for_host!,
 		"roc_http_answered_drop": http_answered_drop_for_host,
-		"roc_notifications_access": notifications_access_for_host,
+		"roc_notifications_access": notifications_access_for_host!,
 		"roc_notifications_access_drop": notifications_access_drop_for_host,
-		"roc_notifications_scheduled": notifications_scheduled_for_host,
+		"roc_notifications_scheduled": notifications_scheduled_for_host!,
 		"roc_notifications_scheduled_drop": notifications_scheduled_drop_for_host,
 		# The program's entries carry its name, as roc-native-macos's carry its engine's (`roc_engine_init`).
 		"roc_program_drop": drop_for_host,
-		"roc_program_event": event_for_host,
-		"roc_program_init": init_for_host,
+		"roc_program_event": event_for_host!,
+		"roc_program_init": init_for_host!,
 		"roc_program_opening": opening_for_host,
-		"roc_program_returned": returned_for_host,
-		"roc_program_services": services_for_host,
-		"roc_storage_loaded": storage_loaded_for_host,
+		"roc_program_returned": returned_for_host!,
+		"roc_storage_loaded": storage_loaded_for_host!,
 		"roc_storage_loaded_drop": storage_loaded_drop_for_host,
-		"roc_storage_saved": storage_saved_for_host,
+		"roc_storage_saved": storage_saved_for_host!,
 		"roc_storage_saved_drop": storage_saved_drop_for_host,
-		"roc_timer_due": timer_due_for_host,
+		"roc_timer_due": timer_due_for_host!,
 		"roc_timer_due_drop": timer_due_drop_for_host,
 		"roc_view_fixture": view_fixture_for_host,
 		"roc_view_fixture_drop": view_fixture_drop_for_host,
+	}
+	hosted {
+		"roc_uses_address_book": Uses.address_book!,
+		"roc_uses_dates": Uses.dates!,
+		"roc_uses_file_import": Uses.file_import!,
+		"roc_uses_http": Uses.http!,
+		"roc_uses_notifications": Uses.notifications!,
+		"roc_uses_settings": Uses.settings!,
+		"roc_uses_storage": Uses.storage!,
 	}
 	targets: {
 		arm64mac: {
@@ -79,6 +85,7 @@ import Notifications
 import ScreenMove
 import Service
 import Storage
+import Uses
 import view.View
 
 ## What the host holds between turns: the model, and the view last drawn from it (its handlers
@@ -168,33 +175,34 @@ EventStep := [Ignored({ held : Held }), Turned(Turn)]
 ## the C diff, and Roc's own mount of it, for the C diff's bytes to match.
 ViewFixture := { view : View(Msg), mount : List(U8) }
 
-## Each effect as the host does it. One of a service the app did not declare stops the app: the
-## host checked the Info.plist words of the declared ones only.
-for_host : List(Effect(Msg)) -> List(HostEffect)
-for_host = |effects|
+## Each effect as the host does it, its service kept in the app.
+for_host! : List(Effect(Msg)) => List(HostEffect)
+for_host! = |effects| {
+	for effect in effects {
+		Effect.use!(effect)
+	}
 	effects.map(
-		|effect| {
-			Service.declared(Effect.service(effect), program.services)
+		|effect|
 			match effect {
-				CheckContacts(done) => CheckContacts({ work: access_work(done) })
+				CheckContacts({ done, .. }) => CheckContacts({ work: access_work(done) })
 				AskContacts({ done, .. }) => AskContacts({ work: access_work(done) })
 				ReadContacts({ done, .. }) => ReadContacts({ work: Box.box({ done: done }) })
-				OpenSettings => OpenSettings
-				ImportFile(done) => ImportFile({ work: Box.box({ done: done }) })
-				Load({ name, done }) => Load({ work: Box.box({ done: done }), name })
-				Save({ name, bytes, done }) => Save({ work: Box.box({ done: done }), name, bytes })
-				Today(done) => Today({ work: Box.box({ done: done }) })
-				CheckNotifications(done) => CheckNotifications({ work: Box.box({ done: done }) })
+				OpenSettings(_) => OpenSettings
+				ImportFile({ done, .. }) => ImportFile({ work: Box.box({ done: done }) })
+				Load({ name, done, .. }) => Load({ work: Box.box({ done: done }), name })
+				Save({ name, bytes, done, .. }) => Save({ work: Box.box({ done: done }), name, bytes })
+				Today({ done, .. }) => Today({ work: Box.box({ done: done }) })
+				CheckNotifications({ done, .. }) => CheckNotifications({ work: Box.box({ done: done }) })
 				AskNotifications({ done, .. }) => AskNotifications({ work: Box.box({ done: done }) })
 				Start({ job: After({ wait, msg }), place }) => Wait({ work: Box.box({ msg: Box.box(msg) }), milliseconds: milliseconds(wait), place: place_for_host(place) })
-				Start({ job: Fetch({ request, done }), place }) => Fetch({ work: Box.box({ done: done }), request, place: place_for_host(place) })
+				Start({ job: Fetch({ request, done, .. }), place }) => Fetch({ work: Box.box({ done: done }), request, place: place_for_host(place) })
 				Start({ job: Work(run), place }) => InBackground({ work: Box.box({ run: run }), place: place_for_host(place) })
 				Stop(name) => Stop({ name: name })
 				Move(to) => Move({ to: to })
 				ScheduleNotifications({ set, done, .. }) => ScheduleNotifications({ work: Box.box({ done: done }), set: set.map(Notifications.planned) })
-			}
-		},
+			},
 	)
+}
 
 place_for_host : [Alone, Latest(Str)] -> Place
 place_for_host = |place|
@@ -214,70 +222,74 @@ access_work : (AddressBook.Access -> Msg) -> Box(AccessWork)
 access_work = |done| Box.box({ done: done })
 
 ## The turn from `view`, last drawn, to what `update` returned.
-turned : View(Msg), (Model, List(Effect(Msg))) -> Turn
-turned = |old, (model, effects)| {
+turned! : View(Msg), (Model, List(Effect(Msg))) => Turn
+turned! = |old, (model, effects)| {
 	view = (program.view)(model)
-	{ held: Box.box({ model, view }), patches: View.diff(old, view), effects: for_host(effects) }
+	{ held: Box.box({ model, view }), patches: View.diff(old, view), effects: for_host!(effects) }
 }
 
 ## The turn a message makes.
-heard : Held, Msg -> Turn
-heard = |held, msg| {
+heard! : Held, Msg => Turn
+heard! = |held, msg| {
 	{ model, view } = Box.unbox(held)
-	turned(view, (program.update)(model, msg))
+	turned!(view, (program.update)(model, msg))
 }
 
 ## The app started: its first view's mount, and its first effects (`roc_program_init`).
-init_for_host : () -> Started
-init_for_host = || {
+init_for_host! : () => Started
+init_for_host! = || {
+	match program.opening {
+		Closed => {}
+		Takes({ service, .. }) => Service.use!(service)
+	}
 	(model, effects) = (program.init)()
 	view = (program.view)(model)
-	{ held: Box.box({ model, view }), mount: View.mount(view), effects: for_host(effects) }
+	{ held: Box.box({ model, view }), mount: View.mount(view), effects: for_host!(effects) }
 }
 
 ## A tap or keystroke on the node at `path`, heard as the view last drawn has it
 ## (`roc_program_event`).
-event_for_host : Held, List(U16), Str, List(U8) -> EventStep
-event_for_host = |held, path, event, payload| {
+event_for_host! : Held, List(U16), Str, List(U8) => EventStep
+event_for_host! = |held, path, event, payload| {
 	{ view, .. } = Box.unbox(held)
 	match View.dispatch(view, path, event, payload) {
 		Ignored => Ignored({ held: held })
-		Msg(msg) => Turned(heard(held, msg))
+		Msg(msg) => Turned(heard!(held, msg))
 	}
 }
 
 ## An answer about access: the app hears it as `AddressBook.Access`, as the message its effect named.
-contacts_access_for_host : Held, Box(AccessWork), AddressBook.Status -> Turn
-contacts_access_for_host = |held, work, status| heard(held, (Box.unbox(work).done)(AddressBook.access_of(status)))
+contacts_access_for_host! : Held, Box(AccessWork), AddressBook.Status => Turn
+contacts_access_for_host! = |held, work, status| heard!(held, (Box.unbox(work).done)(AddressBook.access_of(status)))
 
 ## A read's answer, as the message its effect named.
-contacts_read_for_host : Held, Box(ReadWork), AddressBook.Fetched -> Turn
-contacts_read_for_host = |held, work, fetched| heard(held, (Box.unbox(work).done)(AddressBook.read_of(fetched)))
+contacts_read_for_host! : Held, Box(ReadWork), AddressBook.Fetched => Turn
+contacts_read_for_host! = |held, work, fetched| heard!(held, (Box.unbox(work).done)(AddressBook.read_of(fetched)))
 
 ## A file's outcome, as the message its effect named.
-file_imported_for_host : Held, Box(ImportWork), FileImport.Outcome -> Turn
-file_imported_for_host = |held, work, outcome| heard(held, (Box.unbox(work).done)(outcome))
+file_imported_for_host! : Held, Box(ImportWork), FileImport.Outcome => Turn
+file_imported_for_host! = |held, work, outcome| heard!(held, (Box.unbox(work).done)(outcome))
 
 ## A load's answer, as the message its effect named.
-storage_loaded_for_host : Held, Box(LoadWork), Storage.Loaded -> Turn
-storage_loaded_for_host = |held, work, loaded| heard(held, (Box.unbox(work).done)(loaded))
+storage_loaded_for_host! : Held, Box(LoadWork), Storage.Loaded => Turn
+storage_loaded_for_host! = |held, work, loaded| heard!(held, (Box.unbox(work).done)(loaded))
 
 ## A save's answer, as the message its effect named.
-storage_saved_for_host : Held, Box(SaveWork), Storage.Saved -> Turn
-storage_saved_for_host = |held, work, saved| heard(held, (Box.unbox(work).done)(saved))
+storage_saved_for_host! : Held, Box(SaveWork), Storage.Saved => Turn
+storage_saved_for_host! = |held, work, saved| heard!(held, (Box.unbox(work).done)(saved))
 
 ## Today's date, as the message its effect named.
-dates_today_for_host : Held, Box(TodayWork), Dates.Parts -> Turn
-dates_today_for_host = |held, work, parts| heard(held, (Box.unbox(work).done)(Dates.date_of(parts)))
+dates_today_for_host! : Held, Box(TodayWork), Dates.Parts => Turn
+dates_today_for_host! = |held, work, parts| heard!(held, (Box.unbox(work).done)(Dates.date_of(parts)))
 
 ## An answer about notifications: the app hears it as `Notifications.Access`, as the message its
 ## effect named.
-notifications_access_for_host : Held, Box(AllowedWork), Notifications.Status -> Turn
-notifications_access_for_host = |held, work, status| heard(held, (Box.unbox(work).done)(Notifications.allowed_of(status)))
+notifications_access_for_host! : Held, Box(AllowedWork), Notifications.Status => Turn
+notifications_access_for_host! = |held, work, status| heard!(held, (Box.unbox(work).done)(Notifications.allowed_of(status)))
 
 ## What came of scheduling a set, as the message its effect named.
-notifications_scheduled_for_host : Held, Box(ScheduleWork), Notifications.Outcome -> Turn
-notifications_scheduled_for_host = |held, work, outcome| heard(held, (Box.unbox(work).done)(Notifications.scheduled_of(outcome)))
+notifications_scheduled_for_host! : Held, Box(ScheduleWork), Notifications.Outcome => Turn
+notifications_scheduled_for_host! = |held, work, outcome| heard!(held, (Box.unbox(work).done)(Notifications.scheduled_of(outcome)))
 
 ## Background work, run up to its next message. It holds no model, so the host calls it on a thread of its own while
 ## turns go on (Roc's reference counts are atomic for whatever the host has held).
@@ -289,34 +301,34 @@ background_run_for_host = |work|
 	}
 
 ## A wait over, as the message it was given.
-timer_due_for_host : Held, Box(TimerWork) -> Turn
-timer_due_for_host = |held, work| heard(held, Box.unbox(Box.unbox(work).msg))
+timer_due_for_host! : Held, Box(TimerWork) => Turn
+timer_due_for_host! = |held, work| heard!(held, Box.unbox(Box.unbox(work).msg))
 
 ## A request's answer, as the message its job named.
-http_answered_for_host : Held, Box(HttpWork), Try(Http.Response, Http.Failure) -> Turn
-http_answered_for_host = |held, work, answer| heard(held, (Box.unbox(work).done)(answer))
+http_answered_for_host! : Held, Box(HttpWork), Try(Http.Response, Http.Failure) => Turn
+http_answered_for_host! = |held, work, answer| heard!(held, (Box.unbox(work).done)(answer))
 
 ## What background work said, as the message it made.
-background_heard_for_host : Held, Box(BackgroundAnswer) -> Turn
-background_heard_for_host = |held, answer| heard(held, Box.unbox(Box.unbox(answer).msg))
+background_heard_for_host! : Held, Box(BackgroundAnswer) => Turn
+background_heard_for_host! = |held, answer| heard!(held, Box.unbox(Box.unbox(answer).msg))
 
 ## The person came back to the app, heard as the message `program.foreground` names; ignored by an
 ## app that names none.
-returned_for_host : Held -> EventStep
-returned_for_host = |held|
+returned_for_host! : Held => EventStep
+returned_for_host! = |held|
 	match program.foreground {
 		Ignored => Ignored({ held: held })
-		Heard(msg) => Turned(heard(held, msg))
+		Heard(msg) => Turned(heard!(held, msg))
 	}
 
 ## A file opened into the app, heard as the message `program.opening` makes; ignored, as a tap no
 ## node hears is, by an app that takes no files. `RocApp` refuses such a file before reading it,
 ## and its launch check keeps iOS from opening one into the app, but another host may hand one.
-file_opened_for_host : Held, FileImport.Opened -> EventStep
-file_opened_for_host = |held, opened|
+file_opened_for_host! : Held, FileImport.Opened => EventStep
+file_opened_for_host! = |held, opened|
 	match program.opening {
 		Closed => Ignored({ held: held })
-		Takes({ opened: heard_as, .. }) => Turned(heard(held, heard_as(opened)))
+		Takes({ opened: heard_as, .. }) => Turned(heard!(held, heard_as(opened)))
 	}
 
 ## The types of file the app takes when one is opened into it, for the host to check the app's
@@ -327,10 +339,6 @@ opening_for_host = ||
 		Closed => []
 		Takes({ type, more, .. }) => [type].concat(more)
 	}
-
-## The services the app declared, for the host to check the app's Info.plist for at launch.
-services_for_host : () -> List(Service)
-services_for_host = || program.services
 
 ## A question about access still in flight when the app goes: its box moves in and Roc frees
 ## it on return, the app's continuation with it. Only Roc can free a box.

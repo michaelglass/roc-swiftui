@@ -8,7 +8,6 @@ import pf.FakeHost
 import pf.FileImport
 import pf.Foreground
 import pf.Notifications
-import pf.Service
 import view.View
 
 ## The set last typed, and how it stands.
@@ -24,10 +23,7 @@ Msg : [
 	Typed(Notifications.Scheduler, Str),
 ]
 
-program = { init, update, view, services, opening, foreground }
-
-services : List(Service)
-services = [Notifications]
+program = { init, update, view, opening, foreground }
 
 opening : FileImport.Opening(Msg)
 opening = Closed

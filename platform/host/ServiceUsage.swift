@@ -1,9 +1,12 @@
 // The words iOS shows when a service asks the person, which the app's Info.plist must hold for
-// every service it declares (`program.services`). iOS ends an app that asks without them, with a
+// every service in it (`Services.uses`). iOS ends an app that asks without them, with a
 // privacy crash that names no line of the app's, so `RocApp` checks them at launch instead.
 import UniformTypeIdentifiers
 
-extension Service {
+/// A native service the platform offers.
+enum Service: CaseIterable {
+    case addressBook, settings, fileImport, storage, dates, notifications, http
+
     /// The Info.plist keys whose words iOS shows when this service asks the person: none for a
     /// service that asks nothing of the person.
     var usageKeys: [String] {

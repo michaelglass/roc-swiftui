@@ -18,7 +18,7 @@
 # other than exactly `import pf.<Module>` (an alias or an exposing list would hide the name); and
 # a type definition whose body names a module that holds a refused function bare, not followed by
 # a dot (`Book : AddressBook` makes an alias whose functions `Book.access_of` reaches; a type is
-# still named in full, `AddressBook.Reader`, and a `Service` tag of the same name is a value).
+# still named in full, `AddressBook.Reader`).
 set -euo pipefail
 platform="$(cd "$(dirname "$0")/.." && pwd)"
 

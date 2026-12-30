@@ -9,59 +9,101 @@
 import Foundation
 import SwiftUI
 
-/// The native services the platform offers, one of each: a start is handed all of them, so a
-/// service the platform names cannot be missing (the compiler asks for it). Each is made only when
-/// the app uses it: the ones it declares (`program.services`) at launch, any other at its first
-/// use, so an app that shows no notifications leaves the phone's alone. `live()` is the phone's
-/// own; tests hand fakes.
+/// A native service in this build: made at launch, or left out because the app's Roc uses none of it.
+enum Linked<Made> {
+    /// In the app: how to make it.
+    case maker(@MainActor () -> Made)
+    /// Not in the app.
+    case left
+
+    /// In the app, made as `make` writes it.
+    static func made(_ make: @autoclosure @escaping @MainActor () -> Made) -> Linked { .maker(make) }
+
+    /// Whether it is in the app.
+    fileprivate var isIn: Bool {
+        switch self {
+        case .maker: true
+        case .left: false
+        }
+    }
+}
+
+/// The native services, one of each: a start is handed every one, made or left out, so none the
+/// platform names can be forgotten (the compiler asks for it). `live()`, the phone's own, is written for each app by
+/// scripts/services.sh, with the ones its Roc uses; tests hand fakes.
 @MainActor
 final class Services {
     /// The address book: the contacts, and access to them.
-    private(set) lazy var addressBook = makeAddressBook()
+    private(set) lazy var addressBook = make(linkedAddressBook, .addressBook)
     /// The Settings app, at this app's page.
-    private(set) lazy var settings = makeSettings()
+    private(set) lazy var settings = make(linkedSettings, .settings)
     /// A file the person picks.
-    private(set) lazy var fileImport = makeFileImport()
+    private(set) lazy var fileImport = make(linkedFileImport, .fileImport)
     /// What the app keeps between launches.
-    private(set) lazy var storage = makeStorage()
+    private(set) lazy var storage = make(linkedStorage, .storage)
     /// Today's date.
-    private(set) lazy var dates = makeDates()
+    private(set) lazy var dates = make(linkedDates, .dates)
     /// What the phone shows at a time the app sets.
-    private(set) lazy var notifications = makeNotifications()
+    private(set) lazy var notifications = make(linkedNotifications, .notifications)
     /// Requests over the web.
-    private(set) lazy var http = makeHttp()
+    private(set) lazy var http = make(linkedHttp, .http)
 
-    private let makeAddressBook: @MainActor () -> any AddressBookService
-    private let makeSettings: @MainActor () -> any SettingsService
-    private let makeFileImport: @MainActor () -> any FileImportService
-    private let makeStorage: @MainActor () -> any StorageService
-    private let makeDates: @MainActor () -> any DatesService
-    private let makeNotifications: @MainActor () -> any NotificationsService
-    private let makeHttp: @MainActor () -> any HttpService
+    /// The services in the app.
+    let uses: [Service]
 
-    /// The services, each written as its value and made when it is needed.
+    private let linkedAddressBook: Linked<any AddressBookService>
+    private let linkedSettings: Linked<any SettingsService>
+    private let linkedFileImport: Linked<any FileImportService>
+    private let linkedStorage: Linked<any StorageService>
+    private let linkedDates: Linked<any DatesService>
+    private let linkedNotifications: Linked<any NotificationsService>
+    private let linkedHttp: Linked<any HttpService>
+
+    /// The services, each in the app or left out.
     init(
-        addressBook: @autoclosure @escaping @MainActor () -> any AddressBookService,
-        settings: @autoclosure @escaping @MainActor () -> any SettingsService,
-        fileImport: @autoclosure @escaping @MainActor () -> any FileImportService,
-        storage: @autoclosure @escaping @MainActor () -> any StorageService,
-        dates: @autoclosure @escaping @MainActor () -> any DatesService,
-        notifications: @autoclosure @escaping @MainActor () -> any NotificationsService,
-        http: @autoclosure @escaping @MainActor () -> any HttpService
+        addressBook: Linked<any AddressBookService>,
+        settings: Linked<any SettingsService>,
+        fileImport: Linked<any FileImportService>,
+        storage: Linked<any StorageService>,
+        dates: Linked<any DatesService>,
+        notifications: Linked<any NotificationsService>,
+        http: Linked<any HttpService>
     ) {
-        makeAddressBook = addressBook
-        makeSettings = settings
-        makeFileImport = fileImport
-        makeStorage = storage
-        makeDates = dates
-        makeNotifications = notifications
-        makeHttp = http
+        linkedAddressBook = addressBook
+        linkedSettings = settings
+        linkedFileImport = fileImport
+        linkedStorage = storage
+        linkedDates = dates
+        linkedNotifications = notifications
+        linkedHttp = http
+        uses = Service.allCases.filter { service in
+            switch service {
+            case .addressBook: addressBook.isIn
+            case .settings: settings.isIn
+            case .fileImport: fileImport.isIn
+            case .storage: storage.isIn
+            case .dates: dates.isIn
+            case .notifications: notifications.isIn
+            case .http: http.isIn
+            }
+        }
     }
 
-    /// Makes the services the app declares. At launch, not at the first effect: a notification an
+    /// The service, made. Roc asks for none the app was built without, unless its archive is newer
+    /// than the services it was built with.
+    private func make<Made>(_ linked: Linked<Made>, _ service: Service) -> Made {
+        switch linked {
+        case .maker(let make): make()
+        case .left:
+            fatalError(
+                "the app was built without \(service): run scripts/services.sh on its archive, and build it again")
+        }
+    }
+
+    /// Makes the services in the app. At launch, not at the first effect: a notification an
     /// earlier run set may be due before this one asks anything.
-    fileprivate func start(_ declared: [Service]) {
-        for service in declared {
+    fileprivate func start() {
+        for service in uses {
             switch service {
             case .addressBook: _ = addressBook
             case .settings: _ = settings
@@ -108,8 +150,8 @@ final class RocApp {
 
     /// Starts the app on `roc`, a thread with the stack the app's deepest turn needs: its first
     /// view drawn, its first effects begun. First it checks that `info`, the app's Info.plist
-    /// (`Bundle.main.infoDictionary`), holds the words iOS shows for every service the app
-    /// declares, and stops naming the keys it lacks: iOS would end the app at the service's first
+    /// (`Bundle.main.infoDictionary`), holds the words iOS shows for every service in the
+    /// app, and stops naming the keys it lacks: iOS would end the app at the service's first
     /// question, naming nothing.
     ///
     /// Each turn's patches go to `draw`, and then what the turn asks of the screen (`Effect.focus`,
@@ -121,8 +163,7 @@ final class RocApp {
         info: [String: Any], draw: @escaping @MainActor ([UInt8]) -> Void,
         move: @escaping @MainActor (ScreenMove) -> Void
     ) {
-        let declared = roc.run { Roc.programServices() }
-        let missing = Service.missingUsage(declared, in: info)
+        let missing = Service.missingUsage(services.uses, in: info)
         if !missing.isEmpty {
             fatalError(
                 "Info.plist has no \(missing.joined(separator: ", ")): add the words iOS shows when the app asks")
@@ -134,7 +175,7 @@ final class RocApp {
                 "Info.plist's CFBundleDocumentTypes do not match program.opening: "
                     + mismatches.joined(separator: "; "))
         }
-        services.start(declared)
+        services.start()
         let started = roc.run { Roc.programInit() }
         opening = taken.isEmpty ? .closed : .takes
         held = started.held

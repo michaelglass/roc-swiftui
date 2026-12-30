@@ -22,6 +22,7 @@ sim_project() {
     "$roc" build --opt=dev --target=arm64mac --output="$work/mac.a" "$platform/$app" > /dev/null
     "$view/scripts/ios-archive.sh" "$work/mac.a" "$work/app.a" > /dev/null
     "$roc" glue "$root/glue/SwiftGlue.roc" "$work" "$platform/main.roc" > /dev/null
+    "$root/scripts/services.sh" "$work/app.a" "$work/services"
     cp "$view/runtime/Runtime.c" "$work/Runtime.c"
     mkdir "$work/project"
     for file in "$@"; do cp "$here/$file" "$work/project/"; done

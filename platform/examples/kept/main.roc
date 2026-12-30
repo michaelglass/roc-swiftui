@@ -6,7 +6,6 @@ import pf.Effect
 import pf.FakeHost
 import pf.FileImport
 import pf.Foreground
-import pf.Service
 import pf.Storage
 import view.View
 
@@ -20,10 +19,7 @@ Kept : [Kept, Keeping, NotKept(Str)]
 ## `Saved` carries the count it saved: the answer to an older save says nothing of a newer one.
 Msg : [Loaded(Storage.Loaded), Added, Saved({ count : U64, saved : Storage.Saved })]
 
-program = { init, update, view, services, opening, foreground }
-
-services : List(Service)
-services = [Storage]
+program = { init, update, view, opening, foreground }
 
 ## The app takes no file opened into it.
 opening : FileImport.Opening(Msg)

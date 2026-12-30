@@ -6,7 +6,6 @@ app [program] { pf: platform "../../main.roc", ui: "../../../packages/ui/roc/mai
 import pf.Effect
 import pf.FileImport
 import pf.Foreground
-import pf.Service
 import view.View
 import ui.Draw
 import ui.Find
@@ -19,10 +18,7 @@ Scrolls : [Nothing, Words, Page]
 
 Msg : [Went(Str), Scrolling(Scrolls)]
 
-program = { init, update, view, services, opening, foreground }
-
-services : List(Service)
-services = []
+program = { init, update, view, opening, foreground }
 
 opening : FileImport.Opening(Msg)
 opening = Closed

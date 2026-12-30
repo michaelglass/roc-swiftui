@@ -18,6 +18,11 @@ echo "ok a folder that is there is left alone"
 "$root/scripts/app.sh" build "$app" "$app/build/simulator.app"
 [ -x "$app/build/simulator.app/MyFirstApp" ]
 echo "ok it builds for the simulator"
+if otool -L "$app/build/simulator.app/MyFirstApp" | grep -E "/(Contacts|UserNotifications)\.framework"; then
+    echo "FAIL it links a service it does not use"
+    exit 1
+fi
+echo "ok it links no service it does not use"
 "$root/scripts/app.sh" project "$app" > /dev/null
 xcodebuild build -project "$app/build/ios/MyFirstApp.xcodeproj" -scheme MyFirstApp -configuration Release \
     -destination generic/platform=iOS -derivedDataPath "$work/derived" CODE_SIGNING_ALLOWED=NO > "$work/build.log" 2>&1 || {

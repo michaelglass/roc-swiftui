@@ -1,18 +1,18 @@
-// Every service a fake, for a test to hand `RocApp` with its own in place of the ones it is about.
+// Fake services, for a test to hand `RocApp`: the ones its app uses, and no others.
 
 extension Services {
-    /// Fakes, but for the services given.
+    /// The services given; the rest left out.
     static func fake(
-        addressBook: @autoclosure @escaping @MainActor () -> any AddressBookService = FakeAddressBook(.denied),
-        settings: @autoclosure @escaping @MainActor () -> any SettingsService = FakeSettings(),
-        fileImport: @autoclosure @escaping @MainActor () -> any FileImportService = FakeFileImport(),
-        storage: @autoclosure @escaping @MainActor () -> any StorageService = FakeStorage(),
-        dates: @autoclosure @escaping @MainActor () -> any DatesService = FakeDates(),
-        notifications: @autoclosure @escaping @MainActor () -> any NotificationsService = FakeNotifications(),
-        http: @autoclosure @escaping @MainActor () -> any HttpService = FakeHttp()
+        addressBook: Linked<any AddressBookService> = .left,
+        settings: Linked<any SettingsService> = .left,
+        fileImport: Linked<any FileImportService> = .left,
+        storage: Linked<any StorageService> = .left,
+        dates: Linked<any DatesService> = .left,
+        notifications: Linked<any NotificationsService> = .left,
+        http: Linked<any HttpService> = .left
     ) -> Services {
         Services(
-            addressBook: addressBook(), settings: settings(), fileImport: fileImport(), storage: storage(),
-            dates: dates(), notifications: notifications(), http: http())
+            addressBook: addressBook, settings: settings, fileImport: fileImport, storage: storage,
+            dates: dates, notifications: notifications, http: http)
     }
 }
