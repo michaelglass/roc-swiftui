@@ -490,16 +490,23 @@ private struct RocButton: View {
                 .roc(props.frame, aligned: .center)
                 .testID(props.testID)
         case .pill(let fill, let ink, .regular):
-            // A header's action: a subheadline on a capsule as wide as its title, 44 points high.
-            props.button(title, action: tap)
-                .noBezelOfItsOwn()
-                .font(.system(.subheadline, design: .rounded, weight: .bold))
-                .padding(.horizontal, 18)
-                .frame(minHeight: 44)
-                .foregroundStyle(ink.color)
-                .background(fill.color, in: Capsule())
-                .roc(props.frame, aligned: .center)
-                .testID(props.testID)
+            // A header's action: a subheadline on a capsule 44 points high, as wide as its title, or as
+            // its frame if that fills. The capsule is the label's, so all of it hears the tap.
+            let fills = props.frame.width == .fill
+            props.button(action: tap) {
+                Text(title)
+                    .font(.system(.subheadline, design: .rounded, weight: .bold))
+                    .lineLimit(fills ? 1 : nil)
+                    .minimumScaleFactor(fills ? 0.8 : 1)
+                    .padding(.horizontal, fills ? 10 : 18)
+                    .frame(maxWidth: fills ? .infinity : nil, minHeight: 44)
+                    .foregroundStyle(ink.color)
+                    .background(fill.color, in: Capsule())
+                    .contentShape(Capsule())
+            }
+            .noBezelOfItsOwn()
+            .roc(props.frame, aligned: .center)
+            .testID(props.testID)
         case .borderless(.color(let ink)):
             props.button(title, action: tap)
                 .buttonStyle(.borderless)
