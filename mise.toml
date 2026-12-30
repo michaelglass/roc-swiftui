@@ -28,6 +28,7 @@ run = [
     "scripts/roc.sh check platform/examples/shopping/server/main.roc",
     "scripts/roc.sh check platform/examples/own/main.roc",
     "scripts/roc.sh check platform/tests/background-stress/main.roc",
+    "scripts/roc.sh check platform/tests/unlisted/main.roc",
     "scripts/roc.sh check platform/examples/reminders/main.roc",
     "scripts/roc.sh check platform/tests/reminders-sim/main.roc",
     "scripts/roc.sh check platform/tests/swipe-down-sim/main.roc",
@@ -93,7 +94,7 @@ description = "Round-trip every shape the Swift glue supports through the fixtur
 run = "glue/typed/run.sh"
 
 [tasks.platform-test]
-description = "The memo example (packages/view/examples/memo) and the memo's tests on a fixture app (packages/view/tests/memo), each platform mistake written, which its test must fail on, random lists made into one another and how the work grows with them (packages/view/tests/lists), and the generic view platform's counter, contacts, gallery, kept, today, stopwatch, primes, search, shopping (with its server), own and reminders examples (platform/tests/counter, contacts, gallery, kept, today, stopwatch, primes, search, shopping, own, reminders), background work sharing the model with turns (background-stress), a debug build's stack budget (stack), and the contacts and gallery examples built for the iOS simulator"
+description = "The memo example (packages/view/examples/memo) and the memo's tests on a fixture app (packages/view/tests/memo), each platform mistake written, which its test must fail on, random lists made into one another and how the work grows with them (packages/view/tests/lists), and the generic view platform's counter, contacts, gallery, kept, today, stopwatch, primes, search, shopping (with its server), own and reminders examples (platform/tests/counter, contacts, gallery, kept, today, stopwatch, primes, search, shopping, own, reminders), background work sharing the model with turns (background-stress), a website not listed (unlisted), a debug build's stack budget (stack), and the contacts and gallery examples built for the iOS simulator"
 run = [
     "packages/view/examples/memo/run.sh",
     "packages/view/tests/memo/run.sh",
@@ -114,6 +115,7 @@ run = [
     "platform/tests/release/run.sh",
     "platform/tests/semver/run.sh",
     "platform/tests/background-stress/run.sh",
+    "platform/tests/unlisted/run.sh",
     "platform/tests/reminders/run.sh",
     "platform/tests/stack/run.sh",
     "platform/examples/contacts/ios/build.sh build/platform/ContactsExample.app",

@@ -15,7 +15,7 @@ Model : [Stopped(U64), Running(U64)]
 
 Msg : [Start, Stop, Tick]
 
-program = { init, update, view, opening: Closed, subscriptions }
+program = { init, update, view, opening: Closed, subscriptions, websites: Only([]) }
 
 init : () -> (Model, List(Effect(Msg)))
 init = || (Stopped(0), [])

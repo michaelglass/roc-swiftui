@@ -23,7 +23,7 @@ Msg : [
 	Typed(Notifications.Scheduler, Str),
 ]
 
-program = { init, update, view, opening, subscriptions }
+program = { init, update, view, opening, subscriptions, websites: Only([]) }
 
 opening : FileImport.Opening(Msg)
 opening = Closed

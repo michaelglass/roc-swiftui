@@ -59,13 +59,13 @@ Msg : [
 	Back,
 ]
 
-program = { init, update, view, opening, subscriptions }
+program = { init, update, view, opening, subscriptions, websites: Only([]) }
 
 ## The gallery takes no file opened into it.
 opening : FileImport.Opening(Msg)
 opening = Closed
 
-## Coming back to the app changes nothing.
+## The app listens to nothing.
 subscriptions : Model -> List(Subscription(Msg))
 subscriptions = |_| []
 

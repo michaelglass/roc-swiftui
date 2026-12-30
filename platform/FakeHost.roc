@@ -29,8 +29,8 @@ FakeHost := [].{
 	## Each answer is made from the effect it answers,
 	## so none can be for another. It stops, naming the kind, when the app asks a question `answers` has
 	## no answer for.
-	answered : Effect(msg), List(FakeHost.Answer) -> List(msg)
-	answered = |effect, answers|
+	answered : Effect(msg), { websites : Http.Websites, ..others }, List(FakeHost.Answer) -> List(msg)
+	answered = |effect, program, answers|
 		match Effect.asked(effect) {
 			CheckContacts({ done }) => [done(AddressBook.access_of(status_in(answers)))]
 			AskContacts({ done }) => [done(AddressBook.access_of(status_in(answers)))]
@@ -46,7 +46,7 @@ FakeHost := [].{
 			Start({ job, .. }) =>
 				match Job.asked(job) {
 					After({ msg, .. }) => [msg]
-					Fetch({ done, .. }) => [done(responded_in(answers))]
+					Fetch({ request, done }) => [done(if (program.websites.cover(request.url)) responded_in(answers) else Err(NotListed(request.url)))]
 					Work(work) => said_by(work, [])
 				}
 			Stop(_) | Move(_) | Tell(_) => []
@@ -57,12 +57,12 @@ FakeHost := [].{
 	## order, and theirs, until none asks more. An app's tests hand it their `init()` or one
 	## `update`, and the app's `program`.
 	## An app whose wait starts another for ever never settles: test it one `answered` at a time.
-	settled : (model, List(Effect(msg))), { update : model, msg -> (model, List(Effect(msg))), ..others }, List(FakeHost.Answer) -> model
+	settled : (model, List(Effect(msg))), { update : model, msg -> (model, List(Effect(msg))), websites : Http.Websites, ..others }, List(FakeHost.Answer) -> model
 	settled = |(model, effects), program, answers|
 		not_replaced(effects).fold(
 			model,
 			|so_far, effect|
-				FakeHost.answered(effect, answers).fold(so_far, |before, msg| FakeHost.settled((program.update)(before, msg), program, answers)),
+				FakeHost.answered(effect, program, answers).fold(so_far, |before, msg| FakeHost.settled((program.update)(before, msg), program, answers)),
 		)
 
 	## Something that happens for a subscription to hear: `FakeHost.returned`, `FakeHost.passed`,
@@ -88,7 +88,7 @@ FakeHost := [].{
 	## Tests and the platform only (`platform/scripts/leave-unforged.sh`): `model` after `events`, one after
 	## another, each heard by what the model then subscribes to and every effect of it answered as `answers`
 	## say (`FakeHost.settled`). An event the model does not subscribe to changes nothing, as on a phone.
-	after : model, { update : model, msg -> (model, List(Effect(msg))), subscriptions : model -> List(Subscription(msg)), ..others }, List(FakeHost.Event), List(FakeHost.Answer) -> model
+	after : model, { update : model, msg -> (model, List(Effect(msg))), subscriptions : model -> List(Subscription(msg)), websites : Http.Websites, ..others }, List(FakeHost.Event), List(FakeHost.Answer) -> model
 	after = |model, program, events, answers|
 		events.fold(
 			model,

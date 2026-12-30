@@ -30,7 +30,7 @@ Paths below are from the repository's root.
 1. **Give the platform `program`**: `init` and `update` return the next model and the effects to
    do; `view` draws the model; `opening` says which files the app takes when one is opened into it
    (`Closed`: none); `subscriptions` says what a model listens to
-   ([below](#listening-while-the-model-says-so)).
+   ([below](#listening-while-the-model-says-so)); `websites`, which ones it may send requests to.
 <!-- snippet: platform/examples/counter/main.roc#header -->
 ```roc
 app [program] { pf: platform "../../main.roc", view: "../../../packages/view/roc/main.roc" }
@@ -41,13 +41,13 @@ Model : { count : I64, note : Str }
 
 Msg : [Added, Taken, Noted(Str)]
 
-program = { init, update, view, opening, subscriptions }
+program = { init, update, view, opening, subscriptions, websites: Only([]) }
 
 ## The counter takes no file opened into it.
 opening : FileImport.Opening(Msg)
 opening = Closed
 
-## Coming back to the app changes nothing.
+## The app listens to nothing.
 subscriptions : Model -> List(Subscription(Msg))
 subscriptions = |_| []
 
@@ -218,7 +218,10 @@ scheduling = |model, scheduler| (
 10. **Start a job** for what takes a while: a wait (`Job.after`), a request (`Job.fetch`), or long work
    in Roc (`Job.in_background`). `Effect.start` starts one.
    `Effect.latest` starts one in place of the last under the same name, and `Effect.stop` stops it; a
-   job stopped is never heard. A search as the person types waits for a pause, then asks:
+   job stopped is never heard. A request goes only to a website the app lists in `program.websites`, `Only(["https://example.com"])`;
+   one to any other is answered `NotListed` and never sent, and a redirect to another site is handed back, not
+   followed. A website written wrong fails `roc check`. `Anywhere` is for an app whose addresses the person
+   gives, such as a feed reader. A search as the person types waits for a pause, then asks:
 <!-- snippet: platform/examples/search/main.roc#latest -->
 ```roc
 update : Model, Msg -> (Model, List(Effect(Msg)))

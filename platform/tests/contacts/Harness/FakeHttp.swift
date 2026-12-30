@@ -8,7 +8,7 @@ final class FakeHttp: HttpService {
     private(set) var stopped: [String] = []
     private var waiting: [Int: CheckedContinuation<Result<Http.Response, Http.Failure>, Never>] = [:]
 
-    func send(_ request: Http.Request) async -> Result<Http.Response, Http.Failure> {
+    func send(_ request: Http.Request, redirects: Redirects) async -> Result<Http.Response, Http.Failure> {
         let number = sent.count
         sent.append(request)
         return await withTaskCancellationHandler {

@@ -16,13 +16,13 @@ Results : [NothingAsked, Searching, Found(Str), NotFound(Str)]
 
 Msg : [Typed(Str), Paused(Str), Answered(Try(Http.Response, Http.Failure))]
 
-program = { init, update, view, opening, subscriptions }
+program = { init, update, view, opening, subscriptions, websites: Only(["https://example.com"]) }
 
 ## The app takes no file opened into it.
 opening : FileImport.Opening(Msg)
 opening = Closed
 
-## Coming back to the app changes nothing.
+## The app listens to nothing.
 subscriptions : Model -> List(Subscription(Msg))
 subscriptions = |_| []
 
@@ -50,6 +50,7 @@ results_of = |answer|
 	match answer {
 		Ok({ status: 200, body, .. }) => Found(Str.from_utf8_lossy(body))
 		Ok({ status, .. }) => NotFound("The server said ${status.to_str()}")
+		Err(NotListed(url)) => NotFound("This app may not ask ${url}")
 		Err(BadUrl(url)) => NotFound("${url} is no web address")
 		Err(Offline) => NotFound("You're offline")
 		Err(TimedOut) => NotFound("The server took too long")

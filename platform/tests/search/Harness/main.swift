@@ -69,8 +69,12 @@ func run() async {
 @MainActor
 func live(_ server: String) async {
     let web = LiveHttp()
-    func said(_ method: Http.Method, _ path: String, _ headers: [Http.Header] = []) async -> String {
-        switch await web.send(Http.Request(headers: headers, method: method, url: server + path)) {
+    func said(_ method: Http.Method, _ path: String, _ headers: [Http.Header] = [], redirects: Redirects = .withinSite)
+        async
+        -> String
+    {
+        switch await web.send(Http.Request(headers: headers, method: method, url: server + path), redirects: redirects)
+        {
         case .success(let response): "\(response.status) \(String(decoding: response.body, as: UTF8.self))"
         case .failure(let failure): "\(failure)"
         }
@@ -89,7 +93,9 @@ func live(_ server: String) async {
             && head == "200 ", "\([put, patch, delete, head])")
     let missing = await said(.get, "/missing")
     check("a 404 is a response", missing.hasPrefix("404 "), missing)
-    if case .success(let response) = await web.send(Http.Request(headers: [], method: .get, url: server + "/a")) {
+    if case .success(let response) = await web.send(
+        Http.Request(headers: [], method: .get, url: server + "/a"), redirects: .withinSite)
+    {
         check(
             "the server's headers", response.headers.contains(Http.Header(name: "X-Said", value: "yes")),
             "\(response.headers)")
@@ -97,16 +103,26 @@ func live(_ server: String) async {
         check("the server's headers", false)
     }
     for url in ["", "tea", "file:///etc/hosts", "http://"] {
-        let answer = await web.send(Http.Request(headers: [], method: .get, url: url))
+        let answer = await web.send(Http.Request(headers: [], method: .get, url: url), redirects: .withinSite)
         check("\"\(url)\" is no web address", answer == .failure(.badUrl(url)), "\(answer)")
     }
     if case .failure(.failed(let why)) = await web.send(
-        Http.Request(headers: [], method: .get, url: "http://127.0.0.1:1/"))
+        Http.Request(headers: [], method: .get, url: "http://127.0.0.1:1/"), redirects: .withinSite)
     {
         check("no server there: iOS's words", !why.isEmpty)
     } else {
         check("no server there: iOS's words", false)
     }
+    // The same server by its other name is another site.
+    let elsewhere = "/to/" + server.replacing("127.0.0.1", with: "localhost") + "/b"
+    let within = await said(.get, "/to/" + server + "/b")
+    check("a redirect within the site is followed", within == "200 GET|/b|||", within)
+    let left = await said(.get, elsewhere)
+    check("a redirect to another site is the answer, and is not followed", left == "302 ", left)
+    let twice = await said(.get, "/to/" + server + elsewhere)
+    check("nor is one a followed redirect leads to", twice == "302 ", twice)
+    let anywhere = await said(.get, elsewhere, redirects: .anywhere)
+    check("an app that may go anywhere follows it", anywhere == "200 GET|/b|||", anywhere)
     let start = ContinuousClock.now
     let slow = Task { await said(.get, "/slow") }
     try? await Task.sleep(for: .milliseconds(100))

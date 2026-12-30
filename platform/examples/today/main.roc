@@ -13,7 +13,7 @@ Model : [Asking, Today(Dates.Date)]
 
 Msg : [Returned, Told(Dates.Date)]
 
-program = { init, update, view, opening, subscriptions }
+program = { init, update, view, opening, subscriptions, websites: Only([]) }
 
 ## The app takes no file opened into it.
 opening : FileImport.Opening(Msg)

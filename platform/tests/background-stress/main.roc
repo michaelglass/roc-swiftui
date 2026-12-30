@@ -12,7 +12,7 @@ Model : { words : List(Str), asked : U64, right : U64, wrong : U64, last : List(
 
 Msg : [Go, Joined({ words : List(Str), want : U64, joined : Str })]
 
-program = { init, update, view, opening, subscriptions }
+program = { init, update, view, opening, subscriptions, websites: Only([]) }
 
 opening : FileImport.Opening(Msg)
 opening = Closed

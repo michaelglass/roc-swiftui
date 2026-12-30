@@ -17,7 +17,7 @@ Model : [Moored, Sailing(List(Ui.Spot)), Lost(Str)]
 
 Msg : [Cast, Moor, Reached(Ui.Spot), Arrived, RanAground(Str), Sent(Ui.Spot)]
 
-program = { init, update, view, opening: Closed, subscriptions }
+program = { init, update, view, opening: Closed, subscriptions, websites: Only([]) }
 
 init : () -> (Model, List(Effect(Msg)))
 init = || (Moored, [])

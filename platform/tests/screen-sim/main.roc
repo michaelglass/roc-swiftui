@@ -21,7 +21,7 @@ Shown : [Page, Rows({ built : Ui.Rows, count : U64 })]
 
 Msg : [AddNote, Noted(Str), Done, ToEnd, ShowRows, Built(Ui.Rows), Fewer]
 
-program = { init, update, view, opening, subscriptions }
+program = { init, update, view, opening, subscriptions, websites: Only([]) }
 
 opening : FileImport.Opening(Msg)
 opening = Closed

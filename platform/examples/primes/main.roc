@@ -19,13 +19,13 @@ Tally : { found : U64, next : U64 }
 
 Msg : [Tapped, Count, Reached(Tally), Found(U64), Stop]
 
-program = { init, update, view, opening, subscriptions }
+program = { init, update, view, opening, subscriptions, websites: Only([]) }
 
 ## The app takes no file opened into it.
 opening : FileImport.Opening(Msg)
 opening = Closed
 
-## Coming back to the app changes nothing.
+## The app listens to nothing.
 subscriptions : Model -> List(Subscription(Msg))
 subscriptions = |_| []
 
@@ -117,6 +117,6 @@ button = |words, msg| View.hearing("ui-button", [], [View.tap("action", msg)], [
 expect counted(none, 30).found == 10
 expect counted(counted(none, 7), 30) == counted(none, 30)
 # Every step is heard, then the count.
-expect FakeHost.answered(Effect.start(counting(20_001)), []) == [Reached({ found: 1229, next: 10_002 }), Reached({ found: 2262, next: 20_001 }), Found(2262)]
+expect FakeHost.answered(Effect.start(counting(20_001)), program, []) == [Reached({ found: 1229, next: 10_002 }), Reached({ found: 2262, next: 20_001 }), Found(2262)]
 expect FakeHost.settled(update({ taps: 3, below: 30, primes: NotCounted }, Count), program, []) == { taps: 3, below: 30, primes: Counted(10) }
 expect update({ taps: 0, below: 30, primes: Counting(none) }, Stop).0.primes == Stopped(none)

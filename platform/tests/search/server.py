@@ -4,12 +4,18 @@ import sys
 import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
+from urllib.parse import unquote
 
 
 class Echo(BaseHTTPRequestHandler):
     def answer(self) -> None:
         if self.path == "/slow":
             time.sleep(5)
+        if self.path.startswith("/to/"):
+            self.send_response(302)
+            self.send_header("Location", unquote(self.path.removeprefix("/to/")))
+            self.end_headers()
+            return
         sent = self.rfile.read(int(self.headers.get("Content-Length", 0))).decode()
         said = "|".join([self.command, self.path, self.headers.get("Content-Type", ""), self.headers.get("X-Word", ""), sent])
         self.send_response(404 if self.path == "/missing" else 200)

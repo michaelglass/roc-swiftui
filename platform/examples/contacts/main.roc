@@ -40,7 +40,7 @@ File : [NotImported, Picking, Imported(FileImport.Outcome), Opened(FileImport.Op
 ## A vCard opened into the app (AirDrop, the Share sheet, Files' "Open in") comes as `Opened`.
 Msg : [Checked(AddressBook.Access), Ask(AddressBook.Asker), Answered(AddressBook.Access), Read(Try(AddressBook.Read, AddressBook.Unread)), OpenSettings, ImportFile, Imported(FileImport.Outcome), Opened(FileImport.Opened)]
 
-program = { init, update, view, opening, subscriptions }
+program = { init, update, view, opening, subscriptions, websites: Only([]) }
 
 # readme: opening
 ## The files the list takes when one is opened into it: vCards. Its Info.plist declares the same
@@ -50,7 +50,7 @@ opening = FileImport.takes({ type: "public.vcard", more: [], opened: |file| Open
 
 # readme: end
 
-## Coming back to the app changes nothing.
+## The app listens to nothing.
 subscriptions : Model -> List(Subscription(Msg))
 subscriptions = |_| []
 

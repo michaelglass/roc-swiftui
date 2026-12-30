@@ -21,9 +21,10 @@ final class TestServer: HttpService {
     private let web = LiveHttp()
     private let server = ProcessInfo.processInfo.environment["SERVER"]!
 
-    func send(_ request: Http.Request) async -> Result<Http.Response, Http.Failure> {
+    func send(_ request: Http.Request, redirects: Redirects) async -> Result<Http.Response, Http.Failure> {
         let url = request.url.replacingOccurrences(of: "http://localhost:8000", with: server)
-        return await web.send(Http.Request(headers: request.headers, method: request.method, url: url))
+        return await web.send(
+            Http.Request(headers: request.headers, method: request.method, url: url), redirects: redirects)
     }
 }
 

@@ -19,13 +19,13 @@ Kept : [Kept, Keeping, NotKept(Str)]
 ## `Saved` carries the count it saved: the answer to an older save says nothing of a newer one.
 Msg : [Loaded(Storage.Loaded), Added, Saved({ count : U64, saved : Storage.Saved })]
 
-program = { init, update, view, opening, subscriptions }
+program = { init, update, view, opening, subscriptions, websites: Only([]) }
 
 ## The app takes no file opened into it.
 opening : FileImport.Opening(Msg)
 opening = Closed
 
-## Coming back to the app changes nothing.
+## The app listens to nothing.
 subscriptions : Model -> List(Subscription(Msg))
 subscriptions = |_| []
 

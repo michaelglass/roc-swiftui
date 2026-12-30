@@ -26,7 +26,7 @@ Msg : [
 	Came(Try(Notifications.Scheduled, Notifications.Unscheduled)),
 ]
 
-program = { init, update, view, opening, subscriptions }
+program = { init, update, view, opening, subscriptions, websites: Only([]) }
 
 ## The app takes no file opened into it.
 opening : FileImport.Opening(Msg)

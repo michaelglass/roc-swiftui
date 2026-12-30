@@ -12,10 +12,11 @@ final class LiveHttp: HttpService {
         self.session = session
     }
 
-    func send(_ request: Http.Request) async -> Result<Http.Response, Http.Failure> {
+    func send(_ request: Http.Request, redirects: Redirects) async -> Result<Http.Response, Http.Failure> {
         guard let sent = Self.urlRequest(request) else { return .failure(.badUrl(request.url)) }
         do {
-            let (body, answer) = try await session.data(for: sent)
+            let (body, answer) = try await session.data(
+                for: sent, delegate: redirects == .anywhere ? nil : WithinSite())
             // A boundary: the answer to an http(s) URL is always an `HTTPURLResponse`.
             guard let answer = answer as? HTTPURLResponse else { return .failure(.failed("not a web response")) }
             let headers = answer.allHeaderFields.map { name, value in
@@ -57,5 +58,31 @@ final class LiveHttp: HttpService {
         }
         for header in request.headers { sent.addValue(header.value, forHTTPHeaderField: header.name) }
         return sent
+    }
+}
+
+/// Follows a redirect only within the site it came from: the same scheme, host and port. Any other is handed
+/// back as the answer, and nothing is sent there.
+private final class WithinSite: NSObject, URLSessionTaskDelegate {
+    func urlSession(
+        _ session: URLSession, task: URLSessionTask, willPerformHTTPRedirection response: HTTPURLResponse,
+        newRequest request: URLRequest
+    ) async -> URLRequest? {
+        guard let from = response.url.flatMap(Site.init), let to = request.url.flatMap(Site.init) else { return nil }
+        return from == to ? request : nil
+    }
+
+    /// Where a URL is, the port its scheme implies written out.
+    private struct Site: Equatable {
+        let scheme: String
+        let host: String
+        let port: Int
+
+        init?(_ url: URL) {
+            guard let scheme = url.scheme?.lowercased(), let host = url.host()?.lowercased() else { return nil }
+            self.scheme = scheme
+            self.host = host
+            port = url.port ?? (scheme == "https" ? 443 : 80)
+        }
     }
 }

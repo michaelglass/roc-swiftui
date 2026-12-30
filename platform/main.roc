@@ -14,6 +14,7 @@ platform ""
 			view : model -> View(msg),
 			opening : FileImport.Opening(msg),
 			subscriptions : model -> List(Subscription(msg)),
+			websites : Http.Websites,
 		}
 	}
 	exposes [AddressBook, Dates, Effect, FakeHost, FileImport, Http, Job, Native, Notifications, ScreenMove, Service, Storage, Subscription]
@@ -112,7 +113,8 @@ HostEffect := [
 	AskNotifications({ work : Box(AllowedWork) }),
 	ScheduleNotifications({ work : Box(ScheduleWork), set : List(Notifications.Planned) }),
 	Wait({ work : Box(TimerWork), milliseconds : U64, place : Place }),
-	Fetch({ work : Box(HttpWork), request : Http.Request, place : Place }),
+	Fetch({ work : Box(HttpWork), request : Http.Request, redirects : Redirects, place : Place }),
+	Refuse({ work : Box(HttpWork), url : Str, place : Place }),
 	InBackground({ work : Box(BackgroundWork), place : Place }),
 	Tell({ to : Str, words : Str }),
 	Stop({ name : Str }),
@@ -146,6 +148,10 @@ AllowedWork := { done : Notifications.Access -> Msg }
 
 ## A set to schedule, until what came of it comes back (`roc_notifications_scheduled`).
 ScheduleWork := { done : Try(Notifications.Scheduled, Notifications.Unscheduled) -> Msg }
+
+## Where the server may send a request on to: anywhere, or only the site it was made to, another's redirect being
+## the answer itself.
+Redirects := [Anywhere, WithinSite]
 
 ## Whether a job stands alone or replaces the one before under a name.
 Place := [Alone, Latest(Str)]
@@ -214,7 +220,19 @@ job_for_host : Job.Asked(Msg), Place -> HostEffect
 job_for_host = |job, place|
 	match job {
 		After({ wait, msg }) => Wait({ work: Box.box({ msg: Box.box(msg) }), milliseconds: Job.milliseconds(wait), place })
-		Fetch({ request, done }) => Fetch({ work: Box.box({ done: done }), request, place })
+		Fetch({ request, done }) => {
+			work = Box.box({ done: done })
+			if program.websites.cover(request.url) {
+				redirects =
+					match program.websites {
+						Anywhere => Anywhere
+						Only(_) => WithinSite
+					}
+				Fetch({ work, request, redirects, place })
+			} else {
+				Refuse({ work, url: request.url, place })
+			}
+		}
 		Work(run) => InBackground({ work: Box.box({ run: run }), place })
 	}
 

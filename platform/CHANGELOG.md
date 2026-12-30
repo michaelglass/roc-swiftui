@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- feat!: an app lists the websites it may send requests to: `program.websites` is `Only(["https://example.com"])`,
+  `Only([])` for none, or `Anywhere`. A request to another is answered `NotListed` and never sent. A redirect to
+  another site is the answer, with its 3xx status, unless the app may go `Anywhere`. `Http.Failure` has
+  `NotListed(url)`, `HttpService.send` takes `redirects`, and `FakeHost.answered` takes the app's `program`.
 - feat!: subscriptions worked out from the model: `program.subscriptions` lists what a model listens to, and the
   platform starts and stops each as the list changes. It takes the place of two things. For `foreground: Ignored`
   write `subscriptions: |_| []`, and for `foreground: Heard(msg)`, `subscriptions: |_| [Subscription.returning(msg)]`.

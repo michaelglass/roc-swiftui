@@ -21,6 +21,7 @@ basically alpha. this is all AI slop. use at your own risk :p
   charts and lists of any length.
 - **iOS services:** web requests, contacts, files, storage, notifications and today's date. An app can't read
   contacts or schedule a notification until iOS has said yes: the types don't allow it.
+- **Only the websites you list:** a request to any other never leaves the phone.
 - **Small builds:** an app is built with only the iOS services it uses, worked out from its code.
 - **Jobs:** timers, web requests and long work in the background, which you can replace or stop.
 - **Subscriptions:** a clock, a service of your own or the person coming back, listened to only while your model
@@ -51,7 +52,7 @@ Model : { count : I64 }
 
 Msg : [Increment, Decrement]
 
-program = { init, update, view, opening: Closed, subscriptions: |_| [] }
+program = { init, update, view, opening: Closed, subscriptions: |_| [], websites: Only([]) }
 
 init : () -> (Model, List(Effect(Msg)))
 init = || ({ count: 0 }, [])

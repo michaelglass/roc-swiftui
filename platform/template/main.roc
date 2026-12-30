@@ -12,7 +12,7 @@ Model : { count : I64 }
 Msg : [Added(I64)]
 
 ## `opening` is the files the app takes from other apps, `subscriptions` what it listens to: nothing yet.
-program = { init, update, view, opening: Closed, subscriptions: |_| [] }
+program = { init, update, view, opening: Closed, subscriptions: |_| [], websites: Only([]) }
 
 init : () -> (Model, List(Effect(Msg)))
 init = || ({ count: 0 }, [])

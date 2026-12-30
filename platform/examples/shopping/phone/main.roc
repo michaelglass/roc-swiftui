@@ -23,7 +23,7 @@ Server : [Waiting, Answered, Unreachable(Str)]
 
 Msg : [Typed(Str), Add(Shopping.Item), Refresh, Listed(Try(List(Shopping.Item), Str))]
 
-program = { init, update, view, opening: Closed, subscriptions: |_| [Subscription.returning(Refresh)] }
+program = { init, update, view, opening: Closed, subscriptions: |_| [Subscription.returning(Refresh)], websites: Only(["http://localhost:8000"]) }
 
 init : () -> (Model, List(Effect(Msg)))
 init = || ({ typed: "", items: [], server: Waiting }, [ask(ShowItems)])
@@ -60,6 +60,7 @@ items_of = |answer|
 	match answer {
 		Ok({ status: 200, body, .. }) => Shopping.items_from_json(body).map_err(|_| "The server sent something else than a list")
 		Ok({ status, .. }) => Err("The server said ${status.to_str()}")
+		Err(NotListed(url)) => Err("This app may not ask ${url}")
 		Err(BadUrl(url)) => Err("${url} is no web address")
 		Err(Offline) => Err("You're offline")
 		Err(TimedOut) => Err("The server took too long")

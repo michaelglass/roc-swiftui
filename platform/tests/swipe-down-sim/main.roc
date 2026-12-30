@@ -18,7 +18,7 @@ Scrolls : [Nothing, Words, Page]
 
 Msg : [Went(Str), Scrolling(Scrolls)]
 
-program = { init, update, view, opening, subscriptions }
+program = { init, update, view, opening, subscriptions, websites: Only([]) }
 
 opening : FileImport.Opening(Msg)
 opening = Closed

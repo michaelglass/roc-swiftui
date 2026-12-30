@@ -4,5 +4,6 @@
 protocol HttpService {
     /// What the server said to `request`, or why it said nothing. Its task is cancelled when the app
     /// stops the job: a service then gives up as soon as it can, and no one hears its answer.
-    func send(_ request: Http.Request) async -> Result<Http.Response, Http.Failure>
+    /// A redirect to another site than `request`'s is followed if `redirects` says so, or else is the answer.
+    func send(_ request: Http.Request, redirects: Redirects) async -> Result<Http.Response, Http.Failure>
 }
