@@ -26,6 +26,9 @@ UiTest := { name : Str, steps : List(UiTest.Step) }.{
 		## A tab, by its title.
 		OpenTab(Str),
 
+		## A place on a drawing, tapped: how far across and down it, in percents.
+		TapAt({ drawing : Str, across : Ui.Percent, down : Ui.Percent }),
+
 		## A card swiped away to a side.
 		Swipe({ card : Str, to : [Left, Right, Down] }),
 
@@ -182,6 +185,14 @@ taken = |step, shown|
 			choices = (value_of(node, Choices) ?? "").split_on("\n")
 			if (choices.contains(choice)) Ok(Did({ path, event, payload: choice })) else Err("it has no such choice")
 		}
+		TapAt({ drawing, across, down }) => {
+			{ path, node, event } = hearing(shown, drawing, ["spot"])?
+			at = |percent, side| {
+				units = I64.from_str(value_of(node, side) ?? "") ?? crash "a drawing without its size"
+				(units * percent.to_u8().to_i64() // 100).to_str()
+			}
+			Ok(Did({ path, event, payload: "${at(across, Across)},${at(down, Down)}" }))
+		}
 		OpenTab(title) => tab_titled(shown, title)
 		Swipe({ card, to }) => {
 			{ path, event, .. } = hearing(shown, card, [side_word(to)])?
@@ -234,6 +245,7 @@ step_parts = |step|
 		Turn({ toggle, to: On }) => ["turn-on", toggle]
 		Turn({ toggle, to: Off }) => ["turn-off", toggle]
 		Choose({ of, choice }) => ["choose", of, choice]
+		TapAt({ drawing, across, down }) => ["tap-at", drawing, across.to_u8().to_str(), down.to_u8().to_str()]
 		OpenTab(title) => ["open-tab", title]
 		Swipe({ card, to }) => ["swipe-${side_word(to)}", card]
 		Answer(words) => ["answer", words]

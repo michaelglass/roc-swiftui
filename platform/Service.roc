@@ -4,14 +4,14 @@
 ## naming no line of its own. An effect of a service the app did not declare stops the app.
 ## `AddressBook` is the person's contacts; `Settings`, this app's page in the Settings app;
 ## `FileImport`, a file the person picks; `Storage`, what the app keeps between launches; `Dates`,
-## today's date; `Notifications`, what the phone shows at a time the app sets; `Http`, requests over the web. All but
-## AddressBook have no Info.plist words (opening Settings, keeping the app's own files,
+## today's date; `Notifications`, what the phone shows at a time the app sets; `Http`, requests over the web; `Native`, one the app brings itself, by its name (Native.roc). All but
+## AddressBook and `Native` (whose Swift names its own) have no Info.plist words (opening Settings, keeping the app's own files,
 ## reading the clock and using the web ask nothing; picking a file is the permission; iOS's prompt for
 ## notifications has words of its own), so declaring them checks nothing at
 ## launch. They are declared all the same, so `services` is the whole of what the app asks of the
 ## host, which a reader (or a review of an app's reach) can take from one line; and the platform's
 ## one rule stays one rule.
-Service := [AddressBook, Settings, FileImport, Storage, Dates, Notifications, Http].{
+Service := [AddressBook, Settings, FileImport, Storage, Dates, Notifications, Http, Native(Str)].{
 	is_eq : _
 
 	## The service's name, as the app writes it.
@@ -25,6 +25,7 @@ Service := [AddressBook, Settings, FileImport, Storage, Dates, Notifications, Ht
 			Dates => "Dates"
 			Notifications => "Notifications"
 			Http => "Http"
+			Native(name) => "Native(\"${name}\")"
 		}
 
 	## Stops the app when the service an effect uses (`Effect.service`) is not among `declared` (`program.services`): the host checked

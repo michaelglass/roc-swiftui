@@ -111,13 +111,13 @@ func launched(
 func run() async {
     check(
         "the address book's words are its Info.plist key, found only as words; the rest need none",
-        Service.missingUsage([.addressBook, .settings, .fileImport, .storage, .dates], in: info).isEmpty
-            && Service.missingUsage([.addressBook], in: [:]) == ["NSContactsUsageDescription"]
-            && Service.missingUsage([.addressBook], in: ["NSContactsUsageDescription": ""])
+        Services.fake().missingUsage([.addressBook, .settings, .fileImport, .storage, .dates], in: info).isEmpty
+            && Services.fake().missingUsage([.addressBook], in: [:]) == ["NSContactsUsageDescription"]
+            && Services.fake().missingUsage([.addressBook], in: ["NSContactsUsageDescription": ""])
                 == ["NSContactsUsageDescription"]
-            && Service.missingUsage([.addressBook], in: ["NSContactsUsageDescription": 1])
+            && Services.fake().missingUsage([.addressBook], in: ["NSContactsUsageDescription": 1])
                 == ["NSContactsUsageDescription"]
-            && Service.missingUsage([.settings, .fileImport, .storage, .dates], in: [:]).isEmpty)
+            && Services.fake().missingUsage([.settings, .fileImport, .storage, .dates], in: [:]).isEmpty)
     do {
         let contacts = FakeAddressBook(.full, reading: .contacts([ada, nameless]))
         let (_, shown) = await launched(contacts)

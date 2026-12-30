@@ -1,6 +1,6 @@
 # platform
 
-A Roc platform for iOS apps that use The Elm Architecture. The app gives a model, its messages, an
+A Roc platform for iOS (and Mac) apps that use The Elm Architecture. The app gives a model, its messages, an
 `update`, a `view` ([`packages/view`](../packages/view/README.md)) and the native services it uses.
 The host draws each view, sends taps and keystrokes back, and does the effects the app asks for: for
 now the address book (with each contact's birthday and postal addresses), the app's page in Settings,
@@ -12,8 +12,9 @@ a file the person picks, what the app keeps between launches, today's date, and 
 - `host/`: the Swift host. `RocApp` starts the app, applies its patches and does its effects;
   `RocWorkers` runs background work;
   each service is a protocol (`AddressBookService`, `SettingsService`, `FileImportService`,
-  `StorageService`, `DatesService`, `NotificationsService`, `HttpService`) with a live one for iOS. `Bridging.h` is the Swift host's bridging header.
-- `examples/`: `counter`, the smallest app; `clicker`, the same drawn with `packages/ui` (the repository's README shows it); `contacts`, a list behind iOS's permission prompt,
+  `StorageService`, `DatesService`, `NotificationsService`, `HttpService`) with a live one for iOS and
+  the Mac; `NativeService` is one the app brings itself. `Bridging.h` is the Swift host's bridging header.
+- `examples/`: `counter`, the smallest app; `own`, a service and a view of the app's own; `clicker`, the same drawn with `packages/ui` (the repository's README shows it); `contacts`, a list behind iOS's permission prompt,
   with birthdays and addresses, and a file imported; `kept`, a count kept between launches; `today`, the date, asked again on each return; `primes`, long work in the background; `search`, a web search as the person types; `reminders`, notifications on set days; `gallery`, every element of
   [`packages/ui`](../packages/ui/README.md). The contacts and gallery examples' `ios/build.sh`
   builds each for the iOS simulator. The counter uses only `packages/view`, which has no
@@ -345,18 +346,132 @@ clang -c -target "$target" -isysroot "$sdk" -Wall -Wextra -Werror -I "$work" "$v
 ```
 15. **Start the app on iOS with `RocApp`**, handing it the services, the thread Roc runs on,
    the app's `Info.plist` and what draws each turn's patches (here into `packages/ui`'s
-   `RocViews`). `Services.live()` is every live one; hand `Services(…)` each by name to put one of
+   `RocViews`). `Services.live()` is every live one, and makes the app's own with `native`; hand `Services(…)` each by name to put one of
    your own in. Whichever, the host makes only those the app declares. The file picker shows over
    the frontmost view controller of the scene in the foreground.
 <!-- snippet: platform/ios/ReadyApp.swift#start -->
 ```swift
 _app = State(
     initialValue: RocApp(
-        services: .live(),
+        services: .live(native: natives.service),
         roc: RocThread(stackSize: 8 << 20),
         // A boundary: Bundle's Info.plist is a property list, there for every app bundle.
         info: Bundle.main.infoDictionary ?? [:], draw: screen.apply, move: screen.move))
 ```
+
+## A service or a view of your own
+
+For what the platform has no service for (a sensor, a camera, a connection), write one in Swift. Roc
+declares it by name, listens to it as a job, which it may stop or replace like any other, and tells it
+things. What passes between the two is text, in a form you pick; parse it once, where it is heard:
+<!-- snippet: platform/examples/own/main.roc#own-services -->
+```roc
+## The boat is the app's own service.
+services : List(Service)
+services = [Native("boat")]
+```
+<!-- snippet: platform/examples/own/main.roc#own-listen -->
+```roc
+update : Model, Msg -> (Model, List(Effect(Msg)))
+update = |model, msg|
+	match (msg, model) {
+		(Cast, _) => (Sailing([]), [Effect.latest("boat", Job.listen({ to: "boat", asking: "places" }, |heard| Heard(heard)))])
+		(Moor, _) => (Moored, [Effect.stop("boat")])
+		(Sent(place), _) => (model, [Effect.tell({ to: "boat", words: "${place.x.to_str()},${place.y.to_str()}" })])
+		(Heard(Said(words)), Sailing(been)) => (Sailing(been.append(place_of(words))), [])
+		(Heard(Broke(why)), _) => (Lost(why), [])
+		(Heard(Finished), _) => (Moored, [])
+		(Heard(Said(_)), _) => (model, [])
+	}
+```
+A view of your own stands where Roc places it. It fills its frame, and may say things back
+(`Draw.native_heard`):
+<!-- snippet: platform/examples/own/main.roc#own-view -->
+```roc
+Draw.native({ name: "dial", words: been.len().to_str(), height: Fixed(80) }),
+```
+The Swift is one class, `AppNatives`, that makes each by its name; it is made once, so a view and a
+service may share what they hold. Put it in a file `Natives.swift` beside `main.roc`: in `native/`, or
+in `ios/` or `mac/` if it is for one of them alone. `scripts/app.sh` finds it:
+<!-- snippet: platform/examples/own/native/Natives.swift#natives -->
+```swift
+/// What the app brings: a boat, and a dial.
+final class OwnNatives: Natives {
+    init() {}
+
+    func service(_ name: String) -> (any NativeService)? {
+        name == "boat" ? Boat() : nil
+    }
+
+    func view(_ name: String, words: String, say: @escaping @MainActor (String) -> Void) -> AnyView? {
+        name == "dial" ? AnyView(Gauge(value: min(Double(words) ?? 0, 60), in: 0...60) { Text("Places") }) : nil
+    }
+}
+
+/// What the app brings of its own.
+typealias AppNatives = OwnNatives
+
+/// A boat that says where it is, twice a second, on its way to where it was last sent.
+final class Boat: NativeService {
+    private var (x, y) = (100.0, 150.0)
+    private var goal = (x: 300.0, y: 180.0)
+
+    /// Its places, `x,y`, until the listening is stopped.
+    func listen(_ asking: String) -> AsyncThrowingStream<String, any Error> {
+        AsyncThrowingStream { said in
+            let sailing = Task {
+                while !Task.isCancelled {
+                    x += (goal.x - x) / 10
+                    y += (goal.y - y) / 10
+                    said.yield("\(Int(x)),\(Int(y))")
+                    try? await Task.sleep(for: .milliseconds(500))
+                }
+            }
+            said.onTermination = { _ in sailing.cancel() }
+        }
+    }
+
+    /// Sends it to `x,y`.
+    func tell(_ words: String) {
+        let place = words.split(separator: ",").compactMap { Double($0) }
+        if place.count == 2 { goal = (place[0], place[1]) }
+    }
+}
+```
+In a test, `FakeHost` says what the service would:
+<!-- snippet: platform/examples/own/main.roc#own-test -->
+```roc
+# The boat says two places, then runs aground.
+expect {
+	says : List(Native.Heard)
+	says = [Said("10,20"), Said("30,40")]
+	sailed = |said| FakeHost.settled(update(Moored, Cast), program, [Native({ service: "boat", says: said })])
+	sailed(says) == Sailing([{ x: 10, y: 20 }, { x: 30, y: 40 }]) and sailed(says.append(Broke("aground"))) == Lost("aground")
+}
+```
+What Roc can draw itself needs no Swift: `Draw.drawing` draws shapes on a plan in units of your own.
+<!-- snippet: platform/examples/own/main.roc#drawing -->
+```roc
+# A lake 400 metres across: its shore, two buoys, and where the boat has been. A tap sends it.
+Draw.drawing_tapped(
+	{ across: metres(400), down: metres(300), test_id: TestId("lake") },
+	[
+		Area({ corners: [{ x: 20, y: 150 }, { x: 150, y: 20 }, { x: 380, y: 60 }, { x: 330, y: 280 }, { x: 90, y: 270 }], fill: pale }),
+		Squares({ centres: [{ x: 150, y: 90 }, { x: 250, y: 200 }], side: metres(12), fill: Label }),
+		Path({ through: been, ends: Open, color: blue, width: wake, look: Dashed }),
+		Dots({ centres: been.take_last(1), radius: hull, fill: blue }),
+		Words("Lake", { at: { x: 200, y: 150 }, style: Footnote, weight: Semibold, color: Label }),
+	],
+	|place| Sent(place),
+),
+```
+
+## On a Mac
+
+`scripts/app.sh run-mac <folder>` builds the same app for this Mac (macOS 15 or later) and opens it in
+one window. It reads `Info-mac.plist` in place of `Info.plist`, and signs with `Entitlements-mac.plist`,
+if the app has them. A file is picked in the open panel, and `Effect.open_settings` opens System
+Settings at its privacy page.
 
 ## Tests
 

@@ -10,6 +10,7 @@ import FileImport
 import Foreground
 import Http
 import Job
+import Native
 import Notifications
 import Service
 import Storage
@@ -20,12 +21,13 @@ FakeHost := [].{
 	## a prompt), a read, a picked file's outcome, a load, a save, today, access to
 	## notifications, what came of scheduling them. A test gives only the kinds its app asks for; a
 	## second of a kind stops the test, naming the kind.
-	Answer := [Status(AddressBook.Status), Fetched(AddressBook.Fetched), Imported(FileImport.Outcome), Loaded(Storage.Loaded), Saved(Storage.Saved), Date(Dates.Date), NotificationStatus(Notifications.Status), NotificationOutcome(Notifications.Outcome), Responded(Try(Http.Response, Http.Failure))]
+	Answer := [Status(AddressBook.Status), Fetched(AddressBook.Fetched), Imported(FileImport.Outcome), Loaded(Storage.Loaded), Saved(Storage.Saved), Date(Dates.Date), NotificationStatus(Notifications.Status), NotificationOutcome(Notifications.Outcome), Responded(Try(Http.Response, Http.Failure)), Native({ service : Str, says : List(Native.Heard) })]
 
 	## Tests and the platform only (`platform/scripts/leave-unforged.sh`): the messages a host
 	## would send back for `effect`, answering every question as `answers` say: one for a
 	## question, none for an effect with no answer. A wait is over at once, and
-	## background work is Roc, so it is done here, every step heard: neither needs an answer from the test. Each answer is made from the effect it answers,
+	## background work is Roc, so it is done here, every step heard: neither needs an answer from the test.
+	## A listening hears all its answer says at once (`Native`, one for each service). Each answer is made from the effect it answers,
 	## so none can be for another. It takes the app's `program`, and stops, as the platform does, on
 	## an effect of a service its `services` do not declare: a test cannot hand it another list. It
 	## stops too, naming the kind, when the app asks a question `answers` has no answer for.
@@ -47,7 +49,8 @@ FakeHost := [].{
 			Start({ job: After({ msg, .. }), .. }) => [msg]
 			Start({ job: Fetch({ done, .. }), .. }) => [done(responded_in(answers))]
 			Start({ job: Work(work), .. }) => said_by(work, [])
-			Stop(_) | Move(_) => []
+			Start({ job: Listen({ to, heard, .. }), .. }) => said_in(answers, to).map(heard)
+			Stop(_) | Move(_) | Tell(_) => []
 		}
 	}
 
@@ -111,6 +114,19 @@ said_by = |work, heard|
 		More({ said, rest }) => said_by(rest, heard.append(said))
 		Last(msg) => heard.append(msg)
 	}
+
+## What the service `name` says to a listening.
+said_in : List(FakeHost.Answer), Str -> List(Native.Heard)
+said_in = |answers, name|
+	only(
+		answers.keep_oks(
+			|answer| match answer {
+				Native({ service, says }) if service == name => Ok(says)
+				_ => Err(OtherKind)
+			},
+		),
+		{ kind: "Native(${name})", question: "the app listens to its service ${name}" },
+	)
 
 responded_in : List(FakeHost.Answer) -> Try(Http.Response, Http.Failure)
 responded_in = |answers|

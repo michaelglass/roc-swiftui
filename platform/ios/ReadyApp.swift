@@ -1,4 +1,4 @@
-// A whole iOS app for a Roc one, ready to use (scripts/app.sh): the platform's host (`RocApp`) runs
+// A whole app for a Roc one, on an iPhone or a Mac, ready to use (scripts/app.sh): the platform's host (`RocApp`) runs
 // it, each turn's patches go into packages/ui's `RocViews`, and `RocScreen` draws it with SwiftUI.
 // Each tap or keystroke goes back to Roc by its route; one whose element has gone is dropped.
 import SwiftUI
@@ -62,6 +62,8 @@ struct ReadyApp: App {
     @State private var screen: Screen
     /// The app, started: it owns Roc's model.
     @State private var app: RocApp
+    /// What the app brings of its own in Swift (`ios/`, `mac/` or `native/` beside its main.roc).
+    @State private var natives: AppNatives
     /// Where the scene is: active, inactive or in the background.
     @Environment(\.scenePhase) private var phase
 
@@ -69,10 +71,12 @@ struct ReadyApp: App {
     init() {
         let screen = Screen()
         _screen = State(initialValue: screen)
+        let natives = AppNatives()
+        _natives = State(initialValue: natives)
         // readme: start
         _app = State(
             initialValue: RocApp(
-                services: .live(),
+                services: .live(native: natives.service),
                 roc: RocThread(stackSize: 8 << 20),
                 // A boundary: Bundle's Info.plist is a property list, there for every app bundle.
                 info: Bundle.main.infoDictionary ?? [:], draw: screen.apply, move: screen.move))
@@ -81,9 +85,10 @@ struct ReadyApp: App {
 
     /// The one window: Roc's screen.
     var body: some Scene {
-        WindowGroup {
+        window {
             // readme: screen
-            RocScreen(children: [screen.root()], moves: screen.moves) { route, payload in
+            RocScreen(children: [screen.root()], moves: screen.moves, natives: NativeViews(view: natives.view)) {
+                route, payload in
                 guard let path = screen.path(route) else { return }
                 app.event(path, route.event, payload)
             }
@@ -94,5 +99,15 @@ struct ReadyApp: App {
         // readme: phase
         .onChange(of: phase) { app.scene(phase) }
         // readme: end
+    }
+
+    /// A window for the one screen: on a Mac there is no second one to open, and closing it ends the
+    /// app.
+    private func window(@ViewBuilder _ content: @escaping () -> some View) -> some Scene {
+        #if os(iOS)
+            WindowGroup { content() }
+        #else
+            Window(Bundle.main.object(forInfoDictionaryKey: "CFBundleName") as? String ?? "", id: "main") { content() }
+        #endif
     }
 }

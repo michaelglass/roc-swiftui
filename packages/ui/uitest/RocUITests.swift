@@ -52,6 +52,12 @@ final class RocUITests: XCTestCase {
     private func take(_ step: Step, _ app: XCUIApplication) throws {
         switch (step.first, step.count) {
         case ("tap", 2): try known(step[1], app).tap()
+        case ("tap-at", 4):
+            guard let across = Double(step[2]), let down = Double(step[3]) else {
+                throw Failed(why: "it says no place")
+            }
+            try known(step[1], app)
+                .coordinate(withNormalizedOffset: CGVector(dx: across / 100, dy: down / 100)).tap()
         case ("type", 3):
             let field = try known(step[1], app)
             field.tap()

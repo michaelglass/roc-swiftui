@@ -1,5 +1,4 @@
 import SwiftUI
-import UIKit
 
 /// Moves of the screen that Roc asks for beside what it draws: focus in a field, a scroll to a part,
 /// the keyboard away. The app's host makes one, hands it to its `RocScreen`, and calls it as Roc
@@ -30,7 +29,11 @@ final class ScreenMoves {
     /// Focus out of whatever field has it, and so the keyboard away.
     func hideKeyboard() {
         focus = nil
-        UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)
+        #if os(iOS)
+            UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)
+        #else
+            NSApp.keyWindow?.makeFirstResponder(nil)
+        #endif
     }
 
     private func ask(_ part: ReferenceWritableKeyPath<ScreenMoves, Asked?>, _ name: String) {

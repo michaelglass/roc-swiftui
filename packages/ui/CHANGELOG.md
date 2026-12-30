@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- feat: draw shapes on a plan in units of the app's own, and hear where it is tapped (`Draw.drawing`,
+  `Draw.drawing_tapped`); a UI test taps one with `TapAt`.
+- feat: place a SwiftUI view of the app's own (`Draw.native`, `Draw.native_heard`; `RocScreen` takes
+  the `NativeViews`).
+- feat: draw on a Mac.
 - feat: write UI tests in Roc (`UiTest`): run at once in `roc test`, or by real taps on a simulator
   (`uitest/RocUITests.swift`).
 - feat: a scroll of any number of rows, of which only those about the screen are built

@@ -30,7 +30,7 @@ cp "$here/Info.plist" "$app/Info.plist"
 swiftc -swift-version 6 -warnings-as-errors -parse-as-library -target "$target" -sdk "$sdk" \
     -import-objc-header "$platform/host/Bridging.h" -I "$work" -I "$view/host" \
     "$work/RocGlue.swift" "$view/host/ViewPatch.swift" "$view/host/RocThread.swift" \
-    "$platform"/host/*.swift "$ui"/host/*.swift "$here/GallerySlot.swift" "$platform/ios/ReadyApp.swift" \
+    "$platform"/host/*.swift "$ui"/host/*.swift "$here/GallerySlot.swift" "$platform/ios/ReadyApp.swift" "$platform/ios/ReadyNatives.swift" \
     "$work/Runtime.o" "$work/app.a" \
     -o "$app/$(/usr/libexec/PlistBuddy -c 'Print CFBundleExecutable' "$here/Info.plist")" 2> "$work/swiftc.log" || {
     cat "$work/swiftc.log" >&2

@@ -1,12 +1,17 @@
 #!/usr/bin/env bash
 # Makes, runs and packs an app whose folder holds only its main.roc and Info.plist (and, if it has
-# any, Swift files of its own in ios/). Everything else is this repository's.
+# any, Swift files of its own: in ios/ for the phone, mac/ for the Mac, native/ for both). Everything
+# else is this repository's.
 #   scripts/app.sh new <folder> <name>          a new app: a counter, to change into yours
 #   scripts/app.sh build <folder> <app bundle>  built for the iOS simulator
 #   scripts/app.sh run <folder> [simulator]     built, and opened in a simulator (by default one
 #                                               that is on, or else the first iPhone)
+#   scripts/app.sh build-mac <folder> <app bundle>  built for this Mac, from Info-mac.plist if it has
+#                                               one, signed with Entitlements-mac.plist if it has one
+#   scripts/app.sh run-mac <folder>             built, and opened on this Mac
 #   scripts/app.sh project <folder>             an Xcode project in <folder>/build, for your phone:
-#                                               open it, pick your team and press Run (needs XcodeGen)
+#                                               open it, pick your team and press Run (needs XcodeGen);
+#                                               with Entitlements.plist if the app has one
 # Needs Xcode. `OPT=speed` builds the Roc half optimised (`project` always does).
 set -euo pipefail
 root="$(cd "$(dirname "$0")/.." && pwd)"
@@ -36,13 +41,26 @@ roc_half() {
     cp "$root/packages/view/runtime/Runtime.c" "$2/Runtime.c"
 }
 
-# `swift_files folder`: every Swift file of an app, one a line: this repository's, then its own. An
-# app with slots of its own (ios/Slots.swift) has them in place of the one at the top.
+# `own_files folder system`: the app's own Swift files for `system` (ios or mac), one a line. A file
+# may be a link, to one two apps share.
+own_files() {
+    local part
+    for part in "$1/$2" "$1/native"; do
+        if [ -d "$part" ]; then find "$part" -name '*.swift' | sort; fi
+    done
+}
+
+# `swift_files folder system`: every Swift file of an app, one a line: this repository's, then its own.
+# An app with slots, or services and views, of its own (Slots.swift, Natives.swift) has them in place
+# of the ready-made ones, which have one slot at the top, and none.
 swift_files() {
+    local own
+    own=$(own_files "$1" "$2")
     printf '%s\n' "$root/packages/view/host/ViewPatch.swift" "$root/packages/view/host/RocThread.swift" \
         "$root"/platform/host/*.swift "$root"/packages/ui/host/*.swift "$root/platform/ios/ReadyApp.swift"
-    [ -f "$1/ios/Slots.swift" ] || echo "$root/platform/ios/ReadySlot.swift"
-    if [ -d "$1/ios" ]; then find "$1/ios" -name '*.swift' | sort; fi
+    case "$own" in */Slots.swift*) ;; *) echo "$root/platform/ios/ReadySlot.swift" ;; esac
+    case "$own" in */Natives.swift*) ;; *) echo "$root/platform/ios/ReadyNatives.swift" ;; esac
+    if [ -n "$own" ]; then printf '%s\n' "$own"; fi
 }
 
 new() {
@@ -73,7 +91,7 @@ build() {
     roc_half "$folder" "$work" "${OPT:-dev}"
     clang -c -target "$target" -isysroot "$sdk" -I "$work" "$work/Runtime.c" -o "$work/Runtime.o"
     clang -c -target "$target" -isysroot "$sdk" -I "$work" "$root/packages/view/host/ViewDiff.c" -o "$work/ViewDiff.o"
-    while IFS= read -r file; do files+=("$file"); done < <(swift_files "$folder")
+    while IFS= read -r file; do files+=("$file"); done < <(swift_files "$folder" ios)
     rm -rf "$app"
     mkdir -p "$app"
     cp "$folder/Info.plist" "$app/Info.plist"
@@ -87,6 +105,42 @@ build() {
         exit 1
     }
     codesign -s - "$app" 2> /dev/null
+}
+
+build_mac() {
+    local folder app=$2 work target=arm64-apple-macos15.0 sdk files=() file info sign=()
+    folder=$(folder_of "$1")
+    info="$folder/Info.plist"
+    [ -f "$folder/Info-mac.plist" ] && info="$folder/Info-mac.plist"
+    [ -f "$folder/Entitlements-mac.plist" ] && sign=(--entitlements "$folder/Entitlements-mac.plist")
+    work=$(mktemp -d)
+    # shellcheck disable=SC2064 # the folder as it is now
+    trap "rm -rf '$work'" EXIT
+    sdk=$(xcrun --sdk macosx --show-sdk-path)
+    "$roc" build --opt="${OPT:-dev}" --target=arm64mac --output="$work/app.a" "$folder/main.roc" > /dev/null
+    "$roc" glue "$root/glue/SwiftGlue.roc" "$work" "$root/platform/main.roc" > /dev/null
+    clang -c -target "$target" -isysroot "$sdk" -I "$work" "$root/packages/view/runtime/Runtime.c" -o "$work/Runtime.o"
+    clang -c -target "$target" -isysroot "$sdk" -I "$work" "$root/packages/view/host/ViewDiff.c" -o "$work/ViewDiff.o"
+    while IFS= read -r file; do files+=("$file"); done < <(swift_files "$folder" mac)
+    rm -rf "$app"
+    mkdir -p "$app/Contents/MacOS"
+    cp "$info" "$app/Contents/Info.plist"
+    swiftc -swift-version 6 -parse-as-library -target "$target" -sdk "$sdk" -D DEBUG \
+        -import-objc-header "$root/platform/host/Bridging.h" -I "$work" -I "$root/packages/view/host" \
+        "$work/RocGlue.swift" "${files[@]}" "$work/Runtime.o" "$work/ViewDiff.o" "$work/app.a" \
+        -o "$app/Contents/MacOS/$(/usr/libexec/PlistBuddy -c 'Print CFBundleExecutable' "$info")" 2> "$work/swiftc.log" || {
+        cat "$work/swiftc.log" >&2
+        exit 1
+    }
+    # Signed for this Mac alone: enough to run it here.
+    codesign --force -s - ${sign[@]+"${sign[@]}"} "$app" 2> /dev/null
+}
+
+run_mac() {
+    local folder
+    folder=$(folder_of "$1")
+    build_mac "$folder" "$folder/build/mac.app"
+    open -n "$folder/build/mac.app"
 }
 
 # The simulator to run on: one that is on, or else the first iPhone.
@@ -144,7 +198,7 @@ targets:
       - path: "$work/Runtime.c"
       - path: "$root/packages/view/host/ViewDiff.c"
 YML
-        swift_files "$folder" | sed 's/.*/      - path: "&"/'
+        swift_files "$folder" ios | sed 's/.*/      - path: "&"/'
         cat << YML
     settings:
       base:
@@ -160,6 +214,7 @@ YML
         HEADER_SEARCH_PATHS: ["\"$work\"", "\"$root/packages/view/host\""]
         OTHER_LDFLAGS: ["\"$work/app.a\""]
 YML
+        if [ -f "$folder/Entitlements.plist" ]; then echo "        CODE_SIGN_ENTITLEMENTS: \"$folder/Entitlements.plist\""; fi
     } > "$work/project.yml"
     xcodegen generate --spec "$work/project.yml" --quiet
     echo "app.sh: wrote $work/$name.xcodeproj. Run this again after a change to the Roc code."
@@ -169,9 +224,11 @@ case "${1:-} $#" in
     "new 3") new "$2" "$3" ;;
     "build 3") build "$2" "$3" ;;
     "run 2" | "run 3") run "${@:2}" ;;
+    "build-mac 3") build_mac "$2" "$3" ;;
+    "run-mac 2") run_mac "$2" ;;
     "project 2") project "$2" ;;
     *)
-        sed -n '2,12p' "$0" | sed 's/^# \{0,1\}//' >&2
+        sed -n '2,18p' "$0" | sed 's/^# \{0,1\}//' >&2
         exit 2
         ;;
 esac

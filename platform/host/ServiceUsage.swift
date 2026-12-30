@@ -3,11 +3,12 @@
 // privacy crash that names no line of the app's, so `RocApp` checks them at launch instead.
 import UniformTypeIdentifiers
 
-extension Service {
-    /// The Info.plist keys whose words iOS shows when this service asks the person: none for a
-    /// service that asks nothing of the person.
-    var usageKeys: [String] {
-        switch self {
+extension Services {
+    /// The Info.plist keys whose words iOS shows when `service` asks the person: none for a
+    /// service that asks nothing of the person. The app's own service says its own.
+    func usageKeys(_ service: Service) -> [String] {
+        switch service {
+        case .native(let name): native(name).usageKeys
         case .addressBook: ["NSContactsUsageDescription"]
         case .settings: []
         // Picking a file is the permission: the picker asks nothing of its own.
@@ -24,9 +25,9 @@ extension Service {
     }
 
     /// The keys `services` read that `info` (an app's Info.plist) does not hold as words.
-    static func missingUsage(_ services: [Service], in info: [String: Any]) -> [String] {
+    func missingUsage(_ services: [Service], in info: [String: Any]) -> [String] {
         // A boundary: Info.plist is a property list, read at run time.
-        services.flatMap(\.usageKeys).filter { key in
+        services.flatMap(usageKeys).filter { key in
             guard let words = info[key] as? String else { return true }
             return words.isEmpty
         }

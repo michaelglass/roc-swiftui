@@ -71,6 +71,10 @@ indirect enum RocElement: Equatable, Sendable {
     case decimalField(DecimalFieldProps, range: FieldRange, number: FieldNumber, change: Route)
     /// A chart Swift Charts draws, days along and values up: each plot over the ones before.
     case chart(ChartProps, plots: [ChartPlot])
+    /// A view of the app's own (`NativeViews`); what it says goes to `said`, if Roc hears it.
+    case native(NativeProps, said: Route?)
+    /// Shapes on a plan, each over the ones before; a tap goes to `spot`, if Roc hears it.
+    case drawing(DrawingProps, [DrawnShape], spot: Route?)
     /// The app's tabs along the bottom, Roc's chosen one showing; `above` stands over every tab.
     case tabBar(TabBarProps, above: RocChild, tabs: Chosen<TabPage>)
 }
@@ -685,6 +689,65 @@ struct ChartProps: Equatable, Sendable {
     let testID: TestID
 }
 
+/// A view of the app's own (`ui-native`).
+struct NativeProps: Equatable, Sendable {
+    /// Its name, as the app's Swift knows it.
+    let name: String
+    /// What Roc tells it.
+    let words: String
+    /// Its width and height.
+    let frame: Frame
+    /// The name UI tests know it by.
+    let testID: TestID
+}
+
+/// A drawing's plan (`ui-drawing`): its size in units of the app's own, both above zero.
+struct DrawingProps: Equatable, Sendable {
+    /// How many units it is across.
+    let across: Double
+    /// How many units it is down.
+    let down: Double
+    /// What VoiceOver reads for it: each of its words, or one sentence for it all.
+    let spoken: Spoken
+    /// The name UI tests know it by.
+    let testID: TestID
+}
+
+/// A place on a drawing's plan, in its units, from its top left corner.
+struct Spot: Equatable, Sendable {
+    /// How far right.
+    let x: Double
+    /// How far down.
+    let y: Double
+}
+
+/// One of a drawing's shapes. Places and squares are in the plan's units, line widths and dots'
+/// radii in points.
+enum DrawnShape: Equatable, Sendable {
+    /// The room inside its corners.
+    case area([Spot], fill: RocColor)
+    /// Lines from each place to the next.
+    case path([Spot], ends: PathEnds, color: RocColor, width: Double, look: PathLook)
+    /// A square about each centre.
+    case squares([Spot], side: Double, fill: RocColor)
+    /// A dot about each centre.
+    case dots([Spot], radius: Double, fill: RocColor)
+    /// Words centred on a place.
+    case words(String, at: Spot, style: TextStyle, weight: Weight?, color: RocColor)
+}
+
+/// Whether a path's last place is joined to its first.
+enum PathEnds: String, Sendable {
+    /// `open` or `closed`.
+    case open, closed
+}
+
+/// How a path is drawn.
+enum PathLook: String, Sendable {
+    /// `solid` or `dashed`.
+    case solid, dashed
+}
+
 /// How far a chart's values reach: down to zero, or only across the values plotted.
 enum ChartScale: String, Sendable {
     /// `from-zero`: down to zero.
@@ -842,6 +905,33 @@ extension RocViews {
         }
     }
 
+    /// A drawing's shapes, in Roc's order, read with it as a chart's plots are.
+    private func shapes(in element: Element) -> [DrawnShape] {
+        elements(in: element).map { key in
+            guard case .element(let child) = nodes[key] else { Self.fatal("\(key) in ui-drawing is not a shape") }
+            var read = Attributes(child)
+            defer { read.done() }
+            if child.name == "ui-shape-words" {
+                guard let at = read.spots().first else { Self.fatal("ui-shape-words without its place") }
+                return .words(
+                    text(in: child), at: at, style: read.word("text-style"), weight: read.optionalWord("weight"),
+                    color: read.color("color"))
+            }
+            guard child.children.isEmpty else { Self.fatal("\(child.name) holds \(child.children)") }
+            switch child.name {
+            case "ui-shape-area": return .area(read.spots(), fill: read.color("fill"))
+            case "ui-shape-path":
+                return .path(
+                    read.spots(), ends: read.word("shape"), color: read.color("color"), width: read.halves("size"),
+                    look: read.word("border"))
+            case "ui-shape-squares":
+                return .squares(read.spots(), side: read.number("size"), fill: read.color("fill"))
+            case "ui-shape-dots": return .dots(read.spots(), radius: read.halves("radius"), fill: read.color("fill"))
+            default: Self.fatal("\(child.name), which is not a drawing's shape")
+            }
+        }
+    }
+
     /// A tab bar's parts: what stands above every tab (its first element), then its tabs, the
     /// one titled `chosen` chosen. A tab is read with its tab bar (it is never a view of its
     /// own); a change at any depth inside a tab reads its tab bar again, since `changed` forgets
@@ -920,6 +1010,18 @@ extension RocViews {
             let (above, tabs) = tabBar(in: element, chosen: read.string("value"))
             shown = .tabBar(
                 TabBarProps(tint: read.color("tint"), background: read.color("background")), above: above, tabs: tabs)
+        case "ui-native":
+            guard element.children.isEmpty else { Self.fatal("ui-native holds \(element.children)") }
+            shown = .native(
+                NativeProps(
+                    name: read.string("name"), words: read.string("words"), frame: read.frame(), testID: read.testID()),
+                said: read.optionalEvent("said"))
+        case "ui-drawing":
+            shown = .drawing(
+                DrawingProps(
+                    across: read.number("across"), down: read.number("down"), spoken: read.spoken(),
+                    testID: read.testID()),
+                shapes(in: element), spot: read.optionalEvent("spot"))
         case "ui-spacer":
             shown = .spacer(SpacerProps(reading: &read))
         case "ui-row":
@@ -1021,6 +1123,11 @@ struct Attributes {
             RocViews.fatal("\(element) without a \(type) listener")
         }
         return route
+    }
+
+    /// Where the event `type` goes, if the element listens for it.
+    mutating func optionalEvent(_ type: String) -> Route? {
+        events.removeValue(forKey: type)
     }
 
     /// A fatal error for `value`, the attribute `name`, which the renderer does not draw.
@@ -1384,6 +1491,27 @@ struct Attributes {
     /// A chart line's `series`, sent only when it has one.
     mutating func series() -> ChartSeries {
         optional("series").map(ChartSeries.named) ?? .unnamed
+    }
+
+    /// The attribute `name`: points on the screen, above zero, whole or and a half.
+    mutating func halves(_ name: String) -> Double {
+        let value = string(name)
+        guard let points = posixDouble(value[...]), points > 0 else { wrong(name, value) }
+        return points
+    }
+
+    /// A shape's `points`: places on its plan, each `x,y` in whole units, one space apart; none when
+    /// empty.
+    mutating func spots() -> [Spot] {
+        let value = string("points")
+        if value.isEmpty { return [] }
+        return value.split(separator: " ", omittingEmptySubsequences: false).map { piece in
+            let parts = piece.split(separator: ",", omittingEmptySubsequences: false)
+            guard parts.count == 2, let x = Self.unixSeconds(parts[0]), let y = Self.unixSeconds(parts[1]) else {
+                wrong("points", value)
+            }
+            return Spot(x: Double(x), y: Double(y))
+        }
     }
 
     /// A plot's `points`: each `at:value` (Unix seconds, then the value as Roc writes a `Dec`,

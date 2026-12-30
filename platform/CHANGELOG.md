@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- feat: bring a service of the app's own, in Swift (`Service.Native`, the host's `NativeService`): listen
+  to it as a job (`Job.listen`) and tell it things (`Effect.tell`). `Services` takes a `native`, and
+  `FakeHost` an answer `Native`.
+- feat: run on a Mac: `scripts/app.sh build-mac` and `run-mac`.
 - feat!: `view` returns a `View(msg)` (was `Tree.Node(msg)`). On the host, `TreeApp` is `RocApp`.
 - feat: make and run an app from a `main.roc` and an `Info.plist` (`scripts/app.sh`), on the ready-made
   Swift app in `platform/ios`.

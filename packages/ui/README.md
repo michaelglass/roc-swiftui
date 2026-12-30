@@ -154,10 +154,37 @@ final class Screen {
     above); each tap or keystroke comes back with its route:
 <!-- snippet: platform/ios/ReadyApp.swift#screen -->
 ```swift
-RocScreen(children: [screen.root()], moves: screen.moves) { route, payload in
+RocScreen(children: [screen.root()], moves: screen.moves, natives: NativeViews(view: natives.view)) {
+    route, payload in
     guard let path = screen.path(route) else { return }
     app.event(path, route.event, payload)
 }
+```
+
+## A drawing, and a view of your own
+
+`Draw.drawing` draws areas, paths, squares, dots and words on a plan in units of your own; with
+`Draw.drawing_tapped` a tap says where on the plan it fell. A UI test taps one with `TapAt`:
+<!-- snippet: platform/examples/own/main.roc#drawing -->
+```roc
+# A lake 400 metres across: its shore, two buoys, and where the boat has been. A tap sends it.
+Draw.drawing_tapped(
+	{ across: metres(400), down: metres(300), test_id: TestId("lake") },
+	[
+		Area({ corners: [{ x: 20, y: 150 }, { x: 150, y: 20 }, { x: 380, y: 60 }, { x: 330, y: 280 }, { x: 90, y: 270 }], fill: pale }),
+		Squares({ centres: [{ x: 150, y: 90 }, { x: 250, y: 200 }], side: metres(12), fill: Label }),
+		Path({ through: been, ends: Open, color: blue, width: wake, look: Dashed }),
+		Dots({ centres: been.take_last(1), radius: hull, fill: blue }),
+		Words("Lake", { at: { x: 200, y: 150 }, style: Footnote, weight: Semibold, color: Label }),
+	],
+	|place| Sent(place),
+),
+```
+`Draw.native` places a SwiftUI view of your own, which the host hands to `RocScreen` in its
+`NativeViews`:
+<!-- snippet: platform/examples/own/main.roc#own-view -->
+```roc
+Draw.native({ name: "dial", words: been.len().to_str(), height: Fixed(80) }),
 ```
 
 ## A card swiped away

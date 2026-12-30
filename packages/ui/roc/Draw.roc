@@ -13,6 +13,26 @@ import Ui
 
 Draw := [].{
 
+	## A SwiftUI view of the app's own, which its Swift draws (the host's `Natives`), known by
+	## `props.name` and told `props.words`. It says nothing back: what it finds out may come through
+	## a service of the app's own (`Job.listen`).
+	native : Ui.NativeProps -> View(msg)
+	native = |props| element("ui-native", Ui.native_attrs(props), [])
+
+	## As `native`, but it may say things: `made` makes a message of each.
+	native_heard : Ui.NativeProps, (Str -> msg) -> View(msg)
+	native_heard = |props, made| hearing("ui-native", Ui.native_attrs(props), [View.typed("said", made)], [])
+
+	## `shapes`, each over the ones before, on a plan `props.across` by `props.down` units of the app's
+	## own (metres, centimetres), its top left corner 0, 0. It is as large as fits the room it is
+	## offered in the plan's proportions, and what lies outside the plan is cut off.
+	drawing : Ui.DrawingProps, List(Ui.Shape) -> View(msg)
+	drawing = |props, shapes| element("ui-drawing", Ui.drawing_attrs(props), shapes.map(shape))
+
+	## As `drawing`, but a tap sends the message `made` makes of where on the plan it fell.
+	drawing_tapped : Ui.DrawingProps, List(Ui.Shape), (Ui.Spot -> msg) -> View(msg)
+	drawing_tapped = |props, shapes, made| hearing("ui-drawing", Ui.drawing_attrs(props), [View.typed("spot", |sent| made(Ui.spot_from_sent(sent)))], shapes.map(shape))
+
 	## Where another slot's page is drawn (the root's tabs hold one each), by the slot's name
 	## (the app's own, spelled as its host reads it): the host puts that slot's view in it, and
 	## draws it in its place. The view holding it never sees inside it.
@@ -173,6 +193,14 @@ plot = |which|
 	match which {
 		Line(points, props) => element("ui-chart-line", Ui.chart_line_attrs(points, props), [])
 		Dots(points, props) => element("ui-chart-dots", Ui.chart_dots_attrs(points, props), [])
+	}
+
+## A drawing's shape.
+shape : Ui.Shape -> View(msg)
+shape = |which|
+	match which {
+		Words(words, _) => element("ui-shape-words", Ui.shape_attrs(which), [Text(words)])
+		_ => element(Ui.shape_tag(which), Ui.shape_attrs(which), [])
 	}
 
 ## A tab bar's tab.
