@@ -320,7 +320,7 @@ expect {
    [`ui-tests.roc`](examples/gallery/ui-tests.roc) writes them out for it, and
    [`gallery-sim`](tests/gallery-sim/run.sh) shows the whole run.
 
-`scripts/app.sh` does the steps from here for you: it builds and opens an app that is only a `main.roc`
+`roc-swiftui` does the steps from here for you: it builds and opens an app that is only a `main.roc`
 and an `Info.plist`. Do them yourself to put Roc screens in a Swift app of your own.
 
 14. **Define Roc's runtime symbols** (`roc_alloc`, `roc_realloc`, `roc_dealloc`, `roc_dbg`,
@@ -397,7 +397,7 @@ Draw.native({ name: "dial", words: been.len().to_str(), height: Fixed(80) }),
 ```
 The Swift is one class, `AppNatives`, that makes each by its name; it is made once, so a view and a
 service may share what they hold. Put it in a file `Natives.swift` beside `main.roc`: in `native/`, or
-in `ios/` or `mac/` if it is for one of them alone. `scripts/app.sh` finds it:
+in `ios/` or `mac/` if it is for one of them alone. `roc-swiftui` finds it:
 <!-- snippet: platform/examples/own/native/Natives.swift#natives -->
 ```swift
 /// What the app brings: a boat, and a dial.
@@ -473,7 +473,7 @@ Draw.drawing_tapped(
 
 ## On a Mac
 
-`scripts/app.sh run-mac <folder>` builds the same app for this Mac (macOS 15 or later) and opens it in
+`roc-swiftui run-mac <folder>` builds the same app for this Mac (macOS 15 or later) and opens it in
 one window. It reads `Info-mac.plist` in place of `Info.plist`, and signs with `Entitlements-mac.plist`,
 if the app has them. A file is picked in the open panel, and `Effect.open_settings` opens System
 Settings at its privacy page.

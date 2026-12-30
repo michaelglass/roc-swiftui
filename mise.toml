@@ -104,6 +104,7 @@ run = [
     "platform/tests/search/run.sh",
     "platform/tests/own/run.sh",
     "platform/tests/template/run.sh",
+    "platform/tests/release/run.sh",
     "platform/tests/background-stress/run.sh",
     "platform/tests/reminders/run.sh",
     "platform/examples/contacts/ios/build.sh build/platform/ContactsExample.app",

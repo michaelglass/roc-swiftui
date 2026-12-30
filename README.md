@@ -7,7 +7,7 @@ iOS (or Mac) controls. Your app's logic and tests stay in Roc.
 
 [Example](#example) • [Getting started](#getting-started) • [Platform guide](platform/README.md) • [UI elements](packages/ui/README.md)
 
-**Building for the Mac?** The same app runs there too (`scripts/app.sh run-mac`), newly and little
+**Building for the Mac?** The same app runs there too (`roc-swiftui run-mac`), newly and little
 tried. Luke Boswell's [roc-native-macos](https://github.com/lukewilliamboswell/roc-native-macos) is
 made for the Mac.
 
@@ -85,17 +85,23 @@ More in [`platform/examples`](platform/examples):
 
 ## Getting started
 
-You need an Apple silicon Mac, Xcode, [mise](https://mise.jdx.dev) and the
-[GitHub CLI](https://cli.github.com). Clone this repo, then:
+You need an Apple silicon Mac and Xcode.
 
-1. Install the Roc version this repo uses: `mise run roc-bump`
-2. Make an app: `scripts/app.sh new ../my-app "My App"`
-3. Open it in a simulator: `scripts/app.sh run ../my-app`
+1. Download [`roc-swiftui`](https://github.com/michaelglass/roc-swiftui/releases/latest/download/roc-swiftui),
+   make it runnable (`chmod +x roc-swiftui`) and put it on your path.
+2. Make an app: `roc-swiftui new my-app "My App"`
+3. Open it in a simulator: `roc-swiftui run my-app`
 
-Your app is `main.roc` and an `Info.plist`. To put it on your iPhone,
-`scripts/app.sh project ../my-app` makes an Xcode project (this needs
+Your app is `main.roc` and an `Info.plist`. `main.roc` names the release it is on, and Roc and everything else
+it needs is fetched for you. `roc-swiftui test my-app` runs its tests.
+
+To put it on your iPhone, `roc-swiftui project my-app` makes an Xcode project (this needs
 [XcodeGen](https://github.com/yonaskolb/XcodeGen)). The [platform guide](platform/README.md) covers the
 rest.
+
+**Moving to a new release:** get the new `roc-swiftui`, then `roc-swiftui upgrade my-app`. Versions are 0.X.Y: a
+new X may need changes to your app, a new Y does not. The
+[release notes](https://github.com/michaelglass/roc-swiftui/releases) say which.
 
 ## How it works
 
@@ -113,7 +119,9 @@ The parts can be used separately:
 
 ## Contributing
 
-Issues and ideas are welcome. `mise run check` formats, lints, type checks and tests everything.
+Issues and ideas are welcome. Clone this repo, install [mise](https://mise.jdx.dev), then `mise run roc-bump`
+installs the Roc it uses and `mise run check` formats, lints, type checks and tests everything.
+`scripts/app.sh` is `roc-swiftui` for an app on your clone. `scripts/release.sh` makes a release.
 
 ## Thanks
 

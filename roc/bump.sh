@@ -14,20 +14,10 @@ else
 fi
 stamp=${tag#nightly-}
 
-# Downloads `asset` of release `tag` into `dir` and unpacks it, unless already there.
-fetch() {
-    local tag=$1 asset=$2 dir=$3
-    local name=${asset%.tar.gz}
-    mkdir -p "$dir"
-    if [ ! -d "$dir/$name" ]; then
-        gh release download -R roc-lang/nightlies "$tag" -p "$asset" -D "$dir" --clobber
-        tar -xzf "$dir/$asset" -C "$dir"
-    fi
-    echo "$dir/$name"
-}
-
-compiler=$(fetch "$tag" "roc_nightly-macos_apple_silicon-$stamp.tar.gz" "$home/dl")
-source=$(fetch "$tag" "roc_nightly-source-$stamp.tar.gz" "$home/src-dl")
+# shellcheck source=../scripts/roc-install.sh
+source scripts/roc-install.sh
+compiler=$(install_roc "$tag")
+source=$(fetch_roc "$tag" "roc_nightly-source-$stamp.tar.gz" "$home/src-dl")
 [ -x "$compiler/roc" ] || { echo "roc-bump: no roc in $compiler" >&2; exit 1; }
 [ -d "$source/src/glue/src" ] || { echo "roc-bump: no glue specs in $source" >&2; exit 1; }
 printf '%s\n' "$tag" > roc/NIGHTLY

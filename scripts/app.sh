@@ -1,8 +1,11 @@
 #!/usr/bin/env bash
 # Makes, runs and packs an app whose folder holds only its main.roc and Info.plist (and, if it has
 # any, Swift files of its own: in ios/ for the phone, mac/ for the Mac, native/ for both). Everything
-# else is this repository's.
+# else is this repository's, or its release's: the `roc-swiftui` command (scripts/roc-swiftui.sh) runs
+# this file from the release an app names.
 #   scripts/app.sh new <folder> <name>          a new app: a counter, to change into yours
+#   scripts/app.sh check <folder>               type checked
+#   scripts/app.sh test <folder>                its Roc tests run
 #   scripts/app.sh build <folder> <app bundle>  built for the iOS simulator
 #   scripts/app.sh run <folder> [simulator]     built, and opened in a simulator (by default one
 #                                               that is on, or else the first iPhone)
@@ -15,17 +18,37 @@
 # Needs Xcode. `OPT=speed` builds the app optimised (`project` always does so with the Roc half).
 set -euo pipefail
 root="$(cd "$(dirname "$0")/.." && pwd)"
-roc="${ROC:-$root/scripts/roc.sh}"
+# The platform's main.roc: at the top of a release's package, as Roc has it, and in platform/ here.
+if [ -f "$root/RELEASE" ]; then platform="$root/main.roc"; else platform="$root/platform/main.roc"; fi
+# Roc unpacks a package's files without their run permission, so each script here is run with bash.
+roc() { if [ -n "${ROC:-}" ]; then "$ROC" "$@"; else bash "$root/scripts/roc.sh" "$@"; fi; }
 
 stop() {
     echo "app.sh: $1" >&2
     exit 1
 }
 
+# `of_release name`: what this release's RELEASE file says of `name` (version, ui, view).
+of_release() { sed -n "s/^$1 //p" "$root/RELEASE"; }
+
+# `one_release main.roc`: stops unless an app on a release takes the ui and view of that same release:
+# the Swift here draws what they send.
+one_release() {
+    local part
+    [ -f "$root/RELEASE" ] || return 0
+    for part in ui view; do
+        # An app that has no use for a part need not name it.
+        grep -qE "(^|[^a-z_])$part: *\"" "$1" || continue
+        grep -qF "\"$(of_release $part)\"" "$1" ||
+            stop "$1 takes $part from another release than its platform's, $(of_release version). Put all three on one: roc-swiftui upgrade"
+    done
+}
+
 # `folder_of path`: the app's folder, whole.
 folder_of() {
     [ -f "$1/main.roc" ] || stop "$1 has no main.roc"
     [ -f "$1/Info.plist" ] || stop "$1 has no Info.plist"
+    one_release "$1/main.roc"
     (cd "$1" && pwd)
 }
 
@@ -35,13 +58,13 @@ plist() { /usr/libexec/PlistBuddy -c "Print $2" "$1/Info.plist"; }
 # `roc_half folder work opt system`: the app's archive for `system` (ios or mac), the Swift that calls the
 # platform's Roc and the Swift of the services it uses, in `work`.
 roc_half() {
-    "$roc" build --opt="$3" --target=arm64mac --output="$2/mac.a" "$1/main.roc" > /dev/null
+    roc build --opt="$3" --target=arm64mac --output="$2/mac.a" "$1/main.roc" > /dev/null
     case "$4" in
-        ios) "$root/packages/view/scripts/ios-archive.sh" "$2/mac.a" "$2/app.a" > /dev/null && rm "$2/mac.a" ;;
+        ios) bash "$root/packages/view/scripts/ios-archive.sh" "$2/mac.a" "$2/app.a" > /dev/null && rm "$2/mac.a" ;;
         mac) mv "$2/mac.a" "$2/app.a" ;;
     esac
-    "$roc" glue "$root/glue/SwiftGlue.roc" "$2" "$root/platform/main.roc" > /dev/null
-    "$root/scripts/services.sh" "$2/app.a" "$2/services"
+    roc glue "$root/glue/SwiftGlue.roc" "$2" "$platform" > /dev/null
+    bash "$root/scripts/services.sh" "$2/app.a" "$2/services"
 }
 
 # `own_files folder system`: the app's own Swift files for `system` (ios or mac), one a line. A file
@@ -66,6 +89,21 @@ swift_files() {
     if [ -n "$own" ]; then printf '%s\n' "$own"; fi
 }
 
+# `template folder`: the template's main.roc, for an app in `folder`: on this release by its addresses
+# (the platform's own is PLATFORM_URL: a package cannot hold its own address), or on this checkout by its path.
+template() {
+    local pf ui view library
+    if [ -f "$root/RELEASE" ]; then
+        pf=${PLATFORM_URL:?} ui=$(of_release ui) view=$(of_release view)
+    else
+        # Roc takes a path relative to main.roc.
+        library=$(python3 -c 'import os, sys; print(os.path.relpath(sys.argv[1], sys.argv[2]))' "$root" "$(cd "$1" && pwd -P)")
+        pf="$library/platform/main.roc" ui="$library/packages/ui/roc/main.roc" view="$library/packages/view/roc/main.roc"
+    fi
+    PF=$pf UI=$ui VIEW=$view perl -pe 's{"../../platform/main.roc"}{"$ENV{PF}"}; s{"../../packages/ui/roc/main.roc"}{"$ENV{UI}"};
+        s{"../../packages/view/roc/main.roc"}{"$ENV{VIEW}"}' "$root/platform/template/main.roc"
+}
+
 new() {
     local folder=$1 name=$2 word
     word=$(printf '%s' "$name" | tr -cd '[:alnum:]')
@@ -74,14 +112,15 @@ new() {
     case "$name" in *[\<\>\&]*) stop "the name cannot hold <, > or &" ;; esac
     mkdir -p "$folder"
     folder="$(cd "$folder" && pwd)"
-    # Roc takes a path relative to main.roc.
-    local library
-    library=$(python3 -c 'import os, sys; print(os.path.relpath(sys.argv[1], sys.argv[2]))' "$root" "$(cd "$folder" && pwd -P)")
-    LIBRARY=$library perl -pe 's{\.\./\.\./(?=platform/|packages/)}{$ENV{LIBRARY}/}g' "$root/platform/template/main.roc" > "$folder/main.roc"
+    template "$folder" > "$folder/main.roc"
     NAME=$name WORD=$word perl -pe 's/Template Name/$ENV{NAME}/; s/TemplateApp/$ENV{WORD}/g' \
         "$root/platform/template/Info.plist" > "$folder/Info.plist"
     echo "build/" > "$folder/.gitignore"
-    echo "app.sh: made $folder. Next: scripts/app.sh run $folder"
+    if [ -f "$root/RELEASE" ]; then
+        echo "Made $folder. Next: roc-swiftui run $folder"
+    else
+        echo "app.sh: made $folder. Next: scripts/app.sh run $folder"
+    fi
 }
 
 # `compile folder system work binary`: the app's program for `system` (ios or mac), linked
@@ -227,13 +266,17 @@ YML
 
 case "${1:-} $#" in
     "new 3") new "$2" "$3" ;;
+    "check 2" | "test 2")
+        folder=$(folder_of "$2")
+        roc "$1" "$folder/main.roc"
+        ;;
     "build 3") build "$2" "$3" ;;
     "run 2" | "run 3") run "${@:2}" ;;
     "build-mac 3") build_mac "$2" "$3" ;;
     "run-mac 2") run_mac "$2" ;;
     "project 2") project "$2" ;;
     *)
-        sed -n '2,18p' "$0" | sed 's/^# \{0,1\}//' >&2
+        sed -n '2,/^set /{/^#/p;}' "$0" | sed 's/^# \{0,1\}//' >&2
         exit 2
         ;;
 esac

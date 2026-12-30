@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- feat: releases. An app names the platform, `ui` and `view` by address and needs no copy of this repository; the
+  `roc-swiftui` command makes, checks, tests, builds, runs and upgrades it, with the Swift of the release it
+  is on.
 - feat!: an app is built with only the native services it uses, worked out from its effects. Remove `services`
   from `program`. An app that takes files opened into it says so with `FileImport.takes(…)` (was `Takes(…)`).
   `FakeHost.answered` no longer takes the `program`. A host of your own runs `scripts/services.sh` on the archive,
