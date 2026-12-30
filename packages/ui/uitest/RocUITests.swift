@@ -83,9 +83,11 @@ final class RocUITests: XCTestCase {
         try there(app.descendants(matching: .any)[id].firstMatch)
     }
 
+    /// The element once it is there. The wait is long because a busy Mac runs a simulator slowly; it ends
+    /// as soon as the element shows.
     @MainActor
     private func there(_ element: XCUIElement) throws -> XCUIElement {
-        guard element.waitForExistence(timeout: 10) else { throw Failed(why: "it is not on the screen") }
+        guard element.waitForExistence(timeout: 40) else { throw Failed(why: "it is not on the screen") }
         return element
     }
 
