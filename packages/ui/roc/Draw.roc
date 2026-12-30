@@ -13,6 +13,12 @@ import Ui
 
 Draw := [].{
 
+	## `drawn(data)`, drawn again only once `data` has moved: `Draw.lazy(task_list, model.tasks)`. For a costly
+	## part beside something that changes often. `data` is what the model holds, not a value made in `view`,
+	## and `drawn` a named function (`View.lazy` says why).
+	lazy : (data -> View(msg)), data -> View(msg)
+	lazy = |drawn, data| View.lazy(drawn, data)
+
 	## A SwiftUI view of the app's own, which its Swift draws (the host's `Natives`), known by
 	## `props.name` and told `props.words`. It says nothing back: what it finds out may come through
 	## a service of the app's own (`Job.listen`).

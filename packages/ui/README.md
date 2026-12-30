@@ -160,6 +160,23 @@ RocScreen(children: [screen.root()], moves: screen.moves, natives: NativeViews(v
 }
 ```
 
+## Leaving a part as it is
+
+An app draws its whole screen on every turn, and the change is found by comparing. If one part is large and
+something beside it changes often, draw that part with `Draw.lazy`:
+<!-- snippet: platform/examples/shopping/phone/main.roc#lazy -->
+```roc
+# Typing leaves the list as it is.
+Draw.lazy(items_list, model.items),
+```
+It is drawn again only once `model.items` has moved in memory. Until then it is neither drawn nor compared,
+however long it is. (Joy's `Html.lazy` works this way.)
+
+- Give it what the model holds. A value made in `view`, such as a filtered list, is in new memory every turn, so the
+  part is always drawn: correct, but nothing is saved.
+- Give it a named function, not a lambda that uses other parts of the model.
+- A debug build draws the part all the same, and stops if it isn't what it was.
+
 ## A drawing, and a view of your own
 
 `Draw.drawing` draws areas, paths, squares, dots and words on a plan in units of your own; with

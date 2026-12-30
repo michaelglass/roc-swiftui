@@ -28,7 +28,7 @@ Find := [].{
 	## Whether `node` is an element UI tests know as `id`.
 	known_as : View(msg), Str -> Bool
 	known_as = |node, id|
-		match node {
+		match View.look(node) {
 			Element({ attrs, .. }) => attrs.contains((test_name, id))
 			Text(_) => Bool.False
 		}
@@ -41,7 +41,7 @@ test_name = Ui.AttrName.to_str(TestId)
 ## Each element of `node` (at `path`) that hears an event, root first.
 controls_at : View(msg), List(U16) -> List(Find.Control)
 controls_at = |node, path|
-	match node {
+	match View.look(node) {
 		Text(_) => []
 		Element({ attrs, on, kids, .. }) => {
 			test_id =
@@ -82,7 +82,7 @@ expect Find.controls(Draw.swipe({ left: "Skip", right: "Keep", test_id: TestId("
 expect Find.known_as(sample, "card") == Bool.False
 
 expect
-	match sample {
+	match View.look(sample) {
 		Element({ kids, .. }) => kids.map(|kid| Find.known_as(kid, "card")) == [Bool.True, Bool.False, Bool.False]
 		Text(_) => Bool.False
 	}

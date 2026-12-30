@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- feat: an app may draw a part of its view with `Draw.lazy`, so that a change beside a long list takes the same
+  time however long the list is. A debug build checks that the part left alone is what it would have been.
 - feat: a debug build stops, saying how much stack Roc used, once a turn or a background job has used more than
   half of its thread's. If the stack runs out, it says so before it crashes.
 - feat: an app's own icon: `AppIcon` in its `Assets.xcassets` on the phone, `AppIcon.icns` on a Mac.

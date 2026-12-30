@@ -109,6 +109,8 @@ for refused in \
     "box-in-tag:SwiftGlue: an opaque box is supported only as a record field (in tag \`Has\`" \
     "one-tag-box:SwiftGlue: an opaque box is supported only as a record field (in tag \`Boxed\`" \
     "hosted-box:SwiftGlue: hosted function HostBox.hold! uses a value that holds an opaque box" \
+    "hosted-box-kept:SwiftGlue: hosted function HostKept.hold! takes a box and does not give it back in a record" \
+    "hosted-box-lost:SwiftGlue: hosted function HostLost.hold! takes a box and does not give it back in a record" \
     "view-wrapper:SwiftGlue: \`bar_for_host\` and \`bar_view_for_host\` are both \`Roc.barView\` in Swift" \
     "memo-tag:SwiftGlue: tag \`SameMemory\` of \`Take\` is \`sameMemory\` in Swift, which the glue declares" \
     "box-generic:SwiftGlue: two opaque boxes would both be \`Tagged\` in Swift, holding different records" \

@@ -121,8 +121,8 @@
 ## its own instead, `typed_box_name`, as an argument and a result too), records,
 ## tuples and tag unions (recursive ones and `Try` included) of those, and
 ## the unit type (an argument of `{}` is not passed, as the C ABI passes
-## nothing for it); a hosted function takes the same shapes except boxes and
-## lists of boxes, and may also return `{}` or a box of an integer. Every other
+## nothing for it); a hosted function takes the same shapes except lists of
+## boxes, takes a box only to give it back in the record it returns, and may also return `{}` or a box of an integer. Every other
 ## shape (`Dict`, `Set`, a `Try` whose error is not a record, tuple or tag
 ## union, a one-tag union without a payload, `F32`, 128-bit integers, SIMD
 ## vectors, functions, opaque types) fails the generation with its name.
@@ -825,14 +825,15 @@ reaches_in = |table, visiting, type_id, wanted| {
 			RocRecord(_) => table.layout(type_id).record_fields().any(|field| !field.is_padding and reaches_in(table, inner, field.type_id, wanted))
 			RocList(element) => reaches_in(table, inner, element, wanted)
 			RocTagUnion(_) => table.layout(type_id).tag_layouts().any(|tag| tag.payload.any(|payload| reaches_in(table, inner, payload, wanted)))
+			# A union in its own payload, or in a type it holds.
+			RocBox(union) if boxes_union(table)(repr) => reaches_in(table, inner, union, wanted)
 			_ => Bool.False
 		}
 	}
 }
 
 ## Whether a type is a box of a tag union: a recursive union's occurrence
-## in its own payload. (`reaches` never looks inside a box, so it stops
-## there.)
+## in its own payload. (The only box `reaches` looks inside.)
 boxes_union : TypeTable -> (TypeRepr -> Bool)
 boxes_union = |table| |repr|
 	match repr {
@@ -853,7 +854,7 @@ is_opaque_box = |table| |repr|
 		_ => Bool.False
 	}
 
-## Whether `type_id` holds an opaque box (never behind another box).
+## Whether `type_id` holds an opaque box (never behind another such box).
 reaches_opaque_box : TypeTable, U64 -> Bool
 reaches_opaque_box = |table, type_id| reaches(table, type_id, is_opaque_box(table))
 
@@ -3377,8 +3378,10 @@ HostedGlue : { decl : Str, requirement : Str, export : Str }
 ## of an integer (a host handle) as it is, or a plain Swift value the export
 ## makes a new Roc value of. Each moves to Roc. (Every argument is a plain
 ## Swift value the export copies Roc's value into, releasing Roc's: Roc
-## hands every refcounted argument over.)
-HostedResult : [Nothing, Handle, Converted(Value)]
+## hands every refcounted argument over, but for boxes: `GivenBack`.) `GivenBack` is a record,
+## as its C type, that hands back every box the function took: the host may look at a box's memory
+## while it has it, and never has one to free.
+HostedResult : [Nothing, Handle, Converted(Value), GivenBack(Str)]
 
 ## The C declaration, Swift requirement and export of a hosted function, or
 ## the generation error naming it. Only the arguments the C ABI passes are
@@ -3387,6 +3390,7 @@ hosted_glue : TypeTable, List(Named), HostedFunctionInfo -> Try(HostedGlue, Str)
 hosted_glue = |table, names, func| {
 	name = func.name
 	symbol = func.ffi_symbol
+	lent = gives_boxes_back(table, func)
 	var $c = []
 	var $abi = []
 	var $swift = []
@@ -3396,7 +3400,7 @@ hosted_glue = |table, names, func| {
 	for arg in ArgShape.from_table(table).abi_visible_type_ids(func.arg_type_ids) {
 		param = "arg${$index.to_str()}"
 		$c = $c.append("${c_type(table, names, arg).map_err(|e| in_entry(name, e))?} ${param}")
-		v = hosted_arg(table, names, name, arg)?
+		v = if (lent and is_box(table, arg)) lent_box else hosted_arg(table, names, name, arg)?
 		$abi = $abi.append("_ ${param}: ${v.c}")
 		$swift = $swift.append("_ ${param}: ${v.swift}")
 		if v.c == v.swift {
@@ -3420,6 +3424,7 @@ hosted_glue = |table, names, func| {
 				Ok(_) => Handle
 				Err(e) => return Err(e)
 			}
+		_ if lent => GivenBack(c_type(table, names, func.ret_type_id).map_err(|e| in_entry(name, e))?)
 		_ => Converted(hosted_arg(table, names, name, func.ret_type_id)?)
 	}
 	method = hosted_method(name)
@@ -3428,18 +3433,20 @@ hosted_glue = |table, names, func| {
 		Nothing => ("void", "", "Void", "    ${call}\n")
 		Handle => ("void *_Nonnull", " -> UnsafeMutableRawPointer", "UnsafeMutableRawPointer", "    return ${call}\n")
 		Converted(v) => (c_type(table, names, func.ret_type_id).map_err(|e| in_entry(name, e))?, " -> ${v.c}", v.swift, "    return ${(v.make)(call)}\n")
+		GivenBack(c) => (c, " -> ${c}", c, "    return ${call}\n")
 	}
 	c_params = if ($c.is_empty()) "void" else Str.join_with($c, ", ")
 	requirement =
 		\\    /// `${name} : ${func.type_str}` (`${symbol}`). The arguments are
 		\\    /// copies of Roc's; the result is made into a new Roc value that
-		\\    /// moves to Roc (a box returned as it is moves to Roc too).
+		\\    /// moves to Roc (a box returned as it is moves to Roc too, and every
+		\\    /// box taken must be returned).
 		\\    static func ${method}(${Str.join_with($swift, ", ")}) -> ${ret_swift}
 		\\
 		\\
 	export =
 		\\/// `${symbol}`: Roc hands over every refcounted argument, so each one
-		\\/// is copied into a Swift value and released here.
+		\\/// is copied into a Swift value and released here${if (lent) " (a box is passed as it is,\n/// and goes back to Roc in the result)" else ""}.
 		\\@_cdecl("${symbol}")
 		\\public func ${symbol}_export(${Str.join_with($abi, ", ")})${ret_abi} {
 		\\${$reads}${ret_body}}
@@ -3448,12 +3455,34 @@ hosted_glue = |table, names, func| {
 	Ok({ decl: "${ret_c} ${symbol}(${c_params}); // ${name} : ${func.type_str}\n", requirement, export })
 }
 
+## Whether a hosted function takes boxes and its result, a record, has a field for each of them: a
+## box it took and kept, the host could not free.
+gives_boxes_back : TypeTable, HostedFunctionInfo -> Bool
+gives_boxes_back = |table, func| {
+	taken = func.arg_type_ids.keep_if(|arg| is_box(table, arg)).len()
+	match table.get(func.ret_type_id) {
+		RocRecord(_) => taken > 0 and table.layout(func.ret_type_id).record_fields().keep_if(|field| !field.is_padding and is_box(table, field.type_id)).len() == taken
+		_ => Bool.False
+	}
+}
+
+is_box : TypeTable, U64 -> Bool
+is_box = |table, type_id|
+	match table.get(type_id) {
+		RocBox(_) => Bool.True
+		_ => Bool.False
+	}
+
+## A box a hosted function looks at and gives back, passed as it is.
+lent_box : Value
+lent_box = { c: "RocBox", swift: "RocBox", read: |e| e, make: |e| e, release: Plain }
+
 ## A hosted function's argument (or result) as the plain Swift value its
 ## export passes, or the generation error naming the function.
 hosted_arg : TypeTable, List(Named), Str, U64 -> Try(Value, Str)
 hosted_arg = |table, names, name, type_id|
 	match table.get(type_id) {
-		RocBox(_) => Err("SwiftGlue: hosted function ${name} takes a box")
+		RocBox(_) => Err("SwiftGlue: hosted function ${name} takes a box and does not give it back in a record")
 		_ if reaches_opaque_box(table, type_id) and !is_box_list(table, type_id) => Err("SwiftGlue: hosted function ${name} uses a value that holds an opaque box")
 		RocList(element) =>
 			match table.get(element) {

@@ -1,4 +1,4 @@
-app [answer, attempt, bytes, call_bytes!, call_greet!, color, dup, extremes, forest, greet_keep!, held_all_order, held_drop, held_many, held_maybe, held_name, held_start, held_step, held_try, kept_count, kept_drop, kept_start, kinded, labelled_drop, labelled_split, lookup, marked, memo_fixture, memo_fixture_copied, memo_fixture_small_built, memo_float, memo_paired, memo_shown, memo_taken, mixed, nested, numbers, only, padded, pair, scalars, shape, shared, stash!, tail, tail_words, text, tree, trimmed, unit_in, words] { pf: platform "./platform.roc" }
+app [answer, attempt, bytes, call_bytes!, call_greet!, call_matched!, color, dup, extremes, forest, greet_keep!, held_all_order, held_drop, held_many, held_maybe, held_name, held_start, held_step, held_try, kept_count, kept_drop, kept_start, kinded, labelled_drop, labelled_split, lookup, marked, memo_fixture, memo_fixture_copied, memo_fixture_small_built, memo_float, memo_paired, memo_shown, memo_taken, mixed, nested, numbers, only, padded, pair, scalars, shape, shared, stash!, tail, tail_words, text, tree, trimmed, unit_in, words] { pf: platform "./platform.roc" }
 
 import pf.Answer
 import pf.Frame
@@ -279,3 +279,13 @@ memo_fixture_small_built = |how| {
 ## An `F64` as it came, to compare its bits (`0.0` and `-0.0` are equal numbers).
 memo_float : F64 -> { f : F64 }
 memo_float = |f| { f: f }
+
+## A box beside itself, then beside another that holds the same words, each read after it came back.
+call_matched! : Str => Str
+call_matched! = |s| {
+	box = Box.box({ words: s })
+	itself = Host.matched!(box, box)
+	another = Host.matched!(itself.one, Box.box({ words: s }))
+	said = |alike| if (alike) "one" else "two"
+	"${said(itself.alike)} ${Box.unbox(itself.other).words} ${said(another.alike)} ${Box.unbox(another.one).words} ${Box.unbox(another.other).words}"
+}

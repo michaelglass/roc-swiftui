@@ -15,7 +15,7 @@ trap 'rm -rf "$work"' EXIT
 clang -c -Wall -Wextra -Werror -I "$work" "$view/runtime/Runtime.c" -o "$work/Runtime.o"
 clang -c -Wall -Wextra -Werror -I "$work" "$view/host/ViewDiff.c" -o "$work/ViewDiff.o"
 swiftc -swift-version 6 -warnings-as-errors -D DEBUG -import-objc-header "$here/Harness/Bridging.h" \
-    -I "$work" -I "$view/host" "$work/RocGlue.swift" "$view/host/ViewPatch.swift" "$root"/packages/ui/host/*.swift \
+    -I "$work" -I "$view/host" "$work/RocGlue.swift" "$view/host/ViewPatch.swift" "$view/host/LazyParts.swift" "$root"/packages/ui/host/*.swift \
     "$here"/Harness/*.swift "$work/Runtime.o" "$work/ViewDiff.o" "$work/app.a" \
     -o "$work/lists-test" 2> "$work/swiftc.log" || {
     cat "$work/swiftc.log" >&2

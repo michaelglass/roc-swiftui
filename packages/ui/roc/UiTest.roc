@@ -79,7 +79,7 @@ Shown(msg) : { path : List(U16), node : View(msg) }
 ## stack of pages the top one.
 on_screen : View(msg), List(U16) -> List(Shown(msg))
 on_screen = |node, path|
-	match node {
+	match View.look(node) {
 		Text(_) => [{ path, node }]
 		Element({ tag, attrs, kids, .. }) => {
 			last = kids.len().to_i64_wrap() - 1
@@ -107,14 +107,14 @@ found = |attrs, name|
 
 value_of : View(msg), Ui.AttrName -> Try(Str, [Absent])
 value_of = |node, name|
-	match node {
+	match View.look(node) {
 		Element({ attrs, .. }) => found(attrs, name)
 		Text(_) => Err(Absent)
 	}
 
 hears : View(msg), Str -> Bool
 hears = |node, event|
-	match node {
+	match View.look(node) {
 		Element({ on, .. }) => on.any(|listen| listen.event == event)
 		Text(_) => Bool.False
 	}
@@ -122,7 +122,7 @@ hears = |node, event|
 ## The words an element says itself: a text's, an alert's, a field's, a tab's.
 says : View(msg), Str -> Bool
 says = |node, words|
-	match node {
+	match View.look(node) {
 		Text(text) => text == words
 		Element({ tag, attrs, .. }) => {
 			own =
@@ -217,7 +217,7 @@ tab_titled : List(Shown(msg)), Str -> Try(Taken, Str)
 tab_titled = |shown, title| {
 	tabs = shown.fold(
 		[],
-		|so_far, { path, node }| match node {
+		|so_far, { path, node }| match View.look(node) {
 			Element({ tag: "ui-tab-bar", kids, .. }) => so_far.concat(kids.map_with_index(|kid, index| { path: path.append(index.to_u16_wrap()), node: kid }))
 			_ => so_far
 		},

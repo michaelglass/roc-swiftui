@@ -454,7 +454,7 @@ found = |node, id|
 	if Find.known_as(node, id) {
 		Bool.True
 	} else {
-		match node {
+		match View.look(node) {
 			Element({ kids, .. }) => kids.any(|kid| found(kid, id))
 			Text(_) => Bool.False
 		}

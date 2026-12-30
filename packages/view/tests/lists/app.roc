@@ -1,5 +1,5 @@
 ## The random lists' app: how the test's codes are drawn.
-app [drawn] { pf: platform "./platform.roc", view: "../../roc/main.roc" }
+app [drawn, parted] { pf: platform "./platform.roc", view: "../../roc/main.roc" }
 
 import view.View
 
@@ -17,6 +17,14 @@ drawn = |codes| {
 	)
 	View.element("screen", [], [View.keyed_one("heading", words("heading"))].concat(rows).append(View.keyed_one("footing", words("footing"))))
 }
+
+## A count, then each group of rows as a lazy part, keyed; in each group, each row is a lazy part too.
+parted : U64, List({ key : U64, codes : List(U64) }) -> View({})
+parted = |count, groups|
+	View.element("screen", [], [words(count.to_str())].concat(groups.map(|group| View.keyed_one(group.key.to_str(), View.lazy(group_of, group.codes)))))
+
+group_of : List(U64) -> View({})
+group_of = |codes| View.element("group", [], View.keyed(codes, |code| (code // 100).to_str(), |code| View.lazy(row_of, code % 100)))
 
 words : Str -> View({})
 words = |text| View.element("words", [], [Text(text)])

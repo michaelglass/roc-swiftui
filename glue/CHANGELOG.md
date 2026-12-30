@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- feat: a hosted function may take boxes if it returns a record that hands each one back.
+- fix: a tag union that holds itself through a record compiles when another type in it holds a box of the host's.
+
 ## 0.1.0
 
 - feat: a Roc type named `View` is `RocView` in Swift, so it does not hide SwiftUI's `View`.

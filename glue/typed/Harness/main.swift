@@ -8,6 +8,9 @@ enum RocHosted: RocHostedFunctions {
     nonisolated(unsafe) static var kept: [(Kinded, UInt64)] = []
     static func hostKeep(_ arg0: Kinded, _ arg1: UInt64) { kept.append((arg0, arg1)) }
     static func hostReversed(_ arg0: [UInt8]) -> [UInt8] { arg0.reversed() }
+    static func hostMatched(_ arg0: RocBox, _ arg1: RocBox) -> Roc_HostedMatchedResult {
+        Roc_HostedMatchedResult(one: arg0, other: arg1, alike: arg0 == arg1)
+    }
 }
 // readme: end
 
@@ -359,6 +362,9 @@ Accounting.check("hosted ownership")
 expectEqual(Roc.callBytes([1, 2, 3]), [3, 2, 1, 0], "hosted bytes")
 expectEqual(Roc.callBytes(manyBytes + [8]), [8] + manyBytes + [0], "hosted bytes, allocated")
 Accounting.check("hosted bytes")
+// Boxes both ways, as they are: each is Roc's again once the host hands it back.
+expectEqual(Roc.callMatched(bigName), "one \(bigName) two \(bigName) \(bigName)", "hosted boxes")
+Accounting.check("hosted boxes")
 // A record and a scalar in, `{}` out.
 Roc.stash(Kinded(kind: .labeled(bigName), name: bigName + "!"), 21)
 expectEqual(RocHosted.kept.map { $0.0 }, [Kinded(kind: .labeled(bigName), name: bigName + "!")], "hosted record")

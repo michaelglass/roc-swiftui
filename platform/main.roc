@@ -61,6 +61,7 @@ platform ""
 		"roc_view_fixture_drop": view_fixture_drop_for_host,
 	}
 	hosted {
+		"roc_same_memory": Same.memory!,
 		"roc_uses_address_book": Uses.address_book!,
 		"roc_uses_dates": Uses.dates!,
 		"roc_uses_file_import": Uses.file_import!,
@@ -87,6 +88,7 @@ import Job
 import Native
 import Notifications
 import ScreenMove
+import Same
 import Service
 import Storage
 import Uses
@@ -94,7 +96,7 @@ import view.View
 
 ## What the host holds between turns: the model, and the view last drawn from it (its handlers
 ## are how a tap finds its message).
-Held : Box({ model : Model, view : View(Msg) })
+Held : Box({ model : Model, drawn : View.Drawn(Msg) })
 
 ## An effect as the host does it: what to do, and the app's continuation boxed, which the host
 ## hands back once with the answer, through the entry for that kind of answer. The asker and
@@ -242,18 +244,18 @@ milliseconds = |wait|
 access_work : (AddressBook.Access -> Msg) -> Box(AccessWork)
 access_work = |done| Box.box({ done: done })
 
-## The turn from `view`, last drawn, to what `update` returned.
-turned! : View(Msg), (Model, List(Effect(Msg))) => Turn
+## The turn from `old`, the view on the screen, to what `update` returned.
+turned! : View.Drawn(Msg), (Model, List(Effect(Msg))) => Turn
 turned! = |old, (model, effects)| {
-	view = (program.view)(model)
-	{ held: Box.box({ model, view }), patches: View.diff(old, view), effects: for_host!(effects) }
+	{ drawn, patches } = old.turn!((program.view)(model), Same.memory!)
+	{ held: Box.box({ model, drawn }), patches, effects: for_host!(effects) }
 }
 
 ## The turn a message makes.
 heard! : Held, Msg => Turn
 heard! = |held, msg| {
-	{ model, view } = Box.unbox(held)
-	turned!(view, (program.update)(model, msg))
+	{ model, drawn } = Box.unbox(held)
+	turned!(drawn, (program.update)(model, msg))
 }
 
 ## The app started: its first view's mount, and its first effects (`roc_program_init`).
@@ -264,16 +266,16 @@ init_for_host! = || {
 		Takes(taking) => FileImport.Taking.use!(taking)
 	}
 	(model, effects) = (program.init)()
-	view = (program.view)(model)
-	{ held: Box.box({ model, view }), mount: View.mount(view), effects: for_host!(effects) }
+	drawn = View.Drawn.first((program.view)(model))
+	{ held: Box.box({ model, drawn }), mount: drawn.mounted(), effects: for_host!(effects) }
 }
 
 ## A tap or keystroke on the node at `path`, heard as the view last drawn has it
 ## (`roc_program_event`).
 event_for_host! : Held, List(U16), Str, List(U8) => EventStep
 event_for_host! = |held, path, event, payload| {
-	{ view, .. } = Box.unbox(held)
-	match View.dispatch(view, path, event, payload) {
+	{ drawn, .. } = Box.unbox(held)
+	match drawn.heard(path, event, payload) {
 		Ignored => Ignored({ held: held })
 		Msg(msg) => Turned(heard!(held, msg))
 	}
@@ -435,7 +437,7 @@ drop_for_host = |_held| {}
 view_fixture_for_host : () -> ViewFixture
 view_fixture_for_host = || {
 	(model, _effects) = (program.init)()
-	view = (program.view)(model)
+	view = View.whole((program.view)(model))
 	{ view, mount: View.mount(view) }
 }
 

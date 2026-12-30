@@ -7,6 +7,7 @@ platform ""
 		bytes : List(U8) -> List(U8),
 		call_bytes! : List(U8) => List(U8),
 		call_greet! : Str => Str,
+		call_matched! : Str => Str,
 		color : [Red, Green, Blue] -> [Red, Green, Blue],
 		dup : Tree -> Tree,
 		extremes : { d : Dec, ds : List(Dec), i64 : I64, u64 : U64 } -> { d : Dec, ds : List(Dec), i64 : I64, u64 : U64 },
@@ -63,6 +64,7 @@ platform ""
 		"roc_bytes": bytes_for_host,
 		"roc_call_bytes": call_bytes_for_host!,
 		"roc_call_greet": call_greet_for_host!,
+		"roc_call_matched": call_matched_for_host!,
 		"roc_color": color_for_host,
 		"roc_dup": dup_for_host,
 		"roc_extremes": extremes_for_host,
@@ -112,6 +114,7 @@ platform ""
 	hosted {
 		"roc_greet": Host.greet!,
 		"roc_hosted_keep": Host.keep!,
+		"roc_hosted_matched": Host.matched!,
 		"roc_hosted_reversed": Host.reversed!,
 	}
 	targets: {
@@ -208,6 +211,9 @@ call_bytes_for_host! = |b| call_bytes!(b)
 
 call_greet_for_host! : Str => Str
 call_greet_for_host! = |s| call_greet!(s)
+
+call_matched_for_host! : Str => Str
+call_matched_for_host! = |s| call_matched!(s)
 
 kinded_for_host : { name : Str, kind : [Plain, Labeled(Str)] } -> { name : Str, kind : [Plain, Labeled(Str)] }
 kinded_for_host = |r| kinded(r)

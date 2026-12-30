@@ -4,32 +4,31 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include <malloc/malloc.h>
+
 static long live = 0;
 long counter_live_blocks(void) { return live; }
 
-typedef struct { size_t size; size_t pad; } Header;
-
+// Small allocations cleared, as packages/view/runtime/Runtime.c clears them.
 void *roc_alloc(size_t length, size_t alignment) {
     (void)alignment;
-    Header *h = malloc(sizeof(Header) + length);
-    if (!h) abort();
-    h->size = length;
+    void *ptr = malloc(length ? length : 1);
+    if (!ptr) abort();
+    size_t size = malloc_size(ptr);
+    if (size <= 512) memset(ptr, 0, size);
     live++;
-    return h + 1;
+    return ptr;
 }
 void roc_dealloc(void *ptr, size_t alignment) {
     (void)alignment;
     if (!ptr) return;
     live--;
-    free((Header *)ptr - 1);
+    free(ptr);
 }
 void *roc_realloc(void *ptr, size_t length, size_t alignment) {
-    void *next = roc_alloc(length, alignment);
-    if (ptr) {
-        size_t old = ((Header *)ptr - 1)->size;
-        memcpy(next, ptr, old < length ? old : length);
-        roc_dealloc(ptr, alignment);
-    }
+    if (!ptr) return roc_alloc(length, alignment);
+    void *next = realloc(ptr, length ? length : 1);
+    if (!next) abort();
     return next;
 }
 void roc_dbg(const unsigned char *bytes, size_t len) { fprintf(stderr, "dbg: %.*s\n", (int)len, bytes); }

@@ -6,6 +6,7 @@
 #include <pthread.h>
 #include <signal.h>
 #include <stdbool.h>
+#include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include <sys/mman.h>
@@ -13,7 +14,7 @@
 
 // The tags of `View`, numbered as Roc numbers them (by name). A host's tests that hold
 // the C diff's bytes against `View.diff`'s fail if these move.
-enum { NODE_ELEMENT = 0, NODE_TEXT = 1 };
+enum { NODE_ELEMENT = 0, NODE_LAZY = 1, NODE_TEXT = 2 };
 enum { OP_MOUNT = 1, OP_INSERT = 2, OP_REMOVE = 3, OP_REPLACE = 4, OP_SET_ATTR = 5, OP_REMOVE_ATTR = 6, OP_SET_TEXT = 7, OP_SET_LISTENS = 8, OP_ORDER = 9 };
 
 typedef struct {
@@ -68,6 +69,11 @@ static const Roc_RocView *kids_of(const Roc_RocView_Element *e) { return (const 
 
 // `node` and everything in it, root first.
 static void subtree(Writer *w, const Roc_RocView *node) {
+    // Only Roc can draw a lazy part: a platform that hands its views to this diff draws them all first.
+    if (node->discriminant == NODE_LAZY) {
+        fputs("a lazy part of a view reached the C diff: hand it View.whole(view)\n", stderr);
+        abort();
+    }
     if (node->discriminant == NODE_TEXT) {
         u8(w, 1);
         str(w, &node->payload.Text);

@@ -84,7 +84,7 @@ own_files() {
 swift_files() {
     local own
     own=$(own_files "$1" "$2")
-    printf '%s\n' "$root/packages/view/host/ViewPatch.swift" "$root/packages/view/host/RocThread.swift" \
+    printf '%s\n' "$root/packages/view/host/ViewPatch.swift" "$root/packages/view/host/LazyParts.swift" "$root/packages/view/host/RocThread.swift" \
         "$3"/services/*.swift "$root"/platform/host/*.swift "$root"/packages/ui/host/*.swift "$root/platform/ios/ReadyApp.swift"
     grep -q '/Slots\.swift$' <<< "$own" || echo "$root/platform/ios/ReadySlot.swift"
     grep -q '/Natives\.swift$' <<< "$own" || echo "$root/platform/ios/ReadyNatives.swift"

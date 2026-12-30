@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- feat!: a part of a view drawn again only once the data it is drawn from has moved in memory
+  (`View.lazy`). `View` has one more variant for it, so read a node with `View.look`, which gives an element or a
+  text, not with a `match` on the `View` itself. A platform keeps the view on the screen as a `View.Drawn`
+  and takes turns with its `turn!`; one that hands its views to the C diff gives it `View.whole(view)`.
 - fix: rows that change order are moved, not rebuilt, so each keeps its focus and its scroll place. A host that
   reads patches itself has one more to apply: `ViewPatch.order`.
 - perf: comparing two long lists takes work in step with their length, not with its square.

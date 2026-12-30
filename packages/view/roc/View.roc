@@ -22,8 +22,8 @@
 ##   is `1` and its words; a text is `length:u32` and its UTF-8 bytes; integers little-endian.
 
 ## An element (its tag, its key among its siblings, its attributes, the events it hears,
-## its children) or a text.
-View(msg) := [Element({ tag : Str, key : Str, attrs : List(View.Attr), on : List(View.Listen(msg)), kids : List(View(msg)) }), Text(Str)].{
+## its children), a text, or a part drawn only when what it is drawn from has moved (`View.lazy`).
+View(msg) := [Element({ tag : Str, key : Str, attrs : List(View.Attr), on : List(View.Listen(msg)), kids : List(View(msg)) }), Text(Str), Lazy(View.Part(msg))].{
 
 	## An attribute as the host reads it: its name and its value.
 	Attr : (Str, Str)
@@ -56,6 +56,78 @@ View(msg) := [Element({ tag : Str, key : Str, attrs : List(View.Attr), on : List
 	inert : Str -> View.Listen(msg)
 	inert = |event| { event, handler: Box.box({ run: Inert }) }
 
+	## A part of a view that `lazy` made: its key among its siblings, how to draw it (boxed: the host compares
+	## the memory of two and never calls one), and what it last drew.
+	Part(msg) := { key : Str, draw : Box({ run : {} -> View(msg) }), last : [Undrawn, Drew({ number : U64, view : Box(View(msg)) })] }
+
+	## `drawn(data)`, drawn again only once `data` has moved; until then it is neither drawn nor
+	## compared. `data` is what the model holds (`model.rows`), not a value made in `view`, which is in new
+	## memory every turn and so always drawn. For the same reason `drawn` is a named function, or a
+	## lambda that uses nothing but what it is given.
+	lazy : (data -> View(msg)), data -> View(msg)
+	lazy = |drawn, data| Lazy({ key: "", draw: Box.box({ run: |{}| drawn(data) }), last: Undrawn })
+
+	## `node` as it shows: a lazy part is what it draws.
+	look : View(msg) -> [Element({ tag : Str, key : Str, attrs : List(View.Attr), on : List(View.Listen(msg)), kids : List(View(msg)) }), Text(Str)]
+	look = |node|
+		match node {
+			Element(held) => Element(held)
+			Text(words) => Text(words)
+			Lazy({ key, draw, last }) => {
+				inner =
+					match last {
+						Drew({ view, .. }) => Box.unbox(view)
+						Undrawn => (Box.unbox(draw).run)({})
+					}
+				View.look(if (key == "") inner else keyed_as(key, inner))
+			}
+		}
+
+	## `node` with every lazy part drawn, and none left lazy: for a host with a diff of its own.
+	whole : View(msg) -> View(msg)
+	whole = |node|
+		match View.look(node) {
+			Text(words) => Text(words)
+			Element({ tag, key, attrs, on, kids }) => Element({ tag, key, attrs, on, kids: kids.map(View.whole) })
+		}
+
+	## Whether what two lazy parts are drawn from is the same memory, as the host tells (`Same.memory!`
+	## of the platform), handing both back: `KeptAndChecked` asks for the part to be drawn anyway, and to
+	## be what it was.
+	Compared(msg) : { one : Box({ run : {} -> View(msg) }), other : Box({ run : {} -> View(msg) }), told : [Moved, Kept, KeptAndChecked] }
+
+	## A view on the screen, its lazy parts drawn, each drawing numbered: a part with the number it had
+	## is what it was, however the parts around it moved.
+	Drawn(msg) :: { view : View(msg), next : U64 }.{
+
+		## The first view, every part drawn.
+		first : View(msg) -> View.Drawn(msg)
+		first = |view| {
+			{ now, next } = drawn_first(view, 0)
+			{ view: now ?? view, next }
+		}
+
+		## The view after `drawn`, only the lazy parts that moved drawn, and the patches that make it.
+		turn! : View.Drawn(msg), View(msg), (Box({ run : {} -> View(msg) }), Box({ run : {} -> View(msg) }) => View.Compared(msg)) => { drawn : View.Drawn(msg), patches : List(U8) }
+		turn! = |old, new, compare!| {
+			{ now, next } = drawn_again!(old.view, new, old.next, compare!)
+			view = now ?? new
+			{ drawn: { view, next }, patches: View.diff(old.view, view) }
+		}
+
+		## How many times a lazy part has been drawn, for tests to count.
+		drawings : View.Drawn(msg) -> U64
+		drawings = |drawn| drawn.next
+
+		## The patches that mount it whole.
+		mounted : View.Drawn(msg) -> List(U8)
+		mounted = |drawn| View.mount(drawn.view)
+
+		## As `View.dispatch`, on the view on the screen.
+		heard : View.Drawn(msg), List(U16), Str, List(U8) -> [Ignored, Msg(msg)]
+		heard = |drawn, path, event, payload| View.dispatch(drawn.view, path, event, payload)
+	}
+
 	## Each of `items` drawn by `drawn`, keyed by `key`: a list is keyed whole or not at all.
 	keyed : List(a), (a -> Str), (a -> View(msg)) -> List(View(msg))
 	keyed = |items, key, drawn| items.map(|item| keyed_as(key(item), drawn(item)))
@@ -76,7 +148,7 @@ View(msg) := [Element({ tag : Str, key : Str, attrs : List(View.Attr), on : List
 	## take any page's (their views hear different messages); never drawn.
 	unheard : View(msg) -> View(other)
 	unheard = |node|
-		match node {
+		match View.look(node) {
 			Text(words) => Text(words)
 			Element({ tag, key, attrs, on, kids }) => Element({ tag, key, attrs, on: on.map(|listen| View.inert(listen.event)), kids: kids.map(View.unheard) })
 		}
@@ -107,12 +179,12 @@ View(msg) := [Element({ tag : Str, key : Str, attrs : List(View.Attr), on : List
 }
 
 ## The node at `path` from `node`.
-node_at : View(msg), List(U16) -> Try(View(msg), [NoNode])
+node_at : View(msg), List(U16) -> Try([Element({ tag : Str, key : Str, attrs : List(View.Attr), on : List(View.Listen(msg)), kids : List(View(msg)) }), Text(Str)], [NoNode])
 node_at = |node, path|
 	match path {
-		[] => Ok(node)
+		[] => Ok(View.look(node))
 		[first, .. as rest] =>
-			match node {
+			match View.look(node) {
 				Element({ kids, .. }) =>
 					match kids.get(first.to_u64()) {
 						Ok(kid) => node_at(kid, rest)
@@ -128,12 +200,148 @@ keyed_as = |key, node|
 	match node {
 		Element({ tag, attrs, on, kids, .. }) => Element({ tag, key, attrs, on, kids })
 		Text(words) => Text(words)
+		Lazy(part) => Lazy({ key, draw: part.draw, last: part.last })
+	}
+
+# ── Lazy parts drawn ────────────────────────────────────────────────────────────────────────
+
+## A node once the lazy parts in it are drawn, `Err(AsItWas)` if it holds none (so a view with none is
+## not built again), and the next drawing's number.
+Parts(msg) : { now : Try(View(msg), [AsItWas]), next : U64 }
+
+## `node`, every lazy part in it drawn, the first of them numbered `next`.
+drawn_first : View(msg), U64 -> Parts(msg)
+drawn_first = |node, next|
+	match node {
+		Text(_) => { now: Err(AsItWas), next }
+		Element({ tag, key, attrs, on, kids }) => {
+			var $kids = kids
+			var $some = Bool.False
+			var $next = next
+			var $i = 0
+			for kid in kids {
+				made = drawn_first(kid, $next)
+				$next = made.next
+				match made.now {
+					Ok(view) => {
+						$kids = $kids.set($i, view) ?? crash "internal: a child index past its list"
+						$some = Bool.True
+					}
+					Err(AsItWas) => {}
+				}
+				$i = $i + 1
+			}
+			{ now: if ($some) Ok(Element({ tag, key, attrs, on, kids: $kids })) else Err(AsItWas), next: $next }
+		}
+		Lazy({ key, draw, .. }) => {
+			inner = (Box.unbox(draw).run)({})
+			made = drawn_first(inner, next)
+			{ now: Ok(Lazy({ key, draw, last: Drew({ number: made.next, view: Box.box(made.now ?? inner) }) })), next: made.next + 1 }
+		}
+	}
+
+## `node`, only the lazy parts in it that moved since `old` drawn. Which old part each is held against
+## only decides what is saved: a part is drawn unless its own data is the same memory.
+drawn_again! : View(msg), View(msg), U64, (Box({ run : {} -> View(msg) }), Box({ run : {} -> View(msg) }) => View.Compared(msg)) => Parts(msg)
+drawn_again! = |old, node, next, compare!|
+	match node {
+		Text(_) => { now: Err(AsItWas), next }
+		Element({ tag, key, attrs, on, kids }) => {
+			were =
+				match View.look(old) {
+					Element(held) => held.kids
+					Text(_) => []
+				}
+			var $kids = kids
+			var $some = Bool.False
+			var $next = next
+			var $places = Err(NotMade)
+			var $i = 0
+			for kid in kids {
+				# As a rule a child is where it was, counted from the start or from the end.
+				from_end = were.len() + $i
+				near =
+					match were.get($i) {
+						Ok(was) if place_of(was) == place_of(kid) => Ok(was)
+						_ =>
+							match if (from_end < kids.len()) Err(OutOfBounds) else were.get(from_end - kids.len()) {
+								Ok(was) if place_of(was) == place_of(kid) => Ok(was)
+								_ => Err(Elsewhere)
+							}
+					}
+				made =
+					match near {
+						Ok(was) => drawn_again!(was, kid, $next, compare!)
+						Err(Elsewhere) =>
+							if holds_lazy(kid) {
+								found = $places ?? were.fold(Dict.empty(), |so_far, was| so_far.insert(place_of(was), was))
+								$places = Ok(found)
+								match found.get(place_of(kid)) {
+									Ok(was) => drawn_again!(was, kid, $next, compare!)
+									Err(_) => drawn_first(kid, $next)
+								}
+							} else {
+								{ now: Err(AsItWas), next: $next }
+							}
+					}
+				$next = made.next
+				match made.now {
+					Ok(view) => {
+						$kids = $kids.set($i, view) ?? crash "internal: a child index past its list"
+						$some = Bool.True
+					}
+					Err(AsItWas) => {}
+				}
+				$i = $i + 1
+			}
+			{ now: if ($some) Ok(Element({ tag, key, attrs, on, kids: $kids })) else Err(AsItWas), next: $next }
+		}
+		Lazy({ key, draw, .. }) =>
+			match old {
+				Lazy({ draw: old_draw, last: Drew({ number, view }), .. }) => {
+					{ one, other, told } = compare!(old_draw, draw)
+					kept = Ok(Lazy({ key, draw: one, last: Drew({ number, view }) }))
+					match told {
+						Kept => { now: kept, next }
+						KeptAndChecked =>
+							if View.mount((Box.unbox(other).run)({})) == View.mount(Box.unbox(view)) {
+								{ now: kept, next }
+							} else {
+								crash "a lazy part drew something else from the same data"
+							}
+						Moved => {
+							inner = (Box.unbox(other).run)({})
+							made = drawn_again!(Box.unbox(view), inner, next, compare!)
+							{ now: Ok(Lazy({ key, draw: other, last: Drew({ number: made.next, view: Box.box(made.now ?? inner) }) })), next: made.next + 1 }
+						}
+					}
+				}
+				_ => drawn_first(node, next)
+			}
+	}
+
+## Whether a lazy part is in `node`, or is it.
+holds_lazy : View(msg) -> Bool
+holds_lazy = |node|
+	match node {
+		Lazy(_) => Bool.True
+		Text(_) => Bool.False
+		Element({ kids, .. }) => kids.any(holds_lazy)
+	}
+
+## What tells a child from its siblings before a lazy one is drawn.
+place_of : View(msg) -> [Words, Named(Str, Str), Part(Str)]
+place_of = |node|
+	match node {
+		Text(_) => Words
+		Element({ tag, key, .. }) => Named(tag, key)
+		Lazy({ key, .. }) => Part(key)
 	}
 
 ## `out` with `node` written after it, root first.
 written : List(U8), View(msg) -> List(U8)
 written = |out, node|
-	match node {
+	match View.look(node) {
 		Text(words) => with_text(out.append(1), words)
 		Element({ tag, key, attrs, on, kids }) => {
 			head = counted(with_text(with_text(out.append(0), tag), key), attrs.len())
@@ -163,7 +371,7 @@ op_at = |out, kind, path| path.fold(out.concat([kind, path.len().to_u8_wrap()]),
 ## Whether two nodes are the same node in their lists: both texts, or elements of one tag and key.
 same_kind : View(msg), View(msg) -> Bool
 same_kind = |a, b|
-	match (a, b) {
+	match (View.look(a), View.look(b)) {
 		(Text(_), Text(_)) => Bool.True
 		(Element(x), Element(y)) => x.tag == y.tag and x.key == y.key
 		(Text(_), Element(_)) | (Element(_), Text(_)) => Bool.False
@@ -172,6 +380,12 @@ same_kind = |a, b|
 ## The ops that make `a` into `b` (the same node in its list), at `path`.
 compared : List(U8), List(U16), View(msg), View(msg) -> List(U8)
 compared = |out, path, a, b|
+	match (a, b) {
+		(Lazy({ last: Drew(x), .. }), Lazy({ last: Drew(y), .. })) if x.number == y.number => out
+		_ => compared_looks(out, path, View.look(a), View.look(b))
+	}
+
+compared_looks = |out, path, a, b|
 	match (a, b) {
 		(Text(x), Text(y)) => if (x == y) out else with_text(op_at(out, 7, path), y)
 		(Element(x), Element(y)) => {
@@ -252,7 +466,7 @@ at_index = |nodes, i| nodes.get(i) ?? crash "internal: a child index past its li
 ## What tells a node from its siblings: a text is like any other, an element has its tag and key.
 name_of : View(msg) -> [Words, Named(Str, Str)]
 name_of = |node|
-	match node {
+	match View.look(node) {
 		Text(_) => Words
 		Element({ tag, key, .. }) => Named(tag, key)
 	}

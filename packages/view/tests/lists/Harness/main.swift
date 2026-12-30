@@ -139,6 +139,21 @@ func main() {
         }
     }
     print("ok \(pairs) random lists, each made into another: Roc and C agree, and rows in both stay")
+    for i in 0..<60 {
+        RocHosted.checking = i % 2 == 0
+        if let why = wrongParts(i, &random) {
+            print("FAIL seed \(seed), lazy screen \(i): \(why)")
+            exit(1)
+        }
+    }
+    print("ok 60 screens of lazy parts, up to 59 random turns each: only what moved is drawn")
+    RocHosted.checking = false
+    let (short, long) = (workBeside(500), workBeside(2000))
+    guard long < short * 1.1 else {
+        print("FAIL a change beside a lazy part: \(short) instructions with 500 rows, \(long) with 2000")
+        exit(1)
+    }
+    print("ok a change beside a lazy part takes the same work however many rows are in it")
     guard growsInStep() else { exit(1) }
     print("ok the work of a turn grows in step with the list, whatever changes")
 }

@@ -74,10 +74,16 @@ view = |model|
 			Draw.text_area(model.typed, { placeholder: Placeholder("What do you need?"), height: AtLeast(44), test_id: TestId("typed") }, |typed| Typed(typed)),
 			add_button(model),
 			Draw.text(server_words(model.server), { test_id: TestId("server") }),
-			Draw.vstack({ spacing: Points(8), width: Fill }, model.items.map(|item| Draw.text(item.name(), {}))),
+			# readme: lazy
+			# Typing leaves the list as it is.
+			Draw.lazy(items_list, model.items),
+			# readme: end
 			Draw.spacer(),
 		],
 	)
+
+items_list : List(Shopping.Item) -> View(Msg)
+items_list = |items| Draw.vstack({ spacing: Points(8), width: Fill }, items.map(|item| Draw.text(item.name(), {})))
 
 add_button : Model -> View(Msg)
 add_button = |model|

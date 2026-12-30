@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- feat: `Draw.lazy(drawn, data)`: a part of the screen that is neither drawn nor compared until its data changes.
 - feat: views over one that reaches the screen's edges (`Draw.layered`), and a box that blurs what is behind it
   (`backdrop: Frosted`).
 - feat: a `Regular` pill fills its frame when its width is `Fill`, so pills share a row evenly.

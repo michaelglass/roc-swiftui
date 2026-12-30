@@ -78,7 +78,8 @@ The host defines these symbols, as any Roc host does: `roc_alloc`, `roc_realloc`
   `[Element({ kids : List(Self), … }), Text(Str)]`). To hand a recursive union to the host
   opaque, box a record holding it (`Box({ run : Handler })`).
 
-Hosted functions take the same shapes, except boxes and lists of boxes. They may also return
+Hosted functions take the same shapes, except lists of boxes. One may take boxes only if it returns a record
+that hands every one of them back, since the host could not free them. They may also return
 `{}` or a box of an integer.
 
 ## Refusals
@@ -166,7 +167,7 @@ rest.
   a model (an `…Owned` variant, `Roc.screenInputOwned(lending: held)` in `packages/view`'s memo
   example) is held by the model and by you.
 - A hosted function receives ownership of its arguments. The generated export copies them into
-  Swift values and releases Roc's.
+  Swift values and releases Roc's. A box is passed as it is, and the result must hand it back.
 - What a hosted function returns moves to Roc.
 
 ### Memo inputs
@@ -210,6 +211,9 @@ enum RocHosted: RocHostedFunctions {
     nonisolated(unsafe) static var kept: [(Kinded, UInt64)] = []
     static func hostKeep(_ arg0: Kinded, _ arg1: UInt64) { kept.append((arg0, arg1)) }
     static func hostReversed(_ arg0: [UInt8]) -> [UInt8] { arg0.reversed() }
+    static func hostMatched(_ arg0: RocBox, _ arg1: RocBox) -> Roc_HostedMatchedResult {
+        Roc_HostedMatchedResult(one: arg0, other: arg1, alike: arg0 == arg1)
+    }
 }
 ```
 

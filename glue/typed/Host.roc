@@ -12,4 +12,7 @@ Host := [].{
 
 	## The host's bytes for `bytes`.
 	reversed! : List(U8) => List(U8)
+
+	## The two boxes back, and whether the host found them to be one box.
+	matched! : Box({ words : Str }), Box({ words : Str }) => { one : Box({ words : Str }), other : Box({ words : Str }), alike : Bool }
 }
