@@ -1,12 +1,13 @@
 # Sourced by the tests that run an example on an iOS simulator made for the run (picker-sim,
-# reminders-sim, swipe-sim, swipe-down-sim, screen-sim), after `set -euo pipefail` and with $here, the test's folder. It never
-# touches a simulator it did not make, and deletes that one at the end.
+# reminders-sim, swipe-sim, swipe-down-sim, screen-sim, gallery-sim), after `set -euo pipefail` and with $here, the test's folder. It never
+# touches a simulator it did not make, and deletes that one at the end, unless SIM_DEVICE names one that is on:
+# then the test runs on it and leaves it, but for the app, which it installs anew. A busy Mac takes minutes to start one.
 platform="$(cd "$here/../.." && pwd)"
 root="$(cd "$platform/.." && pwd)"
 work=$(mktemp -d)
 device=""
 cleanup() {
-    if [ -n "$device" ]; then
+    if [ -n "$device" ] && [ -z "${SIM_DEVICE:-}" ]; then
         xcrun simctl shutdown "$device" > /dev/null 2>&1 || true
         xcrun simctl delete "$device" > /dev/null 2>&1 || true
     fi
@@ -35,14 +36,22 @@ sim_project() {
 # `sim_build scheme`: the project's scheme built for a new simulator, `device`, which starts
 # meanwhile and is up when this returns.
 sim_build() {
-    device=$(xcrun simctl create "View platform $1" "iPhone Air")
-    # A busy Mac can be too slow to start one ("launchd failed to respond"); it is up a try later.
-    local tries=1
-    until xcrun simctl boot "$device"; do
-        if [ "$tries" -ge 5 ]; then exit 1; fi
-        tries=$((tries + 1))
-        sleep 20
-    done
+    if [ -n "${SIM_DEVICE:-}" ]; then
+        device=$SIM_DEVICE
+        # Its permissions and what it kept go with it.
+        local bundle
+        bundle=$(perl -ne 'print $1 and exit if /PRODUCT_BUNDLE_IDENTIFIER: "?([\w.-]+)/' "$work/project/project.yml")
+        [ -z "$bundle" ] || xcrun simctl uninstall "$device" "$bundle"
+    else
+        device=$(xcrun simctl create "View platform $1" "iPhone Air")
+        # A busy Mac can be too slow to start one ("launchd failed to respond"); it is up a try later.
+        local tries=1
+        until xcrun simctl boot "$device"; do
+            if [ "$tries" -ge 5 ]; then exit 1; fi
+            tries=$((tries + 1))
+            sleep 20
+        done
+    fi
     build=(-project "$work/project/$1.xcodeproj" -scheme "$1" -destination "id=$device" -derivedDataPath "$work/derived")
     xcodebuild build-for-testing "${build[@]}" > "$work/build.log" 2>&1 || {
         grep -E "error|warning: .*\.swift" "$work/build.log" >&2 || tail -40 "$work/build.log" >&2
