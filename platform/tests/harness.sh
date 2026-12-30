@@ -15,6 +15,8 @@ fakes="$platform/tests/contacts/Harness"
 roc="${ROC:-$root/scripts/roc.sh}"
 app="$platform/examples/$name/main.roc"
 [ -f "$platform/tests/$name/main.roc" ] && app="$platform/tests/$name/main.roc"
+# An app with a server beside it is in its own folder.
+[ -f "$platform/examples/$name/phone/main.roc" ] && app="$platform/examples/$name/phone/main.roc"
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 

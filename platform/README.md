@@ -16,7 +16,7 @@ a file the person picks, what the app keeps between launches, today's date, and 
   the Mac (`live/`), built only into apps that use it; `NativeService` is one the app brings itself. `Bridging.h` is
   the Swift host's bridging header.
 - `examples/`: `counter`, the smallest app; `own`, a service and a view of the app's own; `clicker`, the same drawn with `packages/ui` (the repository's README shows it); `contacts`, a list behind iOS's permission prompt,
-  with birthdays and addresses, and a file imported; `kept`, a count kept between launches; `today`, the date, asked again on each return; `primes`, long work in the background; `search`, a web search as the person types; `reminders`, notifications on set days; `gallery`, every element of
+  with birthdays and addresses, and a file imported; `kept`, a count kept between launches; `today`, the date, asked again on each return; `primes`, long work in the background; `search`, a web search as the person types; `shopping`, an app and its server, in Roc on [basic-webserver](https://github.com/roc-lang/basic-webserver), sharing a package; `reminders`, notifications on set days; `gallery`, every element of
   [`packages/ui`](../packages/ui/README.md). The contacts and gallery examples' `ios/build.sh`
   builds each for the iOS simulator. The counter uses only `packages/view`, which has no
   vocabulary of its own, so it writes its tags (`ui-text`, `ui-button`) by hand; an app with

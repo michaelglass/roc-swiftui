@@ -82,6 +82,8 @@ More in [`platform/examples`](platform/examples):
 - [`reminders`](platform/examples/reminders/main.roc): schedules notifications.
 - [`primes`](platform/examples/primes/main.roc): counts primes in the background.
 - [`search`](platform/examples/search/main.roc): searches the web as you type.
+- [`shopping`](platform/examples/shopping): an app and its server, both in Roc, sharing the code for what they send
+  each other.
 
 ## Getting started
 
