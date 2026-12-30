@@ -4,7 +4,7 @@ app [program] { pf: platform "../../main.roc", view: "../../../packages/view/roc
 
 import pf.Effect
 import pf.FileImport
-import pf.Foreground
+import pf.Subscription
 import pf.Job
 import view.View
 
@@ -12,13 +12,13 @@ Model : { words : List(Str), asked : U64, right : U64, wrong : U64, last : List(
 
 Msg : [Go, Joined({ words : List(Str), want : U64, joined : Str })]
 
-program = { init, update, view, opening, foreground }
+program = { init, update, view, opening, subscriptions }
 
 opening : FileImport.Opening(Msg)
 opening = Closed
 
-foreground : Foreground(Msg)
-foreground = Ignored
+subscriptions : Model -> List(Subscription(Msg))
+subscriptions = |_| []
 
 init : () -> (Model, List(Effect(Msg)))
 init = || ({ words: List.repeat("a word too long to be kept inside the string itself", 200), asked: 0, right: 0, wrong: 0, last: [] }, [])

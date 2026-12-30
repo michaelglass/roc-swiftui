@@ -33,7 +33,7 @@ app [program] { pf: platform "../../main.roc", ui: "../../../packages/ui/roc/mai
 import pf.Effect
 import pf.FakeHost
 import pf.FileImport
-import pf.Foreground
+import pf.Subscription
 import view.View
 import ui.Draw
 import ui.Find

@@ -109,7 +109,7 @@ Effect(msg) :: { needs : Service.Need, asked : Effect.Asked(msg) }.{
 	schedule_notifications : Notifications.Scheduler, List(Notifications.Notification), (Try(Notifications.Scheduled, Notifications.Unscheduled) -> msg) -> Effect(msg)
 	schedule_notifications = |_scheduler, set, done| { needs: Needs(Service.notifications), asked: ScheduleNotifications({ set, done }) }
 
-	## Starts `job`: a wait, a request, a listening, or background work (`Job`). Any number run at once, and
+	## Starts `job`: a wait, a request, or background work (`Job`). Any number run at once, and
 	## answer in the order they finish.
 	start : Job(msg) -> Effect(msg)
 	start = |job| { needs: Job.needs(job), asked: Start({ job, place: Alone }) }
@@ -123,7 +123,7 @@ Effect(msg) :: { needs : Service.Need, asked : Effect.Asked(msg) }.{
 	stop : Str -> Effect(msg)
 	stop = |name| { needs: NoService, asked: Stop(name) }
 
-	## Tells a service of the app's own `thing`. No answer: what the service has to say, a `Job.listen`
+	## Tells a service of the app's own `thing`. No answer: what the service has to say, a `Subscription.listen`
 	## hears.
 	tell : Native.Telling(told), told -> Effect(msg)
 	tell = |service, thing| { needs: NoService, asked: Tell({ to: Native.Telling.name(service), words: Native.Telling.write(service, thing) }) }

@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+- feat!: subscriptions worked out from the model: `program.subscriptions` lists what a model listens to, and the
+  platform starts and stops each as the list changes. It takes the place of two things. For `foreground: Ignored`
+  write `subscriptions: |_| []`, and for `foreground: Heard(msg)`, `subscriptions: |_| [Subscription.returning(msg)]`.
+  For `Effect.latest(name, Job.listen(…))` put `Subscription.listen(…)` in the list for the models that
+  listen, and drop the `Effect.stop`.
+- feat: `Subscription.every(wait, msg)`: a clock, for as long as the model asks for it.
+- feat!: a test makes things happen with `FakeHost.after(model, program, events, answers)`, of
+  `FakeHost.returned`, `passed`, `said` and `ended`, in place of `FakeHost.speech` and `FakeHost.returned(program)`.
+  `FakeHost.kept_going` says what a model listens to.
 - feat: an app may draw a part of its view with `Draw.lazy`, so that a change beside a long list takes the same
   time however long the list is. A debug build checks that the part left alone is what it would have been.
 - feat: a debug build stops, saying how much stack Roc used, once a turn or a background job has used more than

@@ -1,7 +1,7 @@
 ## Today's date where the person is: the Gregorian year, month and day in the phone's time zone,
 ## whatever calendar the phone shows. It asks nothing of the person. A date is only true until
 ## midnight or the next time zone: an app that shows one asks again when it comes back to the
-## foreground (`program.foreground`).
+## app (`Subscription.returning`).
 Dates := [].{
 
 	## A month of the year.

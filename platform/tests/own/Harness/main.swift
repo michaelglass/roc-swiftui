@@ -74,18 +74,18 @@ func run() async {
         let drawn = shown.root
         for place in ["1,2", "3,4", "5,6"] { boat.say(place) }
         boat.end()
-        await app.idle()
+        await until { shown.texts.first == "Moored" }
         check("the end is heard after all it said", shown.texts.first == "Moored" && drawn != nil, "\(shown.texts)")
         app.event([3], "action")
         boat.end(Aground())
-        await app.idle()
+        await until { shown.texts.first == "Lost: aground" }
         check("a failure says why", shown.texts.first == "Lost: aground", "\(shown.texts)")
         app.event([3], "action")
         app.event([3], "action")
         await until { boat.over == 3 }
         check("mooring stops the listening, and the service hears it", boat.over == 3, "\(boat.over)")
         boat.say("7,8")
-        await app.idle()
+        try? await Task.sleep(for: .milliseconds(20))
         check("a boat stopped is not heard", shown.texts.first == "Moored", "\(shown.texts)")
         app.event([3], "action")
         check("it can be listened to again", boat.asked.count == 4, "\(boat.asked)")

@@ -5,7 +5,7 @@ app [program] { pf: platform "../../main.roc", view: "../../../packages/view/roc
 import pf.Effect
 import pf.FakeHost
 import pf.FileImport
-import pf.Foreground
+import pf.Subscription
 import pf.Http
 import pf.Job
 import view.View
@@ -16,15 +16,15 @@ Results : [NothingAsked, Searching, Found(Str), NotFound(Str)]
 
 Msg : [Typed(Str), Paused(Str), Answered(Try(Http.Response, Http.Failure))]
 
-program = { init, update, view, opening, foreground }
+program = { init, update, view, opening, subscriptions }
 
 ## The app takes no file opened into it.
 opening : FileImport.Opening(Msg)
 opening = Closed
 
 ## Coming back to the app changes nothing.
-foreground : Foreground(Msg)
-foreground = Ignored
+subscriptions : Model -> List(Subscription(Msg))
+subscriptions = |_| []
 
 init : () -> (Model, List(Effect(Msg)))
 init = || ({ words: "", results: NothingAsked }, [])

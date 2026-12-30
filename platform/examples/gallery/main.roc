@@ -9,7 +9,7 @@ app [program] { pf: platform "../../main.roc", ui: "../../../packages/ui/roc/mai
 import pf.Effect
 import pf.FakeHost
 import pf.FileImport
-import pf.Foreground
+import pf.Subscription
 import view.View
 import ui.Draw
 import ui.Find
@@ -59,15 +59,15 @@ Msg : [
 	Back,
 ]
 
-program = { init, update, view, opening, foreground }
+program = { init, update, view, opening, subscriptions }
 
 ## The gallery takes no file opened into it.
 opening : FileImport.Opening(Msg)
 opening = Closed
 
 ## Coming back to the app changes nothing.
-foreground : Foreground(Msg)
-foreground = Ignored
+subscriptions : Model -> List(Subscription(Msg))
+subscriptions = |_| []
 
 init : () -> (Model, List(Effect(Msg)))
 init = || ({ tab: Words, litres: Ui.decimal_from_dec(litres, 0.5), size: Small, note: "", reminded: Bool.True, shown: page_length, over: Nothing }, [])

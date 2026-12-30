@@ -8,7 +8,7 @@ import SwiftUI
 protocol Natives: AnyObject {
     /// Made once, at launch, before Roc starts.
     init()
-    /// The service Roc calls `name` (`Job.listen`, `Effect.tell`); `nil` for a name there is none for, which
+    /// The service Roc calls `name` (`Subscription.listen`, `Effect.tell`); `nil` for a name there is none for, which
     /// stops the app.
     func service(_ name: String) -> (any NativeService)?
     /// The view Roc draws as `Draw.native`, told `words`; `nil` for a name there is none for, which
@@ -26,9 +26,9 @@ protocol NativeService: AnyObject {
     /// checks that the app has them when Roc first uses the service.
     var usageKeys: [String] { get }
 
-    /// What the service says to one listening (`Job.listen`), which asks for `asking`: words, until it
-    /// has no more or throws (Roc hears why, as the error describes itself). When the app stops the
-    /// listening the stream is terminated: stop the work behind it there (`onTermination`).
+    /// What the service says to one listening (`Subscription.listen`), which asks for `asking`: words, until it
+    /// has no more or throws (Roc hears why, as the error describes itself). When the app no
+    /// longer asks for it the stream is terminated: stop the work behind it there (`onTermination`).
     func listen(_ asking: String) -> AsyncThrowingStream<String, any Error>
 
     /// Something the app tells the service (`Effect.tell`).

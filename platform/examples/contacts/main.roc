@@ -9,7 +9,7 @@ import pf.Dates
 import pf.Effect
 import pf.FakeHost
 import pf.FileImport
-import pf.Foreground
+import pf.Subscription
 import view.View
 
 ## The address book's state and the file's, side by side: neither waits for the other.
@@ -40,7 +40,7 @@ File : [NotImported, Picking, Imported(FileImport.Outcome), Opened(FileImport.Op
 ## A vCard opened into the app (AirDrop, the Share sheet, Files' "Open in") comes as `Opened`.
 Msg : [Checked(AddressBook.Access), Ask(AddressBook.Asker), Answered(AddressBook.Access), Read(Try(AddressBook.Read, AddressBook.Unread)), OpenSettings, ImportFile, Imported(FileImport.Outcome), Opened(FileImport.Opened)]
 
-program = { init, update, view, opening, foreground }
+program = { init, update, view, opening, subscriptions }
 
 # readme: opening
 ## The files the list takes when one is opened into it: vCards. Its Info.plist declares the same
@@ -51,8 +51,8 @@ opening = FileImport.takes({ type: "public.vcard", more: [], opened: |file| Open
 # readme: end
 
 ## Coming back to the app changes nothing.
-foreground : Foreground(Msg)
-foreground = Ignored
+subscriptions : Model -> List(Subscription(Msg))
+subscriptions = |_| []
 
 # readme: effects
 init : () -> (Model, List(Effect(Msg)))

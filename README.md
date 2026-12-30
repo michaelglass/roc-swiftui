@@ -23,6 +23,8 @@ basically alpha. this is all AI slop. use at your own risk :p
   contacts or schedule a notification until iOS has said yes: the types don't allow it.
 - **Small builds:** an app is built with only the iOS services it uses, worked out from its code.
 - **Jobs:** timers, web requests and long work in the background, which you can replace or stop.
+- **Subscriptions:** a clock, a service of your own or the person coming back, listened to only while your model
+  says so.
 - **Testing:** test whole flows in Roc, with a fake iOS that gives the answers you choose. The same
   UI test can also run on a simulator, with real taps.
 
@@ -49,7 +51,7 @@ Model : { count : I64 }
 
 Msg : [Increment, Decrement]
 
-program = { init, update, view, opening: Closed, foreground: Ignored }
+program = { init, update, view, opening: Closed, subscriptions: |_| [] }
 
 init : () -> (Model, List(Effect(Msg)))
 init = || ({ count: 0 }, [])
@@ -79,6 +81,7 @@ More in [`platform/examples`](platform/examples):
 - [`contacts`](platform/examples/contacts/main.roc): asks for permission, then lists your contacts.
 - [`kept`](platform/examples/kept/main.roc): saves a count between launches.
 - [`today`](platform/examples/today/main.roc): shows today's date.
+- [`stopwatch`](platform/examples/stopwatch/main.roc): a clock that goes only while it runs.
 - [`reminders`](platform/examples/reminders/main.roc): schedules notifications.
 - [`primes`](platform/examples/primes/main.roc): counts primes in the background.
 - [`search`](platform/examples/search/main.roc): searches the web as you type.

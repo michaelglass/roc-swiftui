@@ -14,7 +14,7 @@ Model : { count : I64 }
 
 Msg : [Increment, Decrement]
 
-program = { init, update, view, opening: Closed, foreground: Ignored }
+program = { init, update, view, opening: Closed, subscriptions: |_| [] }
 
 init : () -> (Model, List(Effect(Msg)))
 init = || ({ count: 0 }, [])

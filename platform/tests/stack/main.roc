@@ -9,7 +9,7 @@ Model : { deepest : U64 }
 
 Msg : [Go(Str), GoBehind(Str), Went(U64)]
 
-program = { init, update, view, opening: Closed, foreground: Ignored }
+program = { init, update, view, opening: Closed, subscriptions: |_| [] }
 
 init : () -> (Model, List(Effect(Msg)))
 init = || ({ deepest: 0 }, [])

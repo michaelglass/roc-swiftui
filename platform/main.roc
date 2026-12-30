@@ -13,10 +13,10 @@ platform ""
 			update : model, msg -> (model, List(Effect(msg))),
 			view : model -> View(msg),
 			opening : FileImport.Opening(msg),
-			foreground : Foreground(msg),
+			subscriptions : model -> List(Subscription(msg)),
 		}
 	}
-	exposes [AddressBook, Dates, Effect, FakeHost, FileImport, Foreground, Http, Job, Native, Notifications, ScreenMove, Service, Storage]
+	exposes [AddressBook, Dates, Effect, FakeHost, FileImport, Http, Job, Native, Notifications, ScreenMove, Service, Storage, Subscription]
 	# readme: packages
 	packages {
 		view: "../packages/view/roc/main.roc",
@@ -38,9 +38,6 @@ platform ""
 		"roc_file_opened": file_opened_for_host!,
 		"roc_http_answered": http_answered_for_host!,
 		"roc_http_answered_drop": http_answered_drop_for_host,
-		"roc_native_drop": native_drop_for_host,
-		"roc_native_ended": native_ended_for_host!,
-		"roc_native_said": native_said_for_host!,
 		"roc_notifications_access": notifications_access_for_host!,
 		"roc_notifications_access_drop": notifications_access_drop_for_host,
 		"roc_notifications_scheduled": notifications_scheduled_for_host!,
@@ -55,6 +52,7 @@ platform ""
 		"roc_storage_loaded_drop": storage_loaded_drop_for_host,
 		"roc_storage_saved": storage_saved_for_host!,
 		"roc_storage_saved_drop": storage_saved_drop_for_host,
+		"roc_subscription_heard": subscription_heard_for_host!,
 		"roc_timer_due": timer_due_for_host!,
 		"roc_timer_due_drop": timer_due_drop_for_host,
 		"roc_view_fixture": view_fixture_for_host,
@@ -82,7 +80,6 @@ import Dates
 import Effect
 import FakeHost
 import FileImport
-import Foreground
 import Http
 import Job
 import Native
@@ -91,12 +88,13 @@ import ScreenMove
 import Same
 import Service
 import Storage
+import Subscription
 import Uses
 import view.View
 
-## What the host holds between turns: the model, and the view last drawn from it (its handlers
-## are how a tap finds its message).
-Held : Box({ model : Model, drawn : View.Drawn(Msg) })
+## What the host holds between turns: the model, the view last drawn from it (its handlers
+## are how a tap finds its message), and the subscriptions it has going.
+Held : Box({ model : Model, drawn : View.Drawn(Msg), running : Subscription.Running })
 
 ## An effect as the host does it: what to do, and the app's continuation boxed, which the host
 ## hands back once with the answer, through the entry for that kind of answer. The asker and
@@ -116,9 +114,10 @@ HostEffect := [
 	Wait({ work : Box(TimerWork), milliseconds : U64, place : Place }),
 	Fetch({ work : Box(HttpWork), request : Http.Request, place : Place }),
 	InBackground({ work : Box(BackgroundWork), place : Place }),
-	Listen({ work : Box(ListenWork), to : Str, asking : Str, place : Place }),
 	Tell({ to : Str, words : Str }),
 	Stop({ name : Str }),
+	Subscribe({ id : U64, source : Subscription.Source }),
+	Unsubscribe({ id : U64 }),
 	Move({ to : ScreenMove }),
 ]
 
@@ -157,13 +156,6 @@ TimerWork := { msg : Box(Msg) }
 
 ## A request sent, until its answer comes back (`roc_http_answered`).
 HttpWork := { done : Try(Http.Response, Http.Failure) -> Msg }
-
-## A listening to a service of the app's own, until it ends (`roc_native_ended`): each thing the
-## service says (`roc_native_said`) hands the box back, for the next.
-ListenWork := { said : Str -> Msg, ended : Native.Ending -> Msg }
-
-## A turn that something said to a listening made, and the listening, which goes on.
-Listened := { turn : Turn, work : Box(ListenWork) }
 
 ## Work to run on a background thread, up to its next message (`roc_background_run`).
 BackgroundWork := { run : () -> Job.Step(Msg) }
@@ -221,10 +213,9 @@ for_host! = |effects| {
 job_for_host : Job.Asked(Msg), Place -> HostEffect
 job_for_host = |job, place|
 	match job {
-		After({ wait, msg }) => Wait({ work: Box.box({ msg: Box.box(msg) }), milliseconds: milliseconds(wait), place })
+		After({ wait, msg }) => Wait({ work: Box.box({ msg: Box.box(msg) }), milliseconds: Job.milliseconds(wait), place })
 		Fetch({ request, done }) => Fetch({ work: Box.box({ done: done }), request, place })
 		Work(run) => InBackground({ work: Box.box({ run: run }), place })
-		Listen({ to, asking, said, ended }) => Listen({ work: Box.box({ said: said, ended: ended }), to, asking, place })
 	}
 
 place_for_host : [Alone, Latest(Str)] -> Place
@@ -234,28 +225,50 @@ place_for_host = |place|
 		Latest(name) => Latest(name)
 	}
 
-milliseconds : Job.Wait -> U64
-milliseconds = |wait|
-	match wait {
-		Milliseconds(count) => count
-		Seconds(count) => count * 1000
-	}
-
 access_work : (AddressBook.Access -> Msg) -> Box(AccessWork)
 access_work = |done| Box.box({ done: done })
 
 ## The turn from `old`, the view on the screen, to what `update` returned.
-turned! : View.Drawn(Msg), (Model, List(Effect(Msg))) => Turn
+turned! : { drawn : View.Drawn(Msg), running : Subscription.Running }, (Model, List(Effect(Msg))) => Turn
 turned! = |old, (model, effects)| {
-	{ drawn, patches } = old.turn!((program.view)(model), Same.memory!)
-	{ held: Box.box({ model, drawn }), patches, effects: for_host!(effects) }
+	{ drawn, patches } = old.drawn.turn!((program.view)(model), Same.memory!)
+	{ running, asked } = subscribed(old.running, model)
+	{ held: Box.box({ model, drawn, running }), patches, effects: asked.concat(for_host!(effects)) }
+}
+
+## The subscriptions `model` keeps going, and what the host does for that: before the turn's effects, so
+## that a service told something in the turn it is first listened to can say what came of it.
+subscribed : Subscription.Running, Model -> { running : Subscription.Running, asked : List(HostEffect) }
+subscribed = |before, model| {
+	{ running, stop, start } = before.now((program.subscriptions)(model))
+	{ running, asked: stop.map(|id| Unsubscribe({ id: id })).concat(start.map(|{ id, source }| Subscribe({ id, source }))) }
 }
 
 ## The turn a message makes.
 heard! : Held, Msg => Turn
 heard! = |held, msg| {
-	{ model, drawn } = Box.unbox(held)
-	turned!(drawn, (program.update)(model, msg))
+	{ model, drawn, running } = Box.unbox(held)
+	turned!({ drawn, running }, (program.update)(model, msg))
+}
+
+## The turn of what a subscription may hear: ignored if the model asks for none that hears it. If more than one
+## does, each message meets the model the one before left.
+happened! : Held, Subscription.Happened => EventStep
+happened! = |held, what| {
+	{ model, drawn, running } = Box.unbox(held)
+	match Subscription.heard((program.subscriptions)(model), what) {
+		[] => Ignored({ held: held })
+		msgs => {
+			after = msgs.fold(
+				(model, []),
+				|(so_far, effects), msg| {
+					(next, more) = (program.update)(so_far, msg)
+					(next, effects.concat(more))
+				},
+			)
+			Turned(turned!({ drawn, running }, after))
+		}
+	}
 }
 
 ## The app started: its first view's mount, and its first effects (`roc_program_init`).
@@ -267,7 +280,8 @@ init_for_host! = || {
 	}
 	(model, effects) = (program.init)()
 	drawn = View.Drawn.first((program.view)(model))
-	{ held: Box.box({ model, drawn }), mount: drawn.mounted(), effects: for_host!(effects) }
+	{ running, asked } = subscribed(Subscription.Running.none, model)
+	{ held: Box.box({ model, drawn, running }), mount: drawn.mounted(), effects: asked.concat(for_host!(effects)) }
 }
 
 ## A tap or keystroke on the node at `path`, heard as the view last drawn has it
@@ -331,27 +345,28 @@ timer_due_for_host! = |held, work| heard!(held, Box.unbox(Box.unbox(work).msg))
 http_answered_for_host! : Held, Box(HttpWork), Try(Http.Response, Http.Failure) => Turn
 http_answered_for_host! = |held, work, answer| heard!(held, (Box.unbox(work).done)(answer))
 
-## Something a service of the app's own said, as the message its listening makes of it. The box goes
-## back, for the next.
-native_said_for_host! : Held, Box(ListenWork), Str => Listened
-native_said_for_host! = |held, work, words| { turn: heard!(held, (Box.unbox(work).said)(words)), work }
-
-## A listening ended, as the message it makes of that.
-native_ended_for_host! : Held, Box(ListenWork), Native.Ending => Turn
-native_ended_for_host! = |held, work, ending| heard!(held, (Box.unbox(work).ended)(ending))
-
 ## What background work said, as the message it made.
 background_heard_for_host! : Held, Box(BackgroundAnswer) => Turn
 background_heard_for_host! = |held, answer| heard!(held, Box.unbox(Box.unbox(answer).msg))
 
-## The person came back to the app, heard as the message `program.foreground` names; ignored by an
-## app that names none.
+## The person came back to the app; ignored by an app that has not subscribed to it.
 returned_for_host! : Held => EventStep
-returned_for_host! = |held|
-	match program.foreground {
-		Ignored => Ignored({ held: held })
-		Heard(msg) => Turned(heard!(held, msg))
+returned_for_host! = |held| happened!(held, CameBack)
+
+## What a source kept going came to: a clock's time passed, or a service said something or ended.
+SourceSaid := [Passed, Said(Str), Ended(Native.Ending)]
+
+## The source numbered `id` has something to be heard; ignored if it was stopped.
+subscription_heard_for_host! : Held, U64, SourceSaid => EventStep
+subscription_heard_for_host! = |held, id, said| {
+	{ running, .. } = Box.unbox(held)
+	match (running.numbered(id), said) {
+		(Ok(Clock(time)), Passed) => happened!(held, Passed(time))
+		(Ok(Service({ to, asking })), Said(words)) => happened!(held, Said({ to, asking: Exactly(asking), words }))
+		(Ok(Service({ to, asking })), Ended(ending)) => happened!(held, Ended({ to, asking: Exactly(asking), ending }))
+		_ => Ignored({ held: held })
 	}
+}
 
 ## A file opened into the app, heard as the message `program.opening` makes; ignored, as a tap no
 ## node hears is, by an app that takes no files. `RocApp` refuses such a file before reading it,
@@ -412,10 +427,6 @@ timer_due_drop_for_host = |_work| {}
 ## A request stopped, or still out when the app goes.
 http_answered_drop_for_host : Box(HttpWork) -> {}
 http_answered_drop_for_host = |_work| {}
-
-## A listening stopped, or still going when the app goes.
-native_drop_for_host : Box(ListenWork) -> {}
-native_drop_for_host = |_work| {}
 
 ## Background work stopped, or not begun when the app goes.
 background_run_drop_for_host : Box(BackgroundWork) -> {}

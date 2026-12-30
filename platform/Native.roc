@@ -2,7 +2,7 @@
 ## sensor, a camera, a connection to another device, whatever the platform has none for. What passes
 ## between the two is text, in a form the app picks (JSON, say). The app writes that form down once for each
 ## way it goes, and the rest of its Roc has types of its own: `Native.listening` for what the service says
-## (`Job.listen`), `Native.telling` for what it is told (`Effect.tell`). One that does both has both, under
+## (`Subscription.listen`), `Native.telling` for what it is told (`Effect.tell`). One that does both has both, under
 ## the one name.
 Native := [].{
 
@@ -45,7 +45,7 @@ Native := [].{
 	telling = |{ name, write }| { name, write }
 
 	## What a listening hears: things said, any number of times; then how it ended, once, after which it
-	## hears no more. One the app stops or replaces hears no end.
+	## hears no more. One the app no longer asks for hears no end.
 	Heard(said) := [Said(said), Ended(Native.Ending)]
 
 	## How a listening ended: `Finished` when the service had no more to say, or `Broke`, with why.

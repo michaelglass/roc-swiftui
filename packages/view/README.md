@@ -62,6 +62,7 @@ drop_for_host = |_held| {}
 /// answers go nowhere.
 isolated deinit {
     for task in tasks.values { task.cancel() }
+    for task in subscribed.values { task.cancel() }
     for drop in inFlight.values { drop() }
     let pointer = held.pointer
     roc.run { Roc.programDrop(pointer) }

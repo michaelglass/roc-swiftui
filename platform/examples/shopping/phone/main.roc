@@ -11,6 +11,7 @@ import pf.Effect
 import pf.FakeHost
 import pf.Http
 import pf.Job
+import pf.Subscription
 import shared.Shopping
 import ui.Draw
 import view.View
@@ -22,7 +23,7 @@ Server : [Waiting, Answered, Unreachable(Str)]
 
 Msg : [Typed(Str), Add(Shopping.Item), Refresh, Listed(Try(List(Shopping.Item), Str))]
 
-program = { init, update, view, opening: Closed, foreground: Heard(Refresh) }
+program = { init, update, view, opening: Closed, subscriptions: |_| [Subscription.returning(Refresh)] }
 
 init : () -> (Model, List(Effect(Msg)))
 init = || ({ typed: "", items: [], server: Waiting }, [ask(ShowItems)])

@@ -47,7 +47,7 @@ expect_next "nothing in the changelogs" none 0.4.2 "$log" 's/^- fix.*\n//m' & jo
 for job in "${jobs[@]}"; do wait "$job" || failed=1; done
 jobs=()
 expect_next "a module taken away" 0.5.0 0.4.2 packages/ui/roc/main.roc 's/, UiTest\]/]/' & jobs+=($!)
-expect_next "more asked of an app's program" 0.5.0 0.4.2 platform/main.roc 's/(foreground : Foreground\(msg\),)/$1\n\t\t\ttitle : Str,/' & jobs+=($!)
+expect_next "more asked of an app's program" 0.5.0 0.4.2 platform/main.roc 's/(subscriptions : model -> List\(Subscription\(msg\)\),)/$1\n\t\t\ttitle : Str,/' & jobs+=($!)
 expect_next "a break only the changelog tells of" 0.5.0 0.4.2 "$log" 's/- fix:/- fix!:/' & jobs+=($!)
 for job in "${jobs[@]}"; do wait "$job" || failed=1; done
 exit "${failed:-0}"

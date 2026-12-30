@@ -21,7 +21,7 @@ Draw := [].{
 
 	## A SwiftUI view of the app's own, which its Swift draws (the host's `Natives`), known by
 	## `props.name` and told `props.words`. It says nothing back: what it finds out may come through
-	## a service of the app's own (`Job.listen`).
+	## a service of the app's own (`Subscription.listen`).
 	native : Ui.NativeProps -> View(msg)
 	native = |props| element("ui-native", Ui.native_attrs(props), [])
 

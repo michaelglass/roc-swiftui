@@ -5,8 +5,8 @@ app [program] { pf: platform "../../main.roc", ui: "../../../packages/ui/roc/mai
 
 import pf.Effect
 import pf.FakeHost
-import pf.Job
 import pf.Native
+import pf.Subscription
 import view.View
 import ui.Draw
 import ui.Ui
@@ -17,7 +17,7 @@ Model : [Moored, Sailing(List(Ui.Spot)), Lost(Str)]
 
 Msg : [Cast, Moor, Reached(Ui.Spot), Arrived, RanAground(Str), Sent(Ui.Spot)]
 
-program = { init, update, view, opening: Closed, foreground: Ignored }
+program = { init, update, view, opening: Closed, subscriptions }
 
 init : () -> (Model, List(Effect(Msg)))
 init = || (Moored, [])
@@ -34,11 +34,19 @@ helm = Native.telling({ name: "boat", write: |{ x, y }| "${x.to_str()},${y.to_st
 # readme: end
 
 # readme: own-listen
+## The boat is listened to while it sails: casting off starts that, and mooring stops it.
+subscriptions : Model -> List(Subscription(Msg))
+subscriptions = |model|
+	match model {
+		Sailing(_) => [Subscription.listen(boat, Places, boat_said)]
+		Moored | Lost(_) => []
+	}
+
 update : Model, Msg -> (Model, List(Effect(Msg)))
 update = |model, msg|
 	match (msg, model) {
-		(Cast, _) => (Sailing([]), [Effect.latest("boat", Job.listen(boat, Places, boat_said))])
-		(Moor, _) => (Moored, [Effect.stop("boat")])
+		(Cast, _) => (Sailing([]), [])
+		(Moor, _) => (Moored, [])
 		(Sent(place), _) => (model, [Effect.tell(helm, place)])
 		(Reached(place), Sailing(been)) => (Sailing(been.append(place).take_last(200)), [])
 		(Reached(_), _) => (model, [])
@@ -117,16 +125,17 @@ view = |model| {
 # readme: own-test
 # The boat says two places, then runs aground.
 expect {
-	sailed = |then| FakeHost.settled(update(Moored, Cast), program, [FakeHost.speech(boat, { says: ["10,20", "30,40"], then })])
-	sailed(StillListening) == Sailing([{ x: 10, y: 20 }, { x: 30, y: 40 }]) and sailed(Ended(Broke("aground"))) == Lost("aground")
+	sailed = |then| FakeHost.after(Sailing([]), program, [FakeHost.said(boat, "10,20"), FakeHost.said(boat, "30,40")].concat(then), [])
+	sailed([]) == Sailing([{ x: 10, y: 20 }, { x: 30, y: 40 }]) and sailed([FakeHost.ended(boat, Broke("aground"))]) == Lost("aground")
 }
 
 # readme: end
 
-# Casting off listens to the boat, a tap tells it where to go, and mooring stops the listening.
+# The boat is listened to only while it sails, and a tap tells it where to go.
 expect {
 	did = |model, msg| update(model, msg).1.map(FakeHost.did)
-	did(Moored, Cast) == [Started("boat")] and did(Sailing([]), Sent({ x: 200, y: -4 })) == [Told({ service: "boat", words: "200,-4" })] and did(Sailing([]), Moor) == [Stopped("boat")]
+	going = |model| FakeHost.kept_going(model, program)
+	going(Moored) == [] and going(update(Moored, Cast).0) == [Service({ to: "boat", asking: "places" })] and did(Sailing([]), Sent({ x: 200, y: -4 })) == [Told({ service: "boat", words: "200,-4" })]
 }
 
 # A tap half way across the lake and a third down is a place on it, told to the boat.

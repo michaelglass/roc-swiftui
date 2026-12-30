@@ -11,8 +11,8 @@ Model : { count : I64 }
 
 Msg : [Added(I64)]
 
-## `opening` is the files the app takes from other apps, `foreground` what it hears when the person comes back: nothing yet.
-program = { init, update, view, opening: Closed, foreground: Ignored }
+## `opening` is the files the app takes from other apps, `subscriptions` what it listens to: nothing yet.
+program = { init, update, view, opening: Closed, subscriptions: |_| [] }
 
 init : () -> (Model, List(Effect(Msg)))
 init = || ({ count: 0 }, [])

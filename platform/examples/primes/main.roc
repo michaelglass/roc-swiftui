@@ -5,7 +5,7 @@ app [program] { pf: platform "../../main.roc", view: "../../../packages/view/roc
 import pf.Effect
 import pf.FakeHost
 import pf.FileImport
-import pf.Foreground
+import pf.Subscription
 import pf.Job
 import view.View
 
@@ -19,15 +19,15 @@ Tally : { found : U64, next : U64 }
 
 Msg : [Tapped, Count, Reached(Tally), Found(U64), Stop]
 
-program = { init, update, view, opening, foreground }
+program = { init, update, view, opening, subscriptions }
 
 ## The app takes no file opened into it.
 opening : FileImport.Opening(Msg)
 opening = Closed
 
 ## Coming back to the app changes nothing.
-foreground : Foreground(Msg)
-foreground = Ignored
+subscriptions : Model -> List(Subscription(Msg))
+subscriptions = |_| []
 
 init : () -> (Model, List(Effect(Msg)))
 init = || ({ taps: 0, below: 1_000_000, primes: NotCounted }, [])

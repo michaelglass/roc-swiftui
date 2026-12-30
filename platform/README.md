@@ -16,7 +16,7 @@ a file the person picks, what the app keeps between launches, today's date, and 
   the Mac (`live/`), built only into apps that use it; `NativeService` is one the app brings itself. `Bridging.h` is
   the Swift host's bridging header.
 - `examples/`: `counter`, the smallest app; `own`, a service and a view of the app's own; `clicker`, the same drawn with `packages/ui` (the repository's README shows it); `contacts`, a list behind iOS's permission prompt,
-  with birthdays and addresses, and a file imported; `kept`, a count kept between launches; `today`, the date, asked again on each return; `primes`, long work in the background; `search`, a web search as the person types; `shopping`, an app and its server, in Roc on [basic-webserver](https://github.com/roc-lang/basic-webserver), sharing a package; `reminders`, notifications on set days; `gallery`, every element of
+  with birthdays and addresses, and a file imported; `kept`, a count kept between launches; `today`, the date, asked again on each return; `stopwatch`, a clock that goes only while it runs; `primes`, long work in the background; `search`, a web search as the person types; `shopping`, an app and its server, in Roc on [basic-webserver](https://github.com/roc-lang/basic-webserver), sharing a package; `reminders`, notifications on set days; `gallery`, every element of
   [`packages/ui`](../packages/ui/README.md). The contacts and gallery examples' `ios/build.sh`
   builds each for the iOS simulator. The counter uses only `packages/view`, which has no
   vocabulary of its own, so it writes its tags (`ui-text`, `ui-button`) by hand; an app with
@@ -29,8 +29,8 @@ Paths below are from the repository's root.
 
 1. **Give the platform `program`**: `init` and `update` return the next model and the effects to
    do; `view` draws the model; `opening` says which files the app takes when one is opened into it
-   (`Closed`: none); `foreground`, what it hears
-   when the person comes back to it (`Ignored`: nothing).
+   (`Closed`: none); `subscriptions` says what a model listens to
+   ([below](#listening-while-the-model-says-so)).
 <!-- snippet: platform/examples/counter/main.roc#header -->
 ```roc
 app [program] { pf: platform "../../main.roc", view: "../../../packages/view/roc/main.roc" }
@@ -41,15 +41,15 @@ Model : { count : I64, note : Str }
 
 Msg : [Added, Taken, Noted(Str)]
 
-program = { init, update, view, opening, foreground }
+program = { init, update, view, opening, subscriptions }
 
 ## The counter takes no file opened into it.
 opening : FileImport.Opening(Msg)
 opening = Closed
 
 ## Coming back to the app changes nothing.
-foreground : Foreground(Msg)
-foreground = Ignored
+subscriptions : Model -> List(Subscription(Msg))
+subscriptions = |_| []
 
 init : () -> (Model, List(Effect(Msg)))
 init = || ({ count: 0, note: "" }, [])
@@ -157,13 +157,13 @@ update = |model, msg|
 ```
 8. **Ask for today's date** with `Effect.today`: a real Gregorian date in the phone's time zone, its
    month and day (`Dates.Month`, `Dates.Day`) a birthday's too, so the two compare. It is only true until midnight, so ask
-   again when the person comes back: `foreground` names the message for that, which a launch, or
+   again when the person comes back: `Subscription.returning` names the message for that, which a launch, or
    Control Centre pulled over the app, does not send:
 <!-- snippet: platform/examples/today/main.roc#today -->
 ```roc
 ## The date may have changed while the person was away.
-foreground : Foreground(Msg)
-foreground = Heard(Returned)
+subscriptions : Model -> List(Subscription(Msg))
+subscriptions = |_| [Subscription.returning(Returned)]
 
 init : () -> (Model, List(Effect(Msg)))
 init = || (Asking, [Effect.today(|date| Told(date))])
@@ -191,8 +191,8 @@ update = |model, msg|
 <!-- snippet: platform/examples/reminders/main.roc#reminders -->
 ```roc
 ## The person may have turned notifications on or off while away.
-foreground : Foreground(Msg)
-foreground = Heard(Returned)
+subscriptions : Model -> List(Subscription(Msg))
+subscriptions = |_| [Subscription.returning(Returned)]
 
 init : () -> (Model, List(Effect(Msg)))
 init = || ({ cards: [ada, ben], reminders: Checking }, [Effect.check_notifications(|access| Answered(access))])
@@ -349,6 +349,37 @@ _app = State(
         info: Bundle.main.infoDictionary ?? [:], draw: screen.apply, move: screen.move))
 ```
 
+## Listening while the model says so
+
+`subscriptions` gives everything the app listens to for a model: a clock (`Subscription.every`), a service of your
+own (`Subscription.listen`), the person coming back (`Subscription.returning`). After each turn the platform starts
+what is new in the list and stops what has gone, so nothing is left going in a state that has no use for it:
+<!-- snippet: platform/examples/stopwatch/main.roc#every -->
+```roc
+## The clock goes only while the stopwatch runs: nothing starts it or stops it but the model.
+subscriptions : Model -> List(Subscription(Msg))
+subscriptions = |model|
+	match model {
+		Running(_) => [Subscription.every(Milliseconds(100), Tick)]
+		Stopped(_) => []
+	}
+
+update : Model, Msg -> (Model, List(Effect(Msg)))
+update = |model, msg|
+	match (msg, model) {
+		(Start, Stopped(tenths)) => (Running(tenths), [])
+		(Stop, Running(tenths)) => (Stopped(tenths), [])
+		(Tick, Running(tenths)) => (Running(tenths + 1), [])
+		_ => (model, [])
+	}
+```
+A test makes things happen, and only what the model subscribes to is heard:
+<!-- snippet: platform/examples/stopwatch/main.roc#every-test -->
+```roc
+expect FakeHost.after(Running(0), program, [FakeHost.passed(Milliseconds(100)), FakeHost.passed(Milliseconds(100))], []) == Running(2)
+expect FakeHost.after(Stopped(7), program, [FakeHost.passed(Milliseconds(100))], []) == Stopped(7)
+```
+
 ## A service or a view of your own
 
 For what the platform has no service for (a sensor, a camera, a connection), write one in Swift. What
@@ -365,14 +396,22 @@ helm : Native.Telling(Ui.Spot)
 helm = Native.telling({ name: "boat", write: |{ x, y }| "${x.to_str()},${y.to_str()}" })
 ```
 
-The app listens to it as a job, which it may stop or replace like any other, and tells it things:
+The app [subscribes](#listening-while-the-model-says-so) to what it says, and tells it things:
 <!-- snippet: platform/examples/own/main.roc#own-listen -->
 ```roc
+## The boat is listened to while it sails: casting off starts that, and mooring stops it.
+subscriptions : Model -> List(Subscription(Msg))
+subscriptions = |model|
+	match model {
+		Sailing(_) => [Subscription.listen(boat, Places, boat_said)]
+		Moored | Lost(_) => []
+	}
+
 update : Model, Msg -> (Model, List(Effect(Msg)))
 update = |model, msg|
 	match (msg, model) {
-		(Cast, _) => (Sailing([]), [Effect.latest("boat", Job.listen(boat, Places, boat_said))])
-		(Moor, _) => (Moored, [Effect.stop("boat")])
+		(Cast, _) => (Sailing([]), [])
+		(Moor, _) => (Moored, [])
 		(Sent(place), _) => (model, [Effect.tell(helm, place)])
 		(Reached(place), Sailing(been)) => (Sailing(been.append(place).take_last(200)), [])
 		(Reached(_), _) => (model, [])
@@ -448,8 +487,8 @@ In a test, `FakeHost` says what the service would:
 ```roc
 # The boat says two places, then runs aground.
 expect {
-	sailed = |then| FakeHost.settled(update(Moored, Cast), program, [FakeHost.speech(boat, { says: ["10,20", "30,40"], then })])
-	sailed(StillListening) == Sailing([{ x: 10, y: 20 }, { x: 30, y: 40 }]) and sailed(Ended(Broke("aground"))) == Lost("aground")
+	sailed = |then| FakeHost.after(Sailing([]), program, [FakeHost.said(boat, "10,20"), FakeHost.said(boat, "30,40")].concat(then), [])
+	sailed([]) == Sailing([{ x: 10, y: 20 }, { x: 30, y: 40 }]) and sailed([FakeHost.ended(boat, Broke("aground"))]) == Lost("aground")
 }
 ```
 

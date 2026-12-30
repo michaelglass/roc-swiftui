@@ -6,7 +6,7 @@ import pf.Dates
 import pf.Effect
 import pf.FakeHost
 import pf.FileImport
-import pf.Foreground
+import pf.Subscription
 import pf.Notifications
 import view.View
 
@@ -23,13 +23,13 @@ Msg : [
 	Typed(Notifications.Scheduler, Str),
 ]
 
-program = { init, update, view, opening, foreground }
+program = { init, update, view, opening, subscriptions }
 
 opening : FileImport.Opening(Msg)
 opening = Closed
 
-foreground : Foreground(Msg)
-foreground = Heard(Returned)
+subscriptions : Model -> List(Subscription(Msg))
+subscriptions = |_| [Subscription.returning(Returned)]
 
 init : () -> (Model, List(Effect(Msg)))
 init = || ({ set: [], stands: Waiting }, [Effect.check_notifications(|access| Answered(access))])

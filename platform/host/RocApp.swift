@@ -40,6 +40,8 @@ final class RocApp {
     /// The last effect asked for in each line: the next in it waits for it, so they are done one at a
     /// time, in the order Roc asked.
     private var last: [Line: Task<Void, Never>] = [:]
+    /// The task behind each subscription kept going, by the number Roc gave it.
+    private var subscribed: [UInt64: Task<Void, Never>] = [:]
     private var idlers: [CheckedContinuation<Void, Never>] = []
 
     /// Starts the app on `roc`, a thread with the stack the app's deepest turn needs: its first
@@ -81,6 +83,7 @@ final class RocApp {
     /// answers go nowhere.
     isolated deinit {
         for task in tasks.values { task.cancel() }
+        for task in subscribed.values { task.cancel() }
         for drop in inFlight.values { drop() }
         let pointer = held.pointer
         roc.run { Roc.programDrop(pointer) }
@@ -90,15 +93,12 @@ final class RocApp {
     /// A tap or keystroke on the node at `path`.
     func event(_ path: [UInt16], _ name: String, _ payload: [UInt8] = []) {
         let pointer = held.pointer
-        switch roc.run({ Roc.programEvent(pointer, path, name, payload) }) {
-        case .ignored(let back): held = back
-        case .turned(let turn): took(turn)
-        }
+        took(roc.run { Roc.programEvent(pointer, path, name, payload) })
     }
 
     /// Where the app's scene is, as SwiftUI says each time that changes (`scenePhase`). Active again
-    /// after the background, the person has come back, which the app hears as `program.foreground`
-    /// says. Active at launch is no return, nor is active after only inactive (Control Centre or a
+    /// after the background, the person has come back, which the app hears if it subscribes to that
+    /// (`Subscription.returning`). Active at launch is no return, nor is active after only inactive (Control Centre or a
     /// call over the app).
     func scene(_ phase: ScenePhase) {
         switch phase {
@@ -106,10 +106,7 @@ final class RocApp {
         case .active where away:
             away = false
             let pointer = held.pointer
-            switch roc.run({ Roc.programReturned(pointer) }) {
-            case .ignored(let back): held = back
-            case .turned(let turn): took(turn)
-            }
+            took(roc.run { Roc.programReturned(pointer) })
         case .active, .inactive: break
         @unknown default: break
         }
@@ -133,21 +130,25 @@ final class RocApp {
             let opened = await services.fileImport.service.open(url)
             guard let self, ended(carrier) else { return }
             let pointer = held.pointer
-            switch roc.run({ Roc.fileOpened(pointer, opened) }) {
-            case .ignored(let back): held = back
-            case .turned(let turn): took(turn)
-            }
+            took(roc.run { Roc.fileOpened(pointer, opened) })
             settled()
         }
     }
 
     /// Returns once no answer is in flight: every effect asked for so far has been answered, and
-    /// every answer's own effects too. For tests and for a host that must wait. A caller waiting
+    /// every answer's own effects too. A subscription is no answer awaited. For tests and for a host that must wait. A caller waiting
     /// here holds the app for as long as it waits, so the app cannot go while anyone waits, and
     /// its deinit has no waiter to resume.
     func idle() async {
         while !inFlight.isEmpty {
             await withCheckedContinuation { idlers.append($0) }
+        }
+    }
+
+    private func took(_ step: consuming EventStep) {
+        switch consume step {
+        case .ignored(let back): held = back
+        case .turned(let turn): took(turn)
         }
     }
 
@@ -191,8 +192,10 @@ final class RocApp {
                     let answer = await services.http.service.send(request)
                     return { app, work in app.answered(work, answer) }
                 }
-            case .listen(let asking, let place, let to, let work):
-                listen(InFlight(work), place, to: to, asking: asking)
+            case .subscribe(let id, let source):
+                subscribe(id, to: source)
+            case .unsubscribe(let id):
+                subscribed.removeValue(forKey: id)?.cancel()
             case .tell(let to, let words):
                 // No answer: nothing is in flight.
                 own[to].tell(words)
@@ -270,38 +273,45 @@ final class RocApp {
         if let line { last[line] = task }
     }
 
-    /// Listens to the app's own service `name`: each thing it says is a turn, on the model as it then
-    /// stands, and so is its end. The listening is in flight until then. If it is stopped or the app
-    /// goes first, the task is cancelled, which ends the service's stream, and `work` is dropped.
-    private func listen(_ work: InFlight<ListenWork>, _ place: Place, to name: String, asking: String) {
-        let carrier = ObjectIdentifier(work)
-        begin(carrier, place) { [roc] in roc.run(work.take()) { Roc.nativeDrop($0) } }
-        let says = own[name].listen(asking)
-        tasks[carrier] = Task { @MainActor [weak self] in
-            var ending = Native.Ending.finished
-            do {
-                for try await words in says {
-                    guard let self, inFlight[carrier] != nil else { return }
-                    said(words, to: work)
+    /// Keeps `source` going as Roc's subscription `id`: each thing it comes to is a turn, on the model as it
+    /// then stands. It holds nothing of Roc's. Once Roc has no more use for it, or the app goes, its task is
+    /// cancelled, which ends a service's stream.
+    private func subscribe(_ id: UInt64, to source: Subscription.Source) {
+        switch source {
+        case .clock(let milliseconds):
+            // At least one, so that a clock of no length leaves time for the taps.
+            let length = Duration.milliseconds(Int64(clamping: max(milliseconds, 1)))
+            subscribed[id] = Task { @MainActor [weak self] in
+                let clock = ContinuousClock()
+                var due = clock.now + length
+                while (try? await clock.sleep(until: due)) != nil {
+                    guard let self, heard(id, .passed) else { return }
+                    // From when it was due, so it does not drift; from now if the next is past too.
+                    due = max(due + length, clock.now)
                 }
-            } catch {
-                ending = .broke(error.localizedDescription)
             }
-            guard let self, ended(carrier) else { return }
-            let pointer = held.pointer
-            took(roc.run(work.take()) { Roc.nativeEnded(pointer, $0, ending) })
-            settled()
+        case .service(let asking, let to):
+            let says = own[to].listen(asking)
+            subscribed[id] = Task { @MainActor [weak self] in
+                var ending = Native.Ending.finished
+                do {
+                    for try await words in says {
+                        guard let self, heard(id, .said(words)) else { return }
+                    }
+                } catch {
+                    ending = .broke(error.localizedDescription)
+                }
+                _ = self?.heard(id, .ended(ending))
+            }
         }
     }
 
-    /// The turn of something said to a listening, whose box comes back before the turn's effects are
-    /// done: one of them may stop it.
-    private func said(_ words: String, to work: InFlight<ListenWork>) {
+    /// The turn of what subscription `id` came to. False if it was stopped, before this or by it.
+    private func heard(_ id: UInt64, _ said: SourceSaid) -> Bool {
+        guard subscribed[id] != nil else { return false }
         let pointer = held.pointer
-        let listened = roc.run(work.take()) { Roc.nativeSaid(pointer, $0, words) }
-        let turn = listened.turn
-        work.put(listened.work)
-        took(turn)
+        took(roc.run { Roc.subscriptionHeard(pointer, id, said) })
+        return subscribed[id] != nil
     }
 
     /// Runs `work` on a worker up to its next message, takes that message's turn on the model as it
@@ -445,13 +455,6 @@ private final class InFlight<Work: ~Copyable> {
     /// answer finds the app gone and takes nothing).
     func take() -> Work {
         work.take()!
-    }
-}
-
-extension InFlight where Work == ListenWork {
-    /// The box back, for the next thing said: only a listening hears more than one.
-    fileprivate func put(_ back: consuming ListenWork) {
-        work = .some(back)
     }
 }
 

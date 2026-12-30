@@ -6,7 +6,7 @@ import pf.Dates
 import pf.Effect
 import pf.FakeHost
 import pf.FileImport
-import pf.Foreground
+import pf.Subscription
 import pf.Notifications
 import view.View
 
@@ -26,7 +26,7 @@ Msg : [
 	Came(Try(Notifications.Scheduled, Notifications.Unscheduled)),
 ]
 
-program = { init, update, view, opening, foreground }
+program = { init, update, view, opening, subscriptions }
 
 ## The app takes no file opened into it.
 opening : FileImport.Opening(Msg)
@@ -34,8 +34,8 @@ opening = Closed
 
 # readme: reminders
 ## The person may have turned notifications on or off while away.
-foreground : Foreground(Msg)
-foreground = Heard(Returned)
+subscriptions : Model -> List(Subscription(Msg))
+subscriptions = |_| [Subscription.returning(Returned)]
 
 init : () -> (Model, List(Effect(Msg)))
 init = || ({ cards: [ada, ben], reminders: Checking }, [Effect.check_notifications(|access| Answered(access))])

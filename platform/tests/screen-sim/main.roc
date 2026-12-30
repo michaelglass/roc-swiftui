@@ -5,7 +5,7 @@ app [program] { pf: platform "../../main.roc", ui: "../../../packages/ui/roc/mai
 import pf.Effect
 import pf.FakeHost
 import pf.FileImport
-import pf.Foreground
+import pf.Subscription
 import view.View
 import ui.Draw
 import ui.Find
@@ -21,13 +21,13 @@ Shown : [Page, Rows({ built : Ui.Rows, count : U64 })]
 
 Msg : [AddNote, Noted(Str), Done, ToEnd, ShowRows, Built(Ui.Rows), Fewer]
 
-program = { init, update, view, opening, foreground }
+program = { init, update, view, opening, subscriptions }
 
 opening : FileImport.Opening(Msg)
 opening = Closed
 
-foreground : Foreground(Msg)
-foreground = Ignored
+subscriptions : Model -> List(Subscription(Msg))
+subscriptions = |_| []
 
 init : () -> (Model, List(Effect(Msg)))
 init = || ({ note: "", field: Absent, shown: Page }, [])

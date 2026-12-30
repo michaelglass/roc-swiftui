@@ -1,19 +1,19 @@
 ## Today's date, asked for at launch and again each time the person comes back to the app. The
-## example of the platform's dates and of `foreground`, and their test's fixture.
+## example of the platform's dates and of `Subscription.returning`, and their test's fixture.
 app [program] { pf: platform "../../main.roc", view: "../../../packages/view/roc/main.roc" }
 
 import pf.Dates
 import pf.Effect
 import pf.FakeHost
 import pf.FileImport
-import pf.Foreground
+import pf.Subscription
 import view.View
 
 Model : [Asking, Today(Dates.Date)]
 
 Msg : [Returned, Told(Dates.Date)]
 
-program = { init, update, view, opening, foreground }
+program = { init, update, view, opening, subscriptions }
 
 ## The app takes no file opened into it.
 opening : FileImport.Opening(Msg)
@@ -21,8 +21,8 @@ opening = Closed
 
 # readme: today
 ## The date may have changed while the person was away.
-foreground : Foreground(Msg)
-foreground = Heard(Returned)
+subscriptions : Model -> List(Subscription(Msg))
+subscriptions = |_| [Subscription.returning(Returned)]
 
 init : () -> (Model, List(Effect(Msg)))
 init = || (Asking, [Effect.today(|date| Told(date))])
@@ -52,4 +52,4 @@ real = |year, month, day| Dates.Date.of(year, month, day) ?? crash "today: the t
 
 expect FakeHost.settled(init(), program, [Date(real(2026, December, 31))]) == Today(real(2026, December, 31))
 # Back after midnight: the new day.
-expect FakeHost.returned(program).fold(Today(real(2026, December, 31)), |model, msg| FakeHost.settled(update(model, msg), program, [Date(real(2027, January, 1))])) == Today(real(2027, January, 1))
+expect FakeHost.after(Today(real(2026, December, 31)), program, [FakeHost.returned], [Date(real(2027, January, 1))]) == Today(real(2027, January, 1))
