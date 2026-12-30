@@ -7,6 +7,7 @@ import AddressBook
 import Dates
 import FileImport
 import Job
+import Native
 import Notifications
 import ScreenMove
 import Service
@@ -122,10 +123,10 @@ Effect(msg) :: { needs : Service.Need, asked : Effect.Asked(msg) }.{
 	stop : Str -> Effect(msg)
 	stop = |name| { needs: NoService, asked: Stop(name) }
 
-	## Tells the app's own service `to` `words`, in a form the two agree on. No
-	## answer: what the service has to say, a `Job.listen` hears.
-	tell : { to : Str, words : Str } -> Effect(msg)
-	tell = |{ to, words }| { needs: NoService, asked: Tell({ to, words }) }
+	## Tells a service of the app's own `thing`. No answer: what the service has to say, a `Job.listen`
+	## hears.
+	tell : Native.Telling(told), told -> Effect(msg)
+	tell = |service, thing| { needs: NoService, asked: Tell({ to: Native.Telling.name(service), words: Native.Telling.write(service, thing) }) }
 
 	## Focus in the field the view names `name` (`Draw.named`), which raises its keyboard. The field may
 	## come with this very turn.

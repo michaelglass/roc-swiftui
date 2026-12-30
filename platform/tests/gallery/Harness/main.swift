@@ -207,6 +207,33 @@ func run() async {
     check("nothing leaks", contacts_live_blocks() == 0, "\(contacts_live_blocks()) blocks live")
 }
 
+/// A drawing's places, read from the words Roc sends: the lowest and highest a place may be among them.
+@MainActor
+func places() {
+    let path = ViewNode.element(
+        tag: "ui-shape-path", key: "",
+        attributes: [
+            ("points", "0,-5 -9223372036854775808,9223372036854775807 12,3"), ("shape", "open"), ("color", "label"),
+            ("size", "1.5"), ("border", "solid"),
+        ], events: [], kids: [])
+    var views = RocViews()
+    views.apply(
+        [
+            .mount(
+                .element(
+                    tag: "ui-drawing", key: "", attributes: [("across", "400"), ("down", "300")], events: [],
+                    kids: [path]))
+        ], in: .top)
+    let read: [Spot] =
+        if case .drawing(_, let shapes, _) = views.root().element, case .path(let spots, _, _, _, _)? = shapes.first {
+            spots
+        } else { [] }
+    check(
+        "a drawing's places are read exactly",
+        read == [Spot(x: 0, y: -5), Spot(x: .min, y: .max), Spot(x: 12, y: 3)], "\(read)")
+}
+
 longLists()
+places()
 await run()
 exit(failures == 0 ? 0 : 1)

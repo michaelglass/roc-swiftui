@@ -20,13 +20,36 @@ FakeHost := [].{
 	## a prompt), a read, a picked file's outcome, a load, a save, today, access to
 	## notifications, what came of scheduling them. A test gives only the kinds its app asks for; a
 	## second of a kind stops the test, naming the kind.
-	Answer := [Status(AddressBook.Status), Fetched(AddressBook.Fetched), Imported(FileImport.Outcome), Loaded(Storage.Loaded), Saved(Storage.Saved), Date(Dates.Date), NotificationStatus(Notifications.Status), NotificationOutcome(Notifications.Outcome), Responded(Try(Http.Response, Http.Failure)), Native({ service : Str, says : List(Str), then : [StillListening, Ended(Native.Ending)] })]
+	Answer := [Status(AddressBook.Status), Fetched(AddressBook.Fetched), Imported(FileImport.Outcome), Loaded(Storage.Loaded), Saved(Storage.Saved), Date(Dates.Date), NotificationStatus(Notifications.Status), NotificationOutcome(Notifications.Outcome), Responded(Try(Http.Response, Http.Failure)), Native(FakeHost.Speech)]
+
+	## What a service of the app's own says (`FakeHost.speech`).
+	Speech :: { service : Str, says : List(Str), then : [StillListening, Ended(Native.Ending)] }.{
+
+		## The fake host only: whose speech it is.
+		service : FakeHost.Speech -> Str
+		service = |spoken| spoken.service
+
+		## The fake host only: the messages a listening makes of it.
+		heard : FakeHost.Speech, { said : Str -> msg, ended : Native.Ending -> msg } -> List(msg)
+		heard = |spoken, { said, ended }| {
+			words = spoken.says.map(said)
+			match spoken.then {
+				StillListening => words
+				Ended(ending) => words.append(ended(ending))
+			}
+		}
+	}
+
+	## An answer to listening to `service`: the words its Swift says, which its `read` parses as on a phone,
+	## and then its end, if it has one.
+	speech : Native.Listening(asked, said), { says : List(Str), then : [StillListening, Ended(Native.Ending)] } -> FakeHost.Answer
+	speech = |service, { says, then }| Native({ service: Native.Listening.name(service), says, then })
 
 	## Tests and the platform only (`platform/scripts/leave-unforged.sh`): the messages a host
 	## would send back for `effect`, answering every question as `answers` say: one for a
 	## question, none for an effect with no answer. A wait is over at once, and
 	## background work is Roc, so it is done here, every step heard: neither needs an answer from the test.
-	## A listening hears all its answer says at once, and then its end if it has one (`Native`, one for each service). Each answer is made from the effect it answers,
+	## A listening hears all its answer says at once, and then its end if it has one (`FakeHost.speech`, one for each service). Each answer is made from the effect it answers,
 	## so none can be for another. It stops, naming the kind, when the app asks a question `answers` has
 	## no answer for.
 	answered : Effect(msg), List(FakeHost.Answer) -> List(msg)
@@ -48,7 +71,7 @@ FakeHost := [].{
 					After({ msg, .. }) => [msg]
 					Fetch({ done, .. }) => [done(responded_in(answers))]
 					Work(work) => said_by(work, [])
-					Listen({ to, heard, .. }) => said_in(answers, to).map(heard)
+					Listen({ to, said, ended, .. }) => FakeHost.Speech.heard(speech_in(answers, to), { said, ended })
 				}
 			Stop(_) | Move(_) | Tell(_) => []
 		}
@@ -84,6 +107,23 @@ FakeHost := [].{
 			Closed => []
 			Takes(taking) => [FileImport.Taking.heard(taking, file)]
 		}
+
+	## What an effect does to a named job or to a service of the app's own.
+	Did := [Started(Str), Stopped(Str), Told({ service : Str, words : Str }), SomethingElse].{
+		is_eq : _
+	}
+
+	## Tests and the platform only (`platform/scripts/leave-unforged.sh`): the name of the job `effect`
+	## starts (`Effect.latest`) or stops, or what it tells a service, as its Swift reads it; for a test of
+	## what an update sets going.
+	did : Effect(msg) -> FakeHost.Did
+	did = |effect|
+		match Effect.asked(effect) {
+			Start({ place: Latest(name), .. }) => Started(name)
+			Stop(name) => Stopped(name)
+			Tell({ to, words }) => Told({ service: to, words })
+			_ => SomethingElse
+		}
 }
 
 ## The effects but for the jobs a later one of the same turn replaces or stops.
@@ -115,22 +155,16 @@ said_by = |work, heard|
 	}
 
 ## What the service `name` says to a listening.
-said_in : List(FakeHost.Answer), Str -> List(Native.Heard)
-said_in = |answers, name|
+speech_in : List(FakeHost.Answer), Str -> FakeHost.Speech
+speech_in = |answers, name|
 	only(
 		answers.keep_oks(
 			|answer| match answer {
-				Native({ service, says, then }) if service == name => {
-					words = says.map(|said| Said(said))
-					match then {
-						StillListening => Ok(words)
-						Ended(ending) => Ok(words.append(Ended(ending)))
-					}
-				}
+				Native(spoken) if FakeHost.Speech.service(spoken) == name => Ok(spoken)
 				_ => Err(OtherKind)
 			},
 		),
-		{ kind: "Native(${name})", question: "the app listens to its service ${name}" },
+		{ kind: "FakeHost.speech(${name})", question: "the app listens to its service ${name}" },
 	)
 
 responded_in : List(FakeHost.Answer) -> Try(Http.Response, Http.Failure)

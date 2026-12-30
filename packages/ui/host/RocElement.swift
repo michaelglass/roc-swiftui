@@ -1298,15 +1298,28 @@ struct Attributes {
     /// Unix seconds, as Roc writes an `I64`: an optional minus, then decimal digits.
     mutating func seconds(_ name: String) -> Int64 {
         let value = string(name)
-        guard let seconds = Self.signedWhole(value[...]) else { wrong(name, value) }
+        guard let seconds = Self.signedWhole(value[...].utf8) else { wrong(name, value) }
         return seconds
     }
 
-    /// An `I64` as Roc writes it: an optional minus, then decimal digits.
-    private static func signedWhole(_ text: Substring) -> Int64? {
-        let digits = text.hasPrefix("-") ? text.dropFirst() : text
-        guard !digits.isEmpty, digits.allSatisfy(\.isASCIIDigit) else { return nil }
-        return Int64(text)
+    /// An `I64` as Roc writes it: an optional minus, then decimal digits. Read by its bytes: a drawing's
+    /// places are thousands of these.
+    private static func signedWhole(_ text: Substring.UTF8View) -> Int64? {
+        let isNegative = text.first == UInt8(ascii: "-")
+        let digits = isNegative ? text.dropFirst() : text
+        guard !digits.isEmpty else { return nil }
+        var number: Int64 = 0
+        for byte in digits {
+            guard (UInt8(ascii: "0")...UInt8(ascii: "9")).contains(byte) else { return nil }
+            let digit = Int64(byte - UInt8(ascii: "0"))
+            let (tens, tooLong) = number.multipliedReportingOverflow(by: 10)
+            // Taken away for a number below zero, whose lowest has no opposite.
+            let (next, tooFar) =
+                isNegative ? tens.subtractingReportingOverflow(digit) : tens.addingReportingOverflow(digit)
+            guard !tooLong, !tooFar else { return nil }
+            number = next
+        }
+        return number
     }
 
     /// The bezel, the colours it carries, and its icon and title: a large pill may show an icon
@@ -1393,7 +1406,7 @@ struct Attributes {
     mutating func clock() -> Counting {
         let value = string("counts")
         let parts = value.split(separator: ":", maxSplits: 1, omittingEmptySubsequences: false)
-        guard parts.count == 2, let seconds = Self.signedWhole(parts[1]) else { wrong("counts", value) }
+        guard parts.count == 2, let seconds = Self.signedWhole(parts[1].utf8) else { wrong("counts", value) }
         switch parts[0] {
         case "since": return .since(seconds)
         case "until": return .until(seconds)
@@ -1512,7 +1525,7 @@ struct Attributes {
     mutating func spots() -> [Spot] {
         let value = string("points")
         if value.isEmpty { return [] }
-        return value.split(separator: " ", omittingEmptySubsequences: false).map { piece in
+        return value[...].utf8.split(separator: UInt8(ascii: " "), omittingEmptySubsequences: false).map { piece in
             guard let spot = Self.spot(piece) else { wrong("points", value) }
             return spot
         }
@@ -1521,13 +1534,13 @@ struct Attributes {
     /// The one place words are centred on, as `points`.
     mutating func spot() -> Spot {
         let value = string("points")
-        guard let spot = Self.spot(value[...]) else { wrong("points", value) }
+        guard let spot = Self.spot(value[...].utf8) else { wrong("points", value) }
         return spot
     }
 
     /// A place as Roc writes it: `x,y`.
-    private static func spot(_ text: Substring) -> Spot? {
-        let parts = text.split(separator: ",", omittingEmptySubsequences: false)
+    private static func spot(_ text: Substring.UTF8View) -> Spot? {
+        let parts = text.split(separator: UInt8(ascii: ","), omittingEmptySubsequences: false)
         guard parts.count == 2, let x = signedWhole(parts[0]), let y = signedWhole(parts[1]) else { return nil }
         return Spot(x: x, y: y)
     }
@@ -1539,7 +1552,8 @@ struct Attributes {
         if value.isEmpty { return [] }
         return value.split(separator: " ", omittingEmptySubsequences: false).map { piece in
             let parts = piece.split(separator: ":", omittingEmptySubsequences: false)
-            guard parts.count == 2, let at = Self.signedWhole(parts[0]), let number = signedPosixDouble(parts[1]) else {
+            guard parts.count == 2, let at = Self.signedWhole(parts[0].utf8), let number = signedPosixDouble(parts[1])
+            else {
                 wrong("points", value)
             }
             return ChartPoint(at: Date(unixSeconds: at), value: number)

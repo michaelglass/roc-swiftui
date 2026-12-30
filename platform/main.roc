@@ -158,7 +158,7 @@ HttpWork := { done : Try(Http.Response, Http.Failure) -> Msg }
 
 ## A listening to a service of the app's own, until it ends (`roc_native_ended`): each thing the
 ## service says (`roc_native_said`) hands the box back, for the next.
-ListenWork := { heard : Native.Heard -> Msg }
+ListenWork := { said : Str -> Msg, ended : Native.Ending -> Msg }
 
 ## A turn that something said to a listening made, and the listening, which goes on.
 Listened := { turn : Turn, work : Box(ListenWork) }
@@ -222,7 +222,7 @@ job_for_host = |job, place|
 		After({ wait, msg }) => Wait({ work: Box.box({ msg: Box.box(msg) }), milliseconds: milliseconds(wait), place })
 		Fetch({ request, done }) => Fetch({ work: Box.box({ done: done }), request, place })
 		Work(run) => InBackground({ work: Box.box({ run: run }), place })
-		Listen({ to, asking, heard: hear }) => Listen({ work: Box.box({ heard: hear }), to, asking, place })
+		Listen({ to, asking, said, ended }) => Listen({ work: Box.box({ said: said, ended: ended }), to, asking, place })
 	}
 
 place_for_host : [Alone, Latest(Str)] -> Place
@@ -332,11 +332,11 @@ http_answered_for_host! = |held, work, answer| heard!(held, (Box.unbox(work).don
 ## Something a service of the app's own said, as the message its listening makes of it. The box goes
 ## back, for the next.
 native_said_for_host! : Held, Box(ListenWork), Str => Listened
-native_said_for_host! = |held, work, words| { turn: heard!(held, (Box.unbox(work).heard)(Said(words))), work }
+native_said_for_host! = |held, work, words| { turn: heard!(held, (Box.unbox(work).said)(words)), work }
 
 ## A listening ended, as the message it makes of that.
 native_ended_for_host! : Held, Box(ListenWork), Native.Ending => Turn
-native_ended_for_host! = |held, work, ending| heard!(held, (Box.unbox(work).heard)(Ended(ending)))
+native_ended_for_host! = |held, work, ending| heard!(held, (Box.unbox(work).ended)(ending))
 
 ## What background work said, as the message it made.
 background_heard_for_host! : Held, Box(BackgroundAnswer) => Turn

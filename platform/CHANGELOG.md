@@ -7,9 +7,10 @@
   `FakeHost.answered` no longer takes the `program`. A host of your own runs `scripts/services.sh` on the archive,
   which writes `Services.live()`; the live services are in `live/`. `Services` takes each service the app
   uses as `.made(…)`. `Effect` and `Job` are opaque, so an effect always has its own service.
-- feat: bring a service of the app's own, in Swift (the host's `NativeService`): listen to it as a job
-  (`Job.listen`) and tell it things (`Effect.tell`). `Services` takes a `native`, and `FakeHost` an answer
-  `Native`.
+- feat: bring a service of the app's own, in Swift (the host's `NativeService`). `Native.listening` and
+  `Native.telling` name it and say how its text is read and written; `Job.listen` hears it and `Effect.tell` tells
+  it things, both in the app's own types. `Services` takes a `native`, and `FakeHost.speech` answers for one. In a test,
+  `FakeHost.did` says which named job an effect starts or stops, or what it tells a service.
 - feat: run on a Mac: `scripts/app.sh build-mac` and `run-mac`.
 - feat!: `view` returns a `View(msg)` (was `Tree.Node(msg)`). On the host, `TreeApp` is `RocApp`.
 - feat: make and run an app from a `main.roc` and an `Info.plist` (`scripts/app.sh`), on the ready-made

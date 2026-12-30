@@ -12,7 +12,7 @@ Job(msg) :: { needs : Service.Need, asked : Job.Asked(msg) }.{
 		After({ wait : Job.Wait, msg : msg }),
 		Fetch({ request : Http.Request, done : Try(Http.Response, Http.Failure) -> msg }),
 		Work(() -> Job.Step(msg)),
-		Listen({ to : Str, asking : Str, heard : Native.Heard -> msg }),
+		Listen({ to : Str, asking : Str, said : Str -> msg, ended : Native.Ending -> msg }),
 	]
 
 	## How long to wait.
@@ -30,12 +30,20 @@ Job(msg) :: { needs : Service.Need, asked : Job.Asked(msg) }.{
 	fetch : Http.Request, (Try(Http.Response, Http.Failure) -> msg) -> Job(msg)
 	fetch = |request, done| { needs: Needs(Service.http), asked: Fetch({ request, done }) }
 
-	## Listens to the app's own service `to`, asking it for `asking` in words the two
-	## agree on; `heard` makes a message of each thing it says, and of its end. It goes on until the
-	## service ends it or the app stops it (`Effect.latest`, `Effect.stop`), which tells the service to
-	## stop too. It needs no `Service`: the app's own Swift is in the app whatever its Roc uses.
-	listen : { to : Str, asking : Str }, (Native.Heard -> msg) -> Job(msg)
-	listen = |{ to, asking }, heard| { needs: NoService, asked: Listen({ to, asking, heard }) }
+	## Listens to a service of the app's own, asking it for `asking`; `heard` makes a message of each thing it
+	## says, and of its end. It goes on until the service ends it or the app stops it (`Effect.latest`,
+	## `Effect.stop`), which tells the service to stop too. It needs no `Service`: the app's own Swift is in
+	## the app whatever its Roc uses.
+	listen : Native.Listening(asked, said), asked, (Native.Heard(said) -> msg) -> Job(msg)
+	listen = |service, asking, heard| {
+		needs: NoService,
+		asked: Listen({
+			to: Native.Listening.name(service),
+			asking: Native.Listening.ask(service, asking),
+			said: |words| heard(Said(Native.Listening.read(service, words))),
+			ended: |ending| heard(Ended(ending)),
+		}),
+	}
 
 	## `work` run on a background thread, so taps and drawing go on meanwhile; `done` makes its
 	## answer's message. Give `work` what it needs from the model: it sees the model as it was when

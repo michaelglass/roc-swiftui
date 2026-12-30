@@ -27,7 +27,7 @@ expect_run() {
 }
 
 names=$("$lint" --names | tr '\n' ' ')
-if [ "$names" = "AddressBook.access_of AddressBook.read_of FakeHost.answered FakeHost.settled FakeHost.returned FakeHost.opened Notifications.allowed_of Notifications.scheduled_of " ]; then
+if [ "$names" = "AddressBook.access_of AddressBook.read_of FakeHost.answered FakeHost.settled FakeHost.returned FakeHost.opened FakeHost.did Notifications.allowed_of Notifications.scheduled_of " ]; then
     echo "ok   the refused functions are read from the platform's modules"
 else
     echo "FAIL the refused functions: $names"

@@ -351,28 +351,40 @@ _app = State(
 
 ## A service or a view of your own
 
-For what the platform has no service for (a sensor, a camera, a connection), write one in Swift. Roc
-listens to it by name, as a job, which it may stop or replace like any other, and tells it
-things. What passes between the two is text, in a form you pick; parse it once, where it is heard:
+For what the platform has no service for (a sensor, a camera, a connection), write one in Swift. What
+passes between it and Roc is text, in a form you pick. Say that form once for each way it goes, and the rest of
+the app has types of its own:
+<!-- snippet: platform/examples/own/main.roc#own-services -->
+```roc
+## The boat, as the app listens to it: asked for its places, it says each as `x,y`, in metres.
+boat : Native.Listening([Places], Ui.Spot)
+boat = Native.listening({ name: "boat", ask: |Places| "places", read: place_of })
+
+## The boat, as the app tells it where to go.
+helm : Native.Telling(Ui.Spot)
+helm = Native.telling({ name: "boat", write: |{ x, y }| "${x.to_str()},${y.to_str()}" })
+```
+
+The app listens to it as a job, which it may stop or replace like any other, and tells it things:
 <!-- snippet: platform/examples/own/main.roc#own-listen -->
 ```roc
 update : Model, Msg -> (Model, List(Effect(Msg)))
 update = |model, msg|
 	match (msg, model) {
-		(Cast, _) => (Sailing([]), [Effect.latest("boat", Job.listen({ to: "boat", asking: "places" }, boat_said))])
+		(Cast, _) => (Sailing([]), [Effect.latest("boat", Job.listen(boat, Places, boat_said))])
 		(Moor, _) => (Moored, [Effect.stop("boat")])
-		(Sent(place), _) => (model, [Effect.tell({ to: "boat", words: "${place.x.to_str()},${place.y.to_str()}" })])
+		(Sent(place), _) => (model, [Effect.tell(helm, place)])
 		(Reached(place), Sailing(been)) => (Sailing(been.append(place).take_last(200)), [])
 		(Reached(_), _) => (model, [])
 		(Arrived, _) => (Moored, [])
 		(RanAground(why), _) => (Lost(why), [])
 	}
 
-## What the boat says, parsed where it is heard: the rest of the app has places, not words.
-boat_said : Native.Heard -> Msg
+## What the boat says, as a message.
+boat_said : Native.Heard(Ui.Spot) -> Msg
 boat_said = |heard|
 	match heard {
-		Said(words) => Reached(place_of(words))
+		Said(place) => Reached(place)
 		Ended(Finished) => Arrived
 		Ended(Broke(why)) => RanAground(why)
 	}
@@ -436,10 +448,12 @@ In a test, `FakeHost` says what the service would:
 ```roc
 # The boat says two places, then runs aground.
 expect {
-	sailed = |then| FakeHost.settled(update(Moored, Cast), program, [Native({ service: "boat", says: ["10,20", "30,40"], then })])
+	sailed = |then| FakeHost.settled(update(Moored, Cast), program, [FakeHost.speech(boat, { says: ["10,20", "30,40"], then })])
 	sailed(StillListening) == Sailing([{ x: 10, y: 20 }, { x: 30, y: 40 }]) and sailed(Ended(Broke("aground"))) == Lost("aground")
 }
 ```
+
+`FakeHost.did` says which named job an update starts or stops, and what it tells a service.
 What Roc can draw itself needs no Swift: `Draw.drawing` draws shapes on a plan in units of your own.
 <!-- snippet: platform/examples/own/main.roc#drawing -->
 ```roc
