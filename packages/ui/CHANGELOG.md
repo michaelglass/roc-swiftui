@@ -5,6 +5,7 @@
 - feat: views over one that reaches the screen's edges (`Draw.layered`), and a box that blurs what is behind it
   (`backdrop: Frosted`).
 - feat: a `Regular` pill fills its frame when its width is `Fill`, so pills share a row evenly.
+- perf: taking out or putting in many rows takes work in step with the list's length, not with its square.
 
 ## 0.1.0
 

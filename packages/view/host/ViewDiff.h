@@ -15,7 +15,7 @@
 
 /// What a diff did: nodes compared, lists skipped as one allocation, and the ops written by kind.
 typedef struct {
-    uint32_t visited, same_lists, texts, attrs, listens, inserted, removed, replaced;
+    uint32_t visited, same_lists, texts, attrs, listens, inserted, removed, replaced, ordered;
 } ViewDiffCounts;
 
 /// The patches that make `old` into `new_` (all of `new_` mounted when `old` is NULL), written to

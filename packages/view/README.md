@@ -17,6 +17,7 @@ The package knows no element or attribute name. Which tags mean what is a vocabu
 - `scripts/ios-archive.sh <macOS archive> <iOS archive>`: makes a Roc archive linkable for iOS.
 - `examples/memo`: the memo's example, on a platform of its own.
 - `tests/memo`: the memo's tests, on a fixture app and platform, with the mistakes they catch.
+- `tests/lists`: random lists made into one another, and how the work grows with a list.
 
 Paths below are from the repository's root. The examples are on the generic platform,
 [`platform/`](../../platform/README.md).
@@ -136,5 +137,7 @@ func turn() -> (shown: String, turned: Memo.Turned) {
 - `mise run platform-test`: the generic platform's examples, which build this package's C diff
   and patch reader and check them against Roc's own bytes; the memo example; and the memo's tests
   (`packages/view/tests/memo`), with each mistake a platform could make written in its
-  `mistakes/`, which must fail there.
+  `mistakes/`, which must fail there. Also `packages/view/tests/lists`: Roc's diff and the C one agree on
+  thousands of random lists, a row in both lists is never rebuilt, and four times the rows take about
+  four times the work (counted in processor instructions, so a busy Mac doesn't matter).
 - `mise run ios-archive-test`: `scripts/ios-archive.sh`.

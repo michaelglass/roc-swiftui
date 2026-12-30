@@ -100,7 +100,12 @@ page = |model|
 field : Model -> List(View(Msg))
 field = |model|
 	match model.field {
-		There => [Draw.named("note", Draw.text_area(model.note, { test_id: TestId("note") }, |note| Noted(note)))]
+		There => {
+			note = View.keyed_one("note", Draw.named("note", Draw.text_area(model.note, { test_id: TestId("note") }, |typed| Noted(typed))))
+			other = View.keyed_one("other", Draw.text("Another row", { test_id: TestId("other") }))
+			# A "!" sends the note's row below the other, in the middle of the typing.
+			if (model.note.contains("!")) [other, note] else [note, other]
+		}
 		Absent => []
 	}
 

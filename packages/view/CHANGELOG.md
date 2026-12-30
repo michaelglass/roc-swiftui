@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- fix: rows that change order are moved, not rebuilt, so each keeps its focus and its scroll place. A host that
+  reads patches itself has one more to apply: `ViewPatch.order`.
+- perf: comparing two long lists takes work in step with their length, not with its square.
+
 ## 0.1.0
 
 - feat!: `Tree` is `View`: `Tree.Node(msg)` is `View(msg)`, `Tree.keyed` is `View.keyed`, and so on;

@@ -17,8 +17,9 @@ final class Shown {
         for patch in ViewPatch.parse(bytes) {
             switch patch {
             case .mount(let view): root = view
-            case .insert(let path, let view): root = root.map { edited($0, path, inserting: view) }
-            case .remove(let path): root = root.map { edited($0, path, inserting: nil) }
+            case .insert(let path, let view): root = root.map { edited($0, path) { $0.insert(view, at: $1) } }
+            case .remove(let path): root = root.map { edited($0, path) { $0.remove(at: $1) } }
+            case .order(let path, let from): root = root.map { edited($0, path) { $0.reorder(from: $1, from) } }
             case .replace(let path, let view): root = root.map { replaced($0, path) { _ in view } }
             case .setText(let path, let words): root = root.map { replaced($0, path) { _ in .text(words) } }
             case .setAttribute, .removeAttribute, .setEvents: break
@@ -45,12 +46,12 @@ final class Shown {
         return .element(tag: tag, key: key, attributes: attributes, events: events, kids: kids)
     }
 
-    /// The node at `path`'s parent, with a child inserted at the path's last index, or removed.
-    private func edited(_ node: ViewNode, _ path: [Int], inserting child: ViewNode?) -> ViewNode {
+    /// `node` with the children of `path`'s parent changed at the path's last index.
+    private func edited(_ node: ViewNode, _ path: [Int], _ change: (inout [ViewNode], Int) -> Void) -> ViewNode {
         replaced(node, Array(path.dropLast())) { parent in
             guard case .element(let tag, let key, let attributes, let events, var kids) = parent, let at = path.last
-            else { fatalError("an insert or remove at \(path)") }
-            if let child { kids.insert(child, at: at) } else { kids.remove(at: at) }
+            else { fatalError("no list of children at \(path)") }
+            change(&kids, at)
             return .element(tag: tag, key: key, attributes: attributes, events: events, kids: kids)
         }
     }

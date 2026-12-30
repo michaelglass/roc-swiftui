@@ -14,7 +14,7 @@
 // The tags of `View`, numbered as Roc numbers them (by name). A host's tests that hold
 // the C diff's bytes against `View.diff`'s fail if these move.
 enum { NODE_ELEMENT = 0, NODE_TEXT = 1 };
-enum { OP_MOUNT = 1, OP_INSERT = 2, OP_REMOVE = 3, OP_REPLACE = 4, OP_SET_ATTR = 5, OP_REMOVE_ATTR = 6, OP_SET_TEXT = 7, OP_SET_LISTENS = 8 };
+enum { OP_MOUNT = 1, OP_INSERT = 2, OP_REMOVE = 3, OP_REPLACE = 4, OP_SET_ATTR = 5, OP_REMOVE_ATTR = 6, OP_SET_TEXT = 7, OP_SET_LISTENS = 8, OP_ORDER = 9 };
 
 typedef struct {
     uint8_t *out;
@@ -47,6 +47,10 @@ static void u32(Writer *w, uint32_t v) {
     uint8_t b[4] = {(uint8_t)v, (uint8_t)(v >> 8), (uint8_t)(v >> 16), (uint8_t)(v >> 24)};
     raw(w, b, 4);
 }
+static void u16(Writer *w, uint16_t v) {
+    uint8_t b[2] = {(uint8_t)v, (uint8_t)(v >> 8)};
+    raw(w, b, 2);
+}
 static void str(Writer *w, const RocStr *s) {
     size_t n = str_len(s);
     u32(w, (uint32_t)n);
@@ -56,14 +60,8 @@ static void str(Writer *w, const RocStr *s) {
 static void op(Writer *w, uint8_t kind, long last) {
     u8(w, kind);
     u8(w, (uint8_t)(w->depth + (last >= 0)));
-    for (uint8_t i = 0; i < w->depth; i++) {
-        uint8_t b[2] = {(uint8_t)w->path[i], (uint8_t)(w->path[i] >> 8)};
-        raw(w, b, 2);
-    }
-    if (last >= 0) {
-        uint8_t b[2] = {(uint8_t)last, (uint8_t)(last >> 8)};
-        raw(w, b, 2);
-    }
+    for (uint8_t i = 0; i < w->depth; i++) u16(w, w->path[i]);
+    if (last >= 0) u16(w, (uint16_t)last);
 }
 
 static const Roc_RocView *kids_of(const Roc_RocView_Element *e) { return (const Roc_RocView *)e->kids.elements; }
@@ -167,50 +165,98 @@ static void replace_at(Writer *w, size_t index, const Roc_RocView *b) {
     subtree(w, b);
 }
 
-// Whether a list's nodes are all different nodes (no tag and key twice, no two texts).
-static int distinct(const Roc_RocView *xs, size_t n) {
-    for (size_t i = 0; i < n; i++)
-        for (size_t j = i + 1; j < n; j++)
-            if (same_kind(xs + i, xs + j)) {
-                // A key given twice is a mistake in the view: fail a debug build. (Untagged
-                // siblings repeat their identity legitimately, and are matched by position.)
-                assert(xs[i].discriminant == NODE_TEXT || str_len(&xs[i].payload.Element.key) == 0);
-                return 0;
-            }
+// A list's nodes by tag and key, so that finding one takes the same time however long the list.
+typedef struct {
+    const Roc_RocView *nodes;
+    uint32_t *slots;  // A node's index plus one, or 0 where there is none.
+    size_t mask;
+} Places;
+
+static uint64_t hash_str(uint64_t h, const RocStr *s) {
+    const uint8_t *b = str_bytes(s);
+    for (size_t i = 0, n = str_len(s); i < n; i++) h = (h ^ b[i]) * 0x100000001b3ull;
+    return (h ^ 0xff) * 0x100000001b3ull;
+}
+// The slot that holds the node like `like`, or the empty one where it would go.
+static uint32_t *slot_of(const Places *in, const Roc_RocView *like) {
+    uint64_t h = 0xcbf29ce484222325ull;
+    if (like->discriminant != NODE_TEXT) h = hash_str(hash_str(h, &like->payload.Element.tag), &like->payload.Element.key);
+    size_t at = (size_t)(h ^ (h >> 32)) & in->mask;
+    while (in->slots[at] && !same_kind(in->nodes + in->slots[at] - 1, like)) at = (at + 1) & in->mask;
+    return in->slots + at;
+}
+static long index_like(const Places *in, const Roc_RocView *like) { return (long)*slot_of(in, like) - 1; }
+
+static void *zeroed(size_t n, size_t size) {
+    void *made = calloc(n ? n : 1, size);
+    if (!made) abort();
+    return made;
+}
+
+// Fills `in` with `xs` (its slots to be freed): whether they are all different nodes (no tag and
+// key twice, no two texts).
+static int distinct(Places *in, const Roc_RocView *xs, size_t n) {
+    size_t slots = 4;
+    while (slots < 2 * n) slots *= 2;
+    *in = (Places){.nodes = xs, .slots = zeroed(slots, sizeof(uint32_t)), .mask = slots - 1};
+    for (size_t i = 0; i < n; i++) {
+        uint32_t *slot = slot_of(in, xs + i);
+        if (*slot) {
+            // A key given twice is a mistake in the view: fail a debug build. (Untagged
+            // siblings repeat their identity legitimately, and are matched by position.)
+            assert(xs[i].discriminant == NODE_TEXT || str_len(&xs[i].payload.Element.key) == 0);
+            return 0;
+        }
+        *slot = (uint32_t)i + 1;
+    }
     return 1;
 }
-static long index_like(const Roc_RocView *xs, size_t n, const Roc_RocView *like) {
-    for (size_t i = 0; i < n; i++)
-        if (same_kind(xs + i, like)) return (long)i;
-    return -1;
+
+// Keyed: the nodes gone are removed, those that stay are put in their new order, then each new
+// one is inserted and each that stayed is compared, first to last.
+static void keyed(Writer *w, size_t p, const Places *olds, size_t n, const Places *news, size_t m) {
+    const Roc_RocView *a = olds->nodes, *b = news->nodes;
+    // Where each node that stays is, once the others are gone.
+    uint16_t *left = zeroed(n, sizeof *left), *order = zeroed(m, sizeof *order);
+    size_t stay = 0, k = 0;
+    for (size_t i = 0; i < n; i++) {
+        left[i] = (uint16_t)stay;
+        stay += index_like(news, a + i) >= 0;
+    }
+    for (size_t i = n; i-- > 0;)
+        if (index_like(news, a + i) < 0) remove_at(w, p + i);
+    int moved = 0;
+    for (size_t j = 0; j < m; j++) {
+        long i = index_like(olds, b + j);
+        if (i < 0) continue;
+        moved |= left[i] != k;
+        order[k++] = left[i];
+    }
+    if (moved) {
+        w->counts->ordered++;
+        op(w, OP_ORDER, (long)p);
+        u32(w, (uint32_t)k);
+        for (size_t i = 0; i < k; i++) u16(w, order[i]);
+    }
+    for (size_t j = 0; j < m; j++) {
+        long i = index_like(olds, b + j);
+        if (i < 0) insert_at(w, p + j, b + j);
+        else compare_at(w, p + j, a + i, b + j);
+    }
+    free(left);
+    free(order);
 }
 
 // The children between the common prefix and suffix: `a` (old, `n`) and `b` (new, `m`), both
 // starting at index `p` of the node at the writer's path.
 static void middle(Writer *w, size_t p, const Roc_RocView *a, size_t n, const Roc_RocView *b, size_t m) {
-    if (distinct(a, n) && distinct(b, m)) {
-        // Keyed: the nodes in both keep their order, or the whole middle is replaced.
-        long last = -1;
-        int ordered = 1;
-        for (size_t j = 0; j < m && ordered; j++) {
-            long i = index_like(a, n, b + j);
-            if (i >= 0) { ordered = i > last; last = i; }
-        }
-        if (!ordered) {
-            w->counts->replaced++;
-            for (size_t i = n; i-- > 0;) remove_at(w, p + i);
-            for (size_t j = 0; j < m; j++) insert_at(w, p + j, b + j);
-            return;
-        }
-        for (size_t i = n; i-- > 0;)
-            if (index_like(b, m, a + i) < 0) remove_at(w, p + i);
-        for (size_t j = 0; j < m; j++) {
-            long i = index_like(a, n, b + j);
-            if (i < 0) insert_at(w, p + j, b + j);
-            else compare_at(w, p + j, a + i, b + j);
-        }
-        return;
-    }
+    if (n == 0 && m == 0) return;
+    Places olds = {0}, news = {0};
+    int is_keyed = distinct(&olds, a, n) && distinct(&news, b, m);
+    if (is_keyed) keyed(w, p, &olds, n, &news, m);
+    free(olds.slots);
+    free(news.slots);
+    if (is_keyed) return;
     // By position.
     size_t k = n < m ? n : m;
     for (size_t i = 0; i < k; i++) {

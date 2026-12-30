@@ -43,6 +43,9 @@ enum ViewPatch: Equatable, Sendable {
     case setText([Int], String)
     /// Every event the element at the path listens for.
     case setEvents([Int], [String])
+    /// The children from the path's on, as many as the list, put in a new order: each given by
+    /// where it was, counted from the path's.
+    case order([Int], [Int])
 
     /// The ops `bytes` hold, in order.
     static func parse(_ bytes: [UInt8]) -> [ViewPatch] {
@@ -50,6 +53,17 @@ enum ViewPatch: Equatable, Sendable {
         var ops: [ViewPatch] = []
         while !reader.atEnd { ops.append(reader.op()) }
         return ops
+    }
+}
+
+extension Array {
+    /// The elements from `start` on, as many as `from`, put in a new order: each given by where
+    /// it was, counted from `start`.
+    mutating func reorder(from start: Int, _ from: [Int]) {
+        let end = start + from.count
+        guard end <= count, Set(from) == Set(0..<from.count) else { fatalError("a view patch's order \(from)") }
+        let were = self[start..<end]
+        replaceSubrange(start..<end, with: from.map { were[start + $0] })
     }
 }
 
@@ -113,6 +127,7 @@ private struct PatchReader {
         case 6: return .removeAttribute(path, name: text())
         case 7: return .setText(path, text())
         case 8: return .setEvents(path, (0..<u32()).map { _ in text() })
+        case 9: return .order(path, (0..<u32()).map { _ in u16() })
         default: fatalError("a view patch of kind \(kind)")
         }
     }

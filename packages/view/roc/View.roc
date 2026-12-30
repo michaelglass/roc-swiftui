@@ -15,6 +15,8 @@
 ##   path; 3 Remove: the child at the path; 4 Replace(subtree): the node at the path, anew;
 ##   5 SetAttr(name, value); 6 RemoveAttr(name); 7 SetText(text): a text node's words;
 ##   8 SetListens(count:u32, events): the events the element hears;
+##   9 Order(count:u32, from:u16[count]): the `count` children from the path's on, in a new order,
+##   each given by where it was, counted from the path's;
 ## - a subtree is written root first: an element is `0`, its tag, its key, `count:u32` and each
 ##   attribute's name and value, `count:u32` and each event, `count:u32` and each child; a text
 ##   is `1` and its words; a text is `length:u32` and its UTF-8 bytes; integers little-endian.
@@ -232,7 +234,9 @@ compared_kids = |out, path, xs, ys| {
 		$out = compared($out, path.append((n - 1 - $i).to_u16_wrap()), at_index(xs, n - 1 - $i), at_index(ys, m - 1 - $i))
 		$i = $i + 1
 	}
-	$out = middled($out, path, $p, xs.sublist({ start: $p, len: n - $p - $q }), ys.sublist({ start: $p, len: m - $p - $q }))
+	if $p + $q < n or $p + $q < m {
+		$out = middled($out, path, $p, xs.sublist({ start: $p, len: n - $p - $q }), ys.sublist({ start: $p, len: m - $p - $q }))
+	}
 	var $k = $p
 	while $k > 0 {
 		$k = $k - 1
@@ -245,18 +249,17 @@ compared_kids = |out, path, xs, ys| {
 at_index : List(View(msg)), U64 -> View(msg)
 at_index = |nodes, i| nodes.get(i) ?? crash "internal: a child index past its list"
 
-## Whether a list's nodes are all different nodes.
-distinct : List(View(msg)) -> Bool
-distinct = |nodes|
-	nodes.map_with_index(|node, i| (node, i)).all(|(node, i)| !nodes.drop_first(i + 1).any(|other| same_kind(node, other)))
-
-## Where a node like `like` is in `nodes`.
-index_like : List(View(msg)), View(msg) -> [Found(U64), Absent]
-index_like = |nodes, like|
-	match nodes.find_first_index(|node| same_kind(node, like)) {
-		Ok(i) => Found(i)
-		Err(_) => Absent
+## What tells a node from its siblings: a text is like any other, an element has its tag and key.
+name_of : View(msg) -> [Words, Named(Str, Str)]
+name_of = |node|
+	match node {
+		Text(_) => Words
+		Element({ tag, key, .. }) => Named(tag, key)
 	}
+
+## Where each of `nodes` is, by its name: as many as the nodes when they are all different.
+places : List(View(msg)) -> Dict([Words, Named(Str, Str)], U64)
+places = |nodes| nodes.map_with_index(|node, i| (node, i)).fold(Dict.empty(), |so_far, (node, i)| so_far.insert(name_of(node), i))
 
 ## The ops for the children between the common prefix and suffix, `a` (old) and `b` (new),
 ## both from index `p`, as the C diff writes them.
@@ -267,37 +270,37 @@ middled = |out, path, p, a, b| {
 	at = |i| path.append((p + i).to_u16_wrap())
 	removed = |so_far, i| op_at(so_far, 3, at(i))
 	inserted = |so_far, j, node| written(op_at(so_far, 2, at(j)), node)
-	if distinct(a) and distinct(b) {
-		found = b.map(|node| index_like(a, node))
-		kept = found.join_map(
-			|f|
-				match f {
-					Found(i) => [i]
-					Absent => []
+	olds = places(a)
+	news = places(b)
+	if olds.len() == n and news.len() == m {
+		stays = a.map(|node| news.contains(name_of(node)))
+		gone = downfrom(0, n).fold(out, |so_far, i| if (stays.get(i) ?? Bool.False) so_far else removed(so_far, i))
+		# Where each node that stays is, once the others are gone.
+		left = stays.fold(
+			{ at: List.with_capacity(n), next: 0 },
+			|so_far, stay| { at: so_far.at.append(so_far.next), next: if (stay) so_far.next + 1 else so_far.next },
+		)
+		order = b.join_map(
+			|node|
+				match olds.get(name_of(node)) {
+					Ok(i) => [left.at.get(i) ?? 0]
+					Err(_) => []
 				},
 		)
-		ordered = kept.map_with_index(|i, k| (i, k)).all(|(i, k)| k == 0 or (kept.get(k - 1) ?? 0) < i)
-		if !ordered {
-			gone = downfrom(0, n).fold(out, removed)
-			b.map_with_index(|node, j| (node, j)).fold(gone, |so_far, (node, j)| inserted(so_far, j, node))
-		} else {
-			gone = downfrom(0, n).fold(
-				out,
-				|so_far, i|
-					match index_like(b, at_index(a, i)) {
-						Found(_) => so_far
-						Absent => removed(so_far, i)
-					},
-			)
-			b.map_with_index(|node, j| (node, j)).fold(
-				gone,
-				|so_far, (node, j)|
-					match index_like(a, node) {
-						Found(i) => compared(so_far, at(j), at_index(a, i), node)
-						Absent => inserted(so_far, j, node)
-					},
-			)
-		}
+		moved =
+			if order.map_with_index(|was, i| was == i).all(|same| same) {
+				gone
+			} else {
+				order.fold(counted(op_at(gone, 9, at(0)), order.len()), |so_far, was| so_far.concat([was.to_u8_wrap(), was.shr_wrap(8).to_u8_wrap()]))
+			}
+		b.map_with_index(|node, j| (node, j)).fold(
+			moved,
+			|so_far, (node, j)|
+				match olds.get(name_of(node)) {
+					Ok(i) => compared(so_far, at(j), at_index(a, i), node)
+					Err(_) => inserted(so_far, j, node)
+				},
+		)
 	} else {
 		k = if (n < m) n else m
 		paired = upto(0, k).fold(

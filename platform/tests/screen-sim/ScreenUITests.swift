@@ -42,6 +42,26 @@ final class ScreenUITests: XCTestCase {
         XCTAssertEqual(XCTWaiter.wait(for: [again], timeout: 5), .completed)
     }
 
+    /// A field whose row moves under the typing keeps focus: what is typed next still lands in it.
+    @MainActor
+    func testMovedRow() {
+        let app = launched()
+        app.buttons["add"].tap()
+        let note = app.descendants(matching: .any)["note"].firstMatch
+        let other = app.staticTexts["other"]
+        XCTAssertTrue(note.waitForExistence(timeout: 5))
+        let focused = expectation(for: NSPredicate(format: "hasKeyboardFocus == true"), evaluatedWith: note)
+        XCTAssertEqual(XCTWaiter.wait(for: [focused], timeout: 5), .completed)
+        XCTAssertLessThan(note.frame.minY, other.frame.minY)
+        app.typeText("up!")
+        let moved = expectation(
+            for: NSPredicate { _, _ in MainActor.assumeIsolated { note.frame.minY > other.frame.minY } },
+            evaluatedWith: nil)
+        XCTAssertEqual(XCTWaiter.wait(for: [moved], timeout: 5), .completed, app.debugDescription)
+        app.typeText("down")
+        XCTAssertEqual(note.value as? String, "up!down")
+    }
+
     /// The end of a long page comes into view.
     @MainActor
     func testScrollTo() {

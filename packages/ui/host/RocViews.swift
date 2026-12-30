@@ -127,12 +127,15 @@ struct RocViews {
         parents[key] = parent
     }
 
-    /// Takes `key`, a node of a view drawn in a slot, out of its parent, and forgets it and
-    /// everything in it.
-    private mutating func remove(_ key: Key) {
-        guard let parent = parents.removeValue(forKey: key) else { Self.fatal("\(key) is not placed") }
-        updateElement(parent) { $0.children.removeAll { $0 == key } }
-        forget(key)
+    /// Takes the child of `parent` at `index` out, and forgets it and everything in it.
+    private mutating func remove(_ index: Int, of parent: Key) {
+        var out: Key?
+        updateElement(parent) { element in
+            if element.children.indices.contains(index) { out = element.children.remove(at: index) }
+        }
+        guard let out else { Self.fatal("a view patch removing past the end of \(parent)") }
+        parents[out] = nil
+        forget(out)
     }
 
     private mutating func forget(_ key: Key) {
@@ -168,6 +171,8 @@ struct RocViews {
 
     private mutating func updateElement(_ key: Key, _ change: (inout Element) -> Void) {
         guard case .element(var element) = nodes[key] else { Self.fatal("\(key) is not an element") }
+        // Its node lets go of it first, so a long list of children is changed in place, not copied.
+        nodes[key] = .text("")
         change(&element)
         nodes[key] = .element(element)
         changed(key)
@@ -218,7 +223,11 @@ extension RocViews {
                 updateElement(parent) { $0.children.insert(made, at: index) }
                 parents[made] = parent
             case .remove(let path):
-                remove(node(at: path, in: target))
+                let (parent, index) = parentOf(path, in: target)
+                remove(index, of: parent)
+            case .order(let path, let from):
+                let (parent, index) = parentOf(path, in: target)
+                updateElement(parent) { $0.children.reorder(from: index, from) }
             case .replace(let path, let subtree) where path.isEmpty:
                 // The view's root replaced: the new view is placed where the old one was.
                 guard let old = viewRoots[target] else { Self.fatal("a view patch with no view in \(target)") }
@@ -231,11 +240,8 @@ extension RocViews {
                 if case .inside(let slot) = place { append(made, to: slot) }
                 viewRoots[target] = made
             case .replace(let path, let subtree):
-                let old = node(at: path, in: target)
-                guard let parent = parents[old], case .element(let element) = nodes[parent],
-                    let index = element.children.firstIndex(of: old)
-                else { Self.fatal("\(old) is not placed") }
-                remove(old)
+                let (parent, index) = parentOf(path, in: target)
+                remove(index, of: parent)
                 let made = make(subtree, in: target)
                 updateElement(parent) { $0.children.insert(made, at: index) }
                 parents[made] = parent
