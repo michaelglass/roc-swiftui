@@ -84,10 +84,10 @@ own_files() {
 # the live services in `work`, then its own. An app with slots, or services and views, of its own (Slots.swift,
 # Natives.swift) has them in place of the ready-made ones, which have one slot at the top, and none.
 swift_files() {
-    local own
+    local own view_swift
+    source "$root/packages/view/scripts/host-swift.sh"
     own=$(own_files "$1" "$2")
-    printf '%s\n' "$root/packages/view/host/ViewPatch.swift" "$root/packages/view/host/LazyParts.swift" "$root/packages/view/host/RocThread.swift" \
-        "$3"/services/*.swift "$root"/platform/host/*.swift "$root"/packages/ui/host/*.swift "$root/platform/ios/ReadyApp.swift"
+    printf '%s\n' "${view_swift[@]}" "$3"/services/*.swift "$root"/platform/host/*.swift "$root"/packages/ui/host/*.swift "$root/platform/ios/ReadyApp.swift"
     grep -q '/Slots\.swift$' <<< "$own" || echo "$root/platform/ios/ReadySlot.swift"
     grep -q '/Natives\.swift$' <<< "$own" || echo "$root/platform/ios/ReadyNatives.swift"
     if [ -n "$own" ]; then printf '%s\n' "$own"; fi
@@ -172,18 +172,22 @@ needs_xcode() { xcrun --sdk macosx --show-sdk-path > /dev/null 2>&1 || stop "$1 
 # `ready_mac folder work app`: the program and Info.plist of a Mac app in the bundle `app`, by Roc alone, from
 # the Swift this release carries. That Swift has every service, so the Info.plist says which ones the app's Roc uses.
 ready_mac() {
-    local folder=$1 work=$2 app=$3 name at=0
-    roc build --opt=dev --target=arm64mac --output="$work/app.a" "$folder/main.roc" > /dev/null
-    /usr/libexec/PlistBuddy -c "Delete RocServices" "$app/Contents/Info.plist" > /dev/null 2>&1 || true
-    /usr/libexec/PlistBuddy -c "Add RocServices array" "$app/Contents/Info.plist"
-    while IFS= read -r name; do
-        [ -n "$name" ] || continue
-        /usr/libexec/PlistBuddy -c "Add RocServices:$at string $(perl -pe 's/^(.)/\l$1/' <<< "$name")" "$app/Contents/Info.plist"
-        at=$((at + 1))
-    done <<< "$(bash "$root/scripts/services.sh" names "$work/app.a")"
+    local folder=$1 work=$2 app=$3 names archive program
+    roc build --opt=dev --target=arm64mac --output="$work/app.a" "$folder/main.roc" > /dev/null & archive=$!
     # The same platform, whose Mac app is a program instead of an archive.
     roc build --opt=dev --target=arm64mac --replace-dep "${PLATFORM_URL:?}" "$root/mac.roc" \
-        --output="$work/program" "$folder/main.roc" > /dev/null
+        --output="$work/program" "$folder/main.roc" > "$work/program.log" 2>&1 & program=$!
+    # An app that does not build says so once.
+    if ! wait "$archive"; then
+        wait "$program" || true
+        exit 1
+    fi
+    wait "$program" || {
+        cat "$work/program.log" >&2
+        exit 1
+    }
+    names=$(bash "$root/scripts/services.sh" names "$work/app.a" | perl -e 'chomp(my @n = <>); print "[", join(",", map { "\"\l$_\"" } @n), "]"')
+    plutil -replace RocServices -json "$names" "$app/Contents/Info.plist"
     made_for "$work/program"
     mv "$work/program" "$app/Contents/MacOS/$(plist "$app/Contents" CFBundleExecutable)"
 }
@@ -237,8 +241,7 @@ build_mac() {
     if [ -f "$folder/AppIcon.icns" ]; then
         mkdir -p "$app/Contents/Resources"
         cp "$folder/AppIcon.icns" "$app/Contents/Resources/AppIcon.icns"
-        /usr/libexec/PlistBuddy -c "Delete CFBundleIconFile" "$app/Contents/Info.plist" 2> /dev/null || true
-        /usr/libexec/PlistBuddy -c "Add CFBundleIconFile string AppIcon" "$app/Contents/Info.plist"
+        plutil -replace CFBundleIconFile -string AppIcon "$app/Contents/Info.plist"
     fi
     if [ -f "$root/mac.roc" ] && [ "${OPT:-dev}" = dev ] && [ -z "$(own_files "$folder" mac)" ]; then
         ready_mac "$folder" "$work" "$app"

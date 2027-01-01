@@ -20,6 +20,7 @@ targetTemplates:
     sources:
       - path: WORK/RocGlue.swift
       - path: WORK/Runtime.c
+      # As packages/view/scripts/host-swift.sh lists them.
       - path: ROOT/packages/view/host/ViewPatch.swift
       - path: ROOT/packages/view/host/LazyParts.swift
       - path: ROOT/packages/view/host/RocThread.swift

@@ -22,12 +22,13 @@ roc glue "$root/glue/SwiftGlue.roc" "$work" "$root/platform/main.roc" > /dev/nul
 # An app to link once, to see what the two halves ask of macOS.
 roc build --opt=dev --target=arm64mac --output="$work/app.a" "$root/platform/template/main.roc" > /dev/null & app=$!
 wait "$glue"
-wait "$app"
 for file in packages/view/runtime/Runtime packages/view/host/ViewDiff; do
     clang -c -O2 -target "$target" -isysroot "$sdk" -I "$work" "$root/$file.c" -o "$work/$(basename "$file").o"
 done
-swift=("$root"/packages/view/host/{ViewPatch,LazyParts,RocThread}.swift "$root"/platform/{host,live,mac,ios}/*.swift
-    "$root"/packages/ui/host/*.swift)
+source "$root/packages/view/scripts/host-swift.sh"
+bash "$root/scripts/services.sh" ready "$work/ReadyServices.swift"
+swift=("${view_swift[@]}" "$root"/platform/{host,live,mac,ios}/*.swift "$root"/packages/ui/host/*.swift
+    "$work/ReadyServices.swift")
 # The Swift names no library for the linker (`-disable-all-autolinking`): links.s names those there are stubs of.
 swiftc -c -wmo -O -D DEBUG -module-name RocSwiftUIApp -swift-version 6 -parse-as-library -Xfrontend -disable-all-autolinking \
     -target "$target" -sdk "$sdk" -import-objc-header "$root/platform/host/Bridging.h" -I "$work" -I "$root/packages/view/host" \
@@ -53,6 +54,7 @@ frameworks=()
 for name in $imported; do
     if [ -d "$sdk/System/Library/Frameworks/$name.framework" ]; then frameworks+=(-framework "$name"); fi
 done
+wait "$app"
 libraries=()
 for file in "$sdk"/usr/lib/swift/libswift*.tbd; do
     file=$(basename "$file" .tbd)
