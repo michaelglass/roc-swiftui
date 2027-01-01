@@ -234,7 +234,8 @@ func places() {
                     kids: [path]))
         ], in: .top)
     let read: [Spot] =
-        if case .drawing(_, let shapes, _) = views.root().element, case .path(let spots, _, _, _, _)? = shapes.first {
+        if case .drawing(_, let shapes, _, _) = views.root().element, case .path(let spots, _, _, _, _)? = shapes.first
+        {
             spots
         } else { [] }
     check(

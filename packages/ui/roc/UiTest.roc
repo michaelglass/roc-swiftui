@@ -29,6 +29,9 @@ UiTest := { name : Str, steps : List(UiTest.Step) }.{
 		## A place on a drawing, tapped: how far across and down it, in percents.
 		TapAt({ drawing : Str, across : Ui.Percent, down : Ui.Percent }),
 
+		## The same place, with the finger held there.
+		HoldAt({ drawing : Str, across : Ui.Percent, down : Ui.Percent }),
+
 		## A card swiped away to a side.
 		Swipe({ card : Str, to : [Left, Right, Down] }),
 
@@ -203,14 +206,8 @@ taken = |step, shown|
 			choices = (value_of(node, Choices) ?? "").split_on("\n")
 			if (choices.contains(choice)) Ok(Did({ path, event, payload: choice })) else Err("it has no such choice")
 		}
-		TapAt({ drawing, across, down }) => {
-			{ path, node, event } = hearing(shown, drawing, ["spot"])?
-			at = |percent, side| {
-				units = I64.from_str(value_of(node, side) ?? "") ?? crash "a drawing without its size"
-				(units * percent.to_u8().to_i64() // 100).to_str()
-			}
-			Ok(Did({ path, event, payload: "${at(across, Across)},${at(down, Down)}" }))
-		}
+		TapAt(place) => touched_at(shown, "spot", place)
+		HoldAt(place) => touched_at(shown, "held", place)
 		OpenTab(title) => tab_titled(shown, title)
 		Swipe({ card, to }) => {
 			{ path, event, .. } = hearing(shown, card, [side_word(to)])?
@@ -230,6 +227,17 @@ taken = |step, shown|
 		See(words) => if (shown.any(|{ node, .. }| says(node, words))) Ok(Saw) else Err("nothing says it")
 		Miss(words) => if (shown.any(|{ node, .. }| says(node, words))) Err("something says it") else Ok(Saw)
 	}
+
+## A place on a drawing, touched in the way its `event` hears.
+touched_at : List(Shown(msg)), Str, { drawing : Str, across : Ui.Percent, down : Ui.Percent } -> Try(Taken, Str)
+touched_at = |shown, heard, { drawing, across, down }| {
+	{ path, node, event } = hearing(shown, drawing, [heard])?
+	at = |percent, side| {
+		units = I64.from_str(value_of(node, side) ?? "") ?? crash "a drawing without its size"
+		(units * percent.to_u8().to_i64() // 100).to_str()
+	}
+	Ok(Did({ path, event, payload: "${at(across, Across)},${at(down, Down)}" }))
+}
 
 ## The tab titled `title`, tapped: found through its bar, since only the chosen tab is on the screen.
 tab_titled : List(Shown(msg)), Str -> Try(Taken, Str)
@@ -265,6 +273,7 @@ step_parts = |step|
 		Turn({ toggle, to: Off }) => ["turn-off", toggle]
 		Choose({ of, choice }) => ["choose", of, choice]
 		TapAt({ drawing, across, down }) => ["tap-at", drawing, across.to_u8().to_str(), down.to_u8().to_str()]
+		HoldAt({ drawing, across, down }) => ["hold-at", drawing, across.to_u8().to_str(), down.to_u8().to_str()]
 		OpenTab(title) => ["open-tab", title]
 		Swipe({ card, to }) => ["swipe-${side_word(to)}", card]
 		Answer(words) => ["answer", words]

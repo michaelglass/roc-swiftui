@@ -75,8 +75,9 @@ indirect enum RocElement: Equatable, Sendable {
     case chart(ChartProps, plots: [ChartPlot])
     /// A view of the app's own (`NativeViews`); what it says goes to `said`, if Roc hears it.
     case native(NativeProps, said: Route?)
-    /// Shapes on a plan, each over the ones before; a tap goes to `spot`, if Roc hears it.
-    case drawing(DrawingProps, [DrawnShape], spot: Route?)
+    /// Shapes on a plan, each over the ones before; a tap goes to `spot` and a finger held still to `held`, if Roc
+    /// hears them.
+    case drawing(DrawingProps, [DrawnShape], spot: Route?, held: Route?)
     /// The app's tabs along the bottom, Roc's chosen one showing; `above` stands over every tab.
     case tabBar(TabBarProps, above: RocChild, tabs: Chosen<TabPage>)
 }
@@ -1036,7 +1037,7 @@ extension RocViews {
                 DrawingProps(
                     across: read.length("across"), down: read.length("down"), spoken: read.spoken(),
                     testID: read.testID()),
-                shapes(in: element), spot: read.optionalEvent("spot"))
+                shapes(in: element), spot: read.optionalEvent("spot"), held: read.optionalEvent("held"))
         case "ui-spacer":
             shown = .spacer(SpacerProps(reading: &read))
         case "ui-row":

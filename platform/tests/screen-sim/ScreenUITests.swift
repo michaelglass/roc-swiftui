@@ -62,6 +62,33 @@ final class ScreenUITests: XCTestCase {
         XCTAssertEqual(note.value as? String, "up!down")
     }
 
+    /// A tap on a plan is heard as one tap, and a finger held still as one hold: lifting it adds no tap. A drag
+    /// that starts on the plan scrolls the page and is heard as neither.
+    @MainActor
+    func testHold() {
+        let app = launched()
+        let plan = app.descendants(matching: .any)["plan"].firstMatch
+        let touches = app.staticTexts["touches"]
+        XCTAssertTrue(plan.waitForExistence(timeout: 5), app.debugDescription)
+        let middle = plan.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+        /// The plan has heard `words`, and a second later no more.
+        func heard(_ words: String, line: UInt = #line) {
+            let said = expectation(for: NSPredicate(format: "label == %@", words), evaluatedWith: touches)
+            XCTAssertEqual(XCTWaiter.wait(for: [said], timeout: 5), .completed, touches.label, line: line)
+            let more = expectation(for: NSPredicate(format: "label != %@", words), evaluatedWith: touches)
+            more.isInverted = true
+            XCTAssertEqual(XCTWaiter.wait(for: [more], timeout: 1.5), .completed, touches.label, line: line)
+        }
+        middle.tap()
+        heard("Heard: tap")
+        middle.press(forDuration: 1.5)
+        heard("Heard: tap hold")
+        let top = plan.frame.minY
+        middle.press(forDuration: 0, thenDragTo: middle.withOffset(CGVector(dx: 0, dy: -60)))
+        XCTAssertLessThan(plan.frame.minY, top - 20)
+        heard("Heard: tap hold")
+    }
+
     /// The end of a long page comes into view.
     @MainActor
     func testScrollTo() {

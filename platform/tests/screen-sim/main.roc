@@ -1,5 +1,5 @@
-## Focus, scrolls and the keyboard moved by Roc, and a list of ten thousand rows, for their test on a
-## simulator (run.sh).
+## Focus, scrolls and the keyboard moved by Roc, a plan tapped and held, and a list of ten thousand rows,
+## for their test on a simulator (run.sh).
 app [program] { pf: platform "../../main.roc", ui: "../../../packages/ui/roc/main.roc", view: "../../../packages/view/roc/main.roc" }
 
 import pf.Effect
@@ -11,15 +11,17 @@ import ui.Draw
 import ui.Find
 import ui.Ui
 
-## The note typed; whether the page has the field; how many lines stand over the end; the list's
+## The note typed; whether the page has the field; what the plan heard, in order; the list's
 ## rows built, none while the page shows.
-Model : { note : Str, field : Field, shown : Shown }
+Model : { note : Str, field : Field, touches : List(Touch), shown : Shown }
+
+Touch : [Tap, Hold]
 
 Field : [Absent, There]
 
 Shown : [Page, Rows({ built : Ui.Rows, count : U64 })]
 
-Msg : [AddNote, Noted(Str), Done, ToEnd, ShowRows, Built(Ui.Rows), Fewer]
+Msg : [Touched(Touch), AddNote, Noted(Str), Done, ToEnd, ShowRows, Built(Ui.Rows), Fewer]
 
 program = { init, update, view, opening, subscriptions, websites: Only([]) }
 
@@ -30,11 +32,12 @@ subscriptions : Model -> List(Subscription(Msg))
 subscriptions = |_| []
 
 init : () -> (Model, List(Effect(Msg)))
-init = || ({ note: "", field: Absent, shown: Page }, [])
+init = || ({ note: "", field: Absent, touches: [], shown: Page }, [])
 
 update : Model, Msg -> (Model, List(Effect(Msg)))
 update = |model, msg|
 	match msg {
+		Touched(touch) => ({ ..model, touches: model.touches.append(touch) }, [])
 		# readme: focus
 		# The field comes with this turn, and takes focus.
 		AddNote => ({ ..model, field: There }, [Effect.focus("note")])
@@ -89,13 +92,39 @@ page = |model|
 				{ height: Fill },
 				Draw.vstack(
 					{},
-					field(model)
+					[plan, Draw.text(touches_word(model.touches), { test_id: TestId("touches") })]
+						.concat(field(model))
 						.concat(List.repeat("A line", 80).map(|line| Draw.text(line, {})))
 						.append(Draw.named("end", Draw.text("The end", { test_id: TestId("end") }))),
 				),
 			),
 		],
 	)
+
+## A plan in the page that scrolls, hearing a tap and a finger held still.
+plan : View(Msg)
+plan = {
+	units = |count| Ui.Units.from_u32(count) ?? crash "a length above none"
+	corners = [{ x: 0, y: 0 }, { x: 400, y: 0 }, { x: 400, y: 200 }, { x: 0, y: 200 }]
+	Draw.drawing_held(
+		{ across: units(400), down: units(200), spoken: Spoken("A plan"), test_id: TestId("plan") },
+		[Area({ corners, fill: Label })],
+		{ tapped: |_| Touched(Tap), held: |_| Touched(Hold) },
+	)
+}
+
+touches_word : List(Touch) -> Str
+touches_word = |touches| "Heard: ${
+	Str.join_with(
+		touches.map(
+			|touch| match touch {
+				Tap => "tap"
+				Hold => "hold"
+			},
+		),
+		" ",
+	)
+}"
 
 field : Model -> List(View(Msg))
 field = |model|
@@ -118,7 +147,7 @@ heard = |model, id, event, payload|
 	}
 
 listed : Ui.Rows, U64 -> View(Msg)
-listed = |built, count| view({ note: "", field: Absent, shown: Rows({ built, count }) })
+listed = |built, count| view({ note: "", field: Absent, touches: [], shown: Rows({ built, count }) })
 
 # The named field is found and typed in as any other.
 expect heard(heard(init().0, "add", "action", ""), "note", "text", "hi").note == "hi"

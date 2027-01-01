@@ -256,8 +256,8 @@ private struct RocElementView: View {
             RocNativeView(props: props, say: saying(to: said))
                 .roc(props.frame)
                 .testID(props.testID)
-        case .drawing(let props, let shapes, let spot):
-            RocDrawing(props: props, shapes: shapes, tapped: tapping(to: spot))
+        case .drawing(let props, let shapes, let spot, let held):
+            RocDrawing(props: props, shapes: shapes, tapped: tapping(to: spot), held: tapping(to: held))
                 .spokenAsOne(props.spoken)
                 .testID(props.testID)
         case .tabBar(let props, let above, let tabs):

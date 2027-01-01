@@ -2,7 +2,8 @@
 import SwiftUI
 
 /// The shapes on their plan, scaled to the room offered in the plan's proportions. A tap goes to
-/// `tapped` as a place on the plan. VoiceOver reads each of its words, or one sentence for it all.
+/// `tapped` as a place on the plan, and a finger held still to `held`.
+/// VoiceOver reads each of its words, or one sentence for it all.
 struct RocDrawing: View {
     /// The plan's size, and what VoiceOver reads.
     let props: DrawingProps
@@ -10,6 +11,8 @@ struct RocDrawing: View {
     let shapes: [DrawnShape]
     /// Hears a tap's place, if anything does.
     let tapped: (@MainActor (Spot) -> Void)?
+    /// Hears where a finger is held, if anything does.
+    let held: (@MainActor (Spot) -> Void)?
 
     var body: some View {
         let drawn = Canvas { context, size in
@@ -20,13 +23,12 @@ struct RocDrawing: View {
         .accessibilityChildren {
             ForEach(Array(words.enumerated()), id: \.offset) { _, words in Text(words) }
         }
-        if let tapped {
+        if tapped != nil || held != nil {
             GeometryReader { room in
+                let scale = props.across / room.size.width
                 drawn.contentShape(Rectangle())
-                    .onTapGesture { place in
-                        let scale = props.across / room.size.width
-                        tapped(Spot(x: Int64((place.x * scale).rounded()), y: Int64((place.y * scale).rounded())))
-                    }
+                    .onTapGesture { place in tapped?(Spot(place, scale: scale)) }
+                    .modifier(Hold(scale: scale, held: held))
             }
             .aspectRatio(props.across / props.down, contentMode: .fit)
         } else {
@@ -38,6 +40,66 @@ struct RocDrawing: View {
         shapes.compactMap { if case .words(let words, _, _, _, _) = $0 { words } else { nil } }
     }
 }
+
+extension Spot {
+    /// The unit of the plan at `place`, a point being `scale` units.
+    fileprivate init(_ place: CGPoint, scale: Double) {
+        self.init(x: Int64((place.x * scale).rounded()), y: Int64((place.y * scale).rounded()))
+    }
+}
+
+#if os(iOS)
+    /// A finger held still for a moment, told once, while it is still down. The system's own recognizer: a scroll
+    /// round the drawing goes on as ever, which SwiftUI's long press with its place would stop.
+    private struct Finger: UIGestureRecognizerRepresentable {
+        /// How many units of the plan a point is.
+        let scale: Double
+        let held: @MainActor (Spot) -> Void
+
+        func makeUIGestureRecognizer(context: Context) -> UILongPressGestureRecognizer {
+            UILongPressGestureRecognizer()
+        }
+
+        func handleUIGestureRecognizerAction(_ recognizer: UILongPressGestureRecognizer, context: Context) {
+            guard recognizer.state == .began else { return }
+            UIImpactFeedbackGenerator(style: .medium).impactOccurred()
+            held(Spot(context.converter.localLocation, scale: scale))
+        }
+    }
+
+    private struct Hold: ViewModifier {
+        /// How many units of the plan a point is.
+        let scale: Double
+        /// Hears it, if anything does.
+        let held: (@MainActor (Spot) -> Void)?
+
+        func body(content: Content) -> some View {
+            if let held { content.gesture(Finger(scale: scale, held: held)) } else { content }
+        }
+    }
+#else
+    /// The mouse held still for a moment, told once. Told where by the pointer, since a long press does not say, and
+    /// the system's own recognizer is not there for SwiftUI before macOS 26.
+    private struct Hold: ViewModifier {
+        /// How many units of the plan a point is.
+        let scale: Double
+        /// Hears it, if anything does.
+        let held: (@MainActor (Spot) -> Void)?
+        @State private var pointer = HoverPhase.ended
+
+        func body(content: Content) -> some View {
+            if let held {
+                content
+                    .onContinuousHover { pointer = $0 }
+                    .onLongPressGesture {
+                        if case .active(let place) = pointer { held(Spot(place, scale: scale)) }
+                    }
+            } else {
+                content
+            }
+        }
+    }
+#endif
 
 extension DrawnShape {
     /// Draws the shape in `context`, a unit of the plan being `scale` points.

@@ -39,6 +39,13 @@ Draw := [].{
 	drawing_tapped : Ui.DrawingProps, List(Ui.Shape), (Ui.Spot -> msg) -> View(msg)
 	drawing_tapped = |props, shapes, made| hearing("ui-drawing", Ui.drawing_attrs(props), [View.typed("spot", |sent| made(Ui.spot_from_sent(sent)))], shapes.map(shape))
 
+	## As `drawing_tapped`, but a finger held still on the plan sends a message of its own, of where it is.
+	drawing_held : Ui.DrawingProps, List(Ui.Shape), { tapped : (Ui.Spot -> msg), held : (Ui.Spot -> msg) } -> View(msg)
+	drawing_held = |props, shapes, { tapped, held }| {
+		heard = |event, made| View.typed(event, |sent| made(Ui.spot_from_sent(sent)))
+		hearing("ui-drawing", Ui.drawing_attrs(props), [heard("spot", tapped), heard("held", held)], shapes.map(shape))
+	}
+
 	## Where another slot's page is drawn (the root's tabs hold one each), by the slot's name
 	## (the app's own, spelled as its host reads it): the host puts that slot's view in it, and
 	## draws it in its place. The view holding it never sees inside it.

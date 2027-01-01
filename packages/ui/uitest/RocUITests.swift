@@ -52,12 +52,8 @@ final class RocUITests: XCTestCase {
     private func take(_ step: Step, _ app: XCUIApplication) throws {
         switch (step.first, step.count) {
         case ("tap", 2): try known(step[1], app).tap()
-        case ("tap-at", 4):
-            guard let across = Double(step[2]), let down = Double(step[3]) else {
-                throw Failed(why: "it says no place")
-            }
-            try known(step[1], app)
-                .coordinate(withNormalizedOffset: CGVector(dx: across / 100, dy: down / 100)).tap()
+        case ("tap-at", 4): try place(step, app).tap()
+        case ("hold-at", 4): try place(step, app).press(forDuration: 1)
         case ("type", 3):
             let field = try known(step[1], app)
             field.tap()
@@ -76,6 +72,14 @@ final class RocUITests: XCTestCase {
         case ("arrive", 2): throw Failed(why: "answers are held back only in roc test")
         default: throw Failed(why: "this host knows no such step")
         }
+    }
+
+    /// Where on a drawing a step says, in percents across and down it.
+    @MainActor
+    private func place(_ step: [String], _ app: XCUIApplication) throws -> XCUICoordinate {
+        guard let across = Double(step[2]), let down = Double(step[3]) else { throw Failed(why: "it says no place") }
+        return try known(step[1], app)
+            .coordinate(withNormalizedOffset: CGVector(dx: across / 100, dy: down / 100))
     }
 
     /// The element known as `id`, once it is there.
