@@ -149,9 +149,9 @@ AllowedWork := { done : Notifications.Access -> Msg }
 ## A set to schedule, until what came of it comes back (`roc_notifications_scheduled`).
 ScheduleWork := { done : Try(Notifications.Scheduled, Notifications.Unscheduled) -> Msg }
 
-## Where the server may send a request on to: anywhere, or only the site it was made to, another's redirect being
-## the answer itself.
-Redirects := [Anywhere, WithinSite]
+## Where the server may send a request on to: anywhere, or only the websites the app lists, each as its address
+## begins. A redirect to another is the answer itself.
+Redirects := [Anywhere, Only(List(Str))]
 
 ## Whether a job stands alone or replaces the one before under a name.
 Place := [Alone, Latest(Str)]
@@ -225,7 +225,7 @@ job_for_host = |job, place|
 				redirects =
 					match program.websites {
 						Anywhere => Anywhere
-						Only(_) => WithinSite
+						Only(sites) => Only(sites.map(Http.Site.address))
 					}
 				Fetch({ work: Box.box({ done: done }), request, redirects, place })
 			} else {

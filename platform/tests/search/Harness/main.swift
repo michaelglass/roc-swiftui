@@ -3,18 +3,6 @@
 // service against a server on this Mac.
 import Foundation
 
-var failures = 0
-
-@MainActor
-func check(_ what: String, _ ok: Bool, _ otherwise: @autoclosure () -> String = "") {
-    if ok {
-        print("ok \(what)")
-    } else {
-        print("FAIL \(what) \(otherwise())")
-        failures += 1
-    }
-}
-
 let roc = RocThread(stackSize: 8 << 20)
 
 func found(_ words: String) -> Result<Http.Response, Http.Failure> {
@@ -69,11 +57,12 @@ func run() async {
 @MainActor
 func live(_ server: String) async {
     let web = LiveHttp()
-    func said(_ method: Http.Method, _ path: String, _ headers: [Http.Header] = [], redirects: Redirects = .withinSite)
+    func said(_ method: Http.Method, _ path: String, _ headers: [Http.Header] = [], redirects: Redirects? = nil)
         async
         -> String
     {
-        switch await web.send(Http.Request(headers: headers, method: method, url: server + path), redirects: redirects)
+        switch await web.send(
+            Http.Request(headers: headers, method: method, url: server + path), redirects: redirects ?? .only([server]))
         {
         case .success(let response): "\(response.status) \(String(decoding: response.body, as: UTF8.self))"
         case .failure(let failure): "\(failure)"
@@ -94,7 +83,7 @@ func live(_ server: String) async {
     let missing = await said(.get, "/missing")
     check("a 404 is a response", missing.hasPrefix("404 "), missing)
     if case .success(let response) = await web.send(
-        Http.Request(headers: [], method: .get, url: server + "/a"), redirects: .withinSite)
+        Http.Request(headers: [], method: .get, url: server + "/a"), redirects: .only([server]))
     {
         check(
             "the server's headers", response.headers.contains(Http.Header(name: "X-Said", value: "yes")),
@@ -103,24 +92,27 @@ func live(_ server: String) async {
         check("the server's headers", false)
     }
     for url in ["", "tea", "file:///etc/hosts", "http://"] {
-        let answer = await web.send(Http.Request(headers: [], method: .get, url: url), redirects: .withinSite)
+        let answer = await web.send(Http.Request(headers: [], method: .get, url: url), redirects: .only([server]))
         check("\"\(url)\" is no web address", answer == .failure(.badUrl(url)), "\(answer)")
     }
     if case .failure(.failed(let why)) = await web.send(
-        Http.Request(headers: [], method: .get, url: "http://127.0.0.1:1/"), redirects: .withinSite)
+        Http.Request(headers: [], method: .get, url: "http://127.0.0.1:1/"), redirects: .only([server]))
     {
         check("no server there: iOS's words", !why.isEmpty)
     } else {
         check("no server there: iOS's words", false)
     }
     // The same server by its other name is another site.
-    let elsewhere = "/to/" + server.replacing("127.0.0.1", with: "localhost") + "/b"
+    let other = server.replacing("127.0.0.1", with: "localhost")
+    let elsewhere = "/to/" + other + "/b"
     let within = await said(.get, "/to/" + server + "/b")
     check("a redirect within the site is followed", within == "200 GET|/b|||", within)
     let left = await said(.get, elsewhere)
-    check("a redirect to another site is the answer, and is not followed", left == "302 ", left)
+    check("a redirect to a site not listed is the answer, and is not followed", left == "302 ", left)
     let twice = await said(.get, "/to/" + server + elsewhere)
     check("nor is one a followed redirect leads to", twice == "302 ", twice)
+    let listed = await said(.get, "/to/" + server + elsewhere, redirects: .only([server, other]))
+    check("a redirect to another site the app lists is followed", listed == "200 GET|/b|||", listed)
     let anywhere = await said(.get, elsewhere, redirects: .anywhere)
     check("an app that may go anywhere follows it", anywhere == "200 GET|/b|||", anywhere)
     let start = ContinuousClock.now

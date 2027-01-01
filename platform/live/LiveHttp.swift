@@ -15,8 +15,7 @@ final class LiveHttp: HttpService {
     func send(_ request: Http.Request, redirects: Redirects) async -> Result<Http.Response, Http.Failure> {
         guard let sent = Self.urlRequest(request) else { return .failure(.badUrl(request.url)) }
         do {
-            let (body, answer) = try await session.data(
-                for: sent, delegate: redirects == .anywhere ? nil : WithinSite())
+            let (body, answer) = try await session.data(for: sent, delegate: Self.follower(redirects))
             // A boundary: the answer to an http(s) URL is always an `HTTPURLResponse`.
             guard let answer = answer as? HTTPURLResponse else { return .failure(.failed("not a web response")) }
             let headers = answer.allHeaderFields.map { name, value in
@@ -34,6 +33,14 @@ final class LiveHttp: HttpService {
             }
         } catch {
             return .failure(.failed(error.localizedDescription))
+        }
+    }
+
+    /// What decides where a redirect may lead; none lets it lead anywhere.
+    private static func follower(_ redirects: Redirects) -> OnlyListed? {
+        switch redirects {
+        case .anywhere: nil
+        case .only(let sites): OnlyListed(sites)
         }
     }
 
@@ -61,19 +68,26 @@ final class LiveHttp: HttpService {
     }
 }
 
-/// Follows a redirect only within the site it came from: the same scheme, host and port. Any other is handed
-/// back as the answer, and nothing is sent there.
-private final class WithinSite: NSObject, URLSessionTaskDelegate {
+/// Follows a redirect only to a website the app lists. Any other is handed back as the answer, and nothing is
+/// sent there.
+private final class OnlyListed: NSObject, URLSessionTaskDelegate {
+    private let listed: Set<Site>
+
+    init(_ sites: [String]) {
+        listed = Set(sites.compactMap { URL(string: $0).flatMap(Site.init) })
+    }
+
     func urlSession(
         _ session: URLSession, task: URLSessionTask, willPerformHTTPRedirection response: HTTPURLResponse,
         newRequest request: URLRequest
     ) async -> URLRequest? {
-        guard let from = response.url.flatMap(Site.init), let to = request.url.flatMap(Site.init) else { return nil }
-        return from == to ? request : nil
+        guard let to = request.url.flatMap(Site.init), listed.contains(to) else { return nil }
+        return request
     }
 
-    /// Where a URL is, the port its scheme implies written out.
-    private struct Site: Equatable {
+    /// Where a URL is, the port its scheme implies written out. Read from the URL's parts, so that no way of writing
+    /// one passes for another.
+    private struct Site: Hashable {
         let scheme: String
         let host: String
         let port: Int

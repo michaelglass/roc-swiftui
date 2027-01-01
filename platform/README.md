@@ -219,8 +219,8 @@ scheduling = |model, scheduler| (
    in Roc (`Job.in_background`). `Effect.start` starts one.
    `Effect.latest` starts one in place of the last under the same name, and `Effect.stop` stops it; a
    job stopped is never heard. A request goes only to a website the app lists in `program.websites`, `Only(["https://example.com"])`;
-   one to any other is answered `NotListed` and never sent, and a redirect to another site is handed back, not
-   followed. A website written wrong fails `roc check`. `Anywhere` is for an app whose addresses the person
+   one to any other is answered `NotListed` and never sent, and a redirect is followed only to a website
+   on the list, with the request's own headers; any other is handed back. A website written wrong fails `roc check`. `Anywhere` is for an app whose addresses the person
    gives, such as a feed reader. A search as the person types waits for a pause, then asks:
 <!-- snippet: platform/examples/search/main.roc#latest -->
 ```roc

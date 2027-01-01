@@ -45,6 +45,10 @@ Http := [].{
 			if (named) Ok({ origin: origin }) else Err(NotASite)
 		}
 
+		## The platform only: the site as its address begins.
+		address : Http.Site -> Str
+		address = |site| site.origin
+
 		covers : Http.Site, Str -> Bool
 		covers = |{ origin }, url| {
 			sent = url.with_ascii_lowercased()
