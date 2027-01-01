@@ -95,17 +95,17 @@ which_word = |which|
 
 ## The model `steps` lead to from `first`, or the one that could not be taken and why.
 each_taken : Str, List(UiTest.Step), model, { view : model -> View(msg), hear : model, msg -> model } -> Try(model, Str)
-each_taken = |name, steps, first, app| {
+each_taken = |name, steps, first, turns| {
 	var $model = first
 	for step in steps {
 		said = |why| "${name}: ${step_words(step)}: ${why}"
-		drawn = (app.view)($model)
+		drawn = (turns.view)($model)
 		match taken(step, on_screen(drawn, [])) {
 			Ok(Saw) => {}
 			Ok(Did({ path, event, payload })) =>
 				match View.dispatch(drawn, path, event, payload.to_utf8()) {
 					Msg(msg) => {
-						$model = (app.hear)($model, msg)
+						$model = (turns.hear)($model, msg)
 					}
 					Ignored => return Err(said("it does nothing"))
 				}
