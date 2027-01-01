@@ -58,10 +58,10 @@ View(msg) := [Element({ tag : Str, key : Str, attrs : List(View.Attr), on : List
 
 	## A part of a view that `lazy` made: its key among its siblings, how to draw it (boxed: the host compares
 	## the memory of two and never calls one), and what it last drew.
-	Part(msg) := { key : Str, draw : View.Drawing(msg), last : [Undrawn, Drew({ number : U64, view : Box(View(msg)) })] }
+	Part(msg) := { key : Str, draw : View.PartDraw(msg), last : [Undrawn, Drew({ number : U64, view : Box(View(msg)) })] }
 
 	## What draws a lazy part.
-	Drawing(msg) : Box({ run : {} -> View(msg) })
+	PartDraw(msg) : Box({ run : {} -> View(msg) })
 
 	## `drawn(data)`, drawn again only once `data` has moved; until then it is neither drawn nor
 	## compared. `data` is what the model holds (`model.rows`), not a value made in `view`, which is in new
@@ -100,7 +100,7 @@ View(msg) := [Element({ tag : Str, key : Str, attrs : List(View.Attr), on : List
 	## Whether what two lazy parts are drawn from is the same memory, as the host tells (`Same.memory!`
 	## of the platform), handing both back: `KeptAndChecked` asks for the part to be drawn anyway, and to
 	## be what it was.
-	Compared(msg) : { one : View.Drawing(msg), other : View.Drawing(msg), told : [Moved, Kept, KeptAndChecked] }
+	Compared(msg) : { one : View.PartDraw(msg), other : View.PartDraw(msg), told : [Moved, Kept, KeptAndChecked] }
 
 	## A view on the screen, its lazy parts drawn, each drawing numbered: a part with the number it had
 	## is what it was, however the parts around it moved.
@@ -114,7 +114,7 @@ View(msg) := [Element({ tag : Str, key : Str, attrs : List(View.Attr), on : List
 		}
 
 		## The view after `drawn`, only the lazy parts that moved drawn, and the patches that make it.
-		turn! : View.Drawn(msg), View(msg), (View.Drawing(msg), View.Drawing(msg) => View.Compared(msg)) => { drawn : View.Drawn(msg), patches : List(U8) }
+		turn! : View.Drawn(msg), View(msg), (View.PartDraw(msg), View.PartDraw(msg) => View.Compared(msg)) => { drawn : View.Drawn(msg), patches : List(U8) }
 		turn! = |old, new, compare!| {
 			{ now, next } = if (holds_lazy(new)) drawn_again!(old.view, new, old.next, compare!) else { now: Err(AsItWas), next: old.next }
 			view = now ?? new
@@ -248,7 +248,7 @@ drawn_first = |node, next|
 
 ## `node`, only the lazy parts in it that moved since `old` drawn. Which old part each is held against
 ## only decides what is saved: a part is drawn unless its own data is the same memory.
-drawn_again! : View(msg), View(msg), U64, (View.Drawing(msg), View.Drawing(msg) => View.Compared(msg)) => Parts(msg)
+drawn_again! : View(msg), View(msg), U64, (View.PartDraw(msg), View.PartDraw(msg) => View.Compared(msg)) => Parts(msg)
 drawn_again! = |old, node, next, compare!|
 	match node {
 		Text(_) => { now: Err(AsItWas), next }

@@ -4,5 +4,5 @@ import view.View
 ## memory. While the one drawn before is held, nothing it reaches can be freed or changed in place, so the
 ## same memory is the same data. The host hands both back, since only Roc can free them.
 Same := [].{
-	memory! : Box({ run : {} -> View(msg) }), Box({ run : {} -> View(msg) }) => View.Compared(msg)
+	memory! : View.PartDraw(msg), View.PartDraw(msg) => View.Compared(msg)
 }
