@@ -13,6 +13,7 @@
 - feat!: subscriptions worked out from the model: `program.subscriptions` lists what a model listens to, and the
   platform starts and stops each as the list changes. It takes the place of two things. For `foreground: Ignored`
   write `subscriptions: |_| []`, and for `foreground: Heard(msg)`, `subscriptions: |_| [Subscription.returning(msg)]`.
+  The type is `Model -> List(Subscription(Msg))`: import `pf.Subscription` in place of `pf.Foreground`.
   For `Effect.latest(name, Job.listen(…))` put `Subscription.listen(…)` in the list for the models that
   listen, and drop the `Effect.stop`.
 - feat: `Subscription.every(wait, msg)`: a clock, for as long as the model asks for it.
