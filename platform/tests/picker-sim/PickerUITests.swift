@@ -29,6 +29,7 @@ final class PickerUITests: XCTestCase {
     /// file; the app shows its name and byte count.
     @MainActor
     func testPickAFile() {
+        guard let name = ProcessInfo.processInfo.environment["PICKED"] else { return XCTFail("run.sh names the file") }
         let app = launched()
         app.buttons["Import a file"].tap()
         found(app.buttons["Browse"], in: app, "Browse tab").tap()
@@ -42,10 +43,10 @@ final class PickerUITests: XCTestCase {
         // which takes no typing until it is closed.
         let tip = app.buttons["Continue"].firstMatch
         if tip.waitForExistence(timeout: 5) { tip.tap() }
-        search.typeText("notes")
-        let notes = app.cells.matching(NSPredicate(format: "label BEGINSWITH 'notes'")).firstMatch
-        found(notes, in: app, "notes.txt").tap()
-        found(app.staticTexts["notes.txt: 23 bytes"], in: app, "the file read")
+        search.typeText(name)
+        let notes = app.cells.matching(NSPredicate(format: "label BEGINSWITH %@", name)).firstMatch
+        found(notes, in: app, name).tap()
+        found(app.staticTexts["\(name).txt: 23 bytes"], in: app, "the file read")
     }
 
     /// The picker shows and the person cancels it: the app says no file was picked.

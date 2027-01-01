@@ -20,7 +20,9 @@ sim_build ContactsWindow
 xcrun simctl install "$device" "$work/derived/Build/Products/Debug-iphonesimulator/ContactsWindow.app"
 documents="$(xcrun simctl get_app_container "$device" "$bundle" data)/Documents"
 mkdir -p "$documents"
-printf 'Picked on a simulator.\n' > "$documents/notes.txt"
+# A name of this run's own: the picker's search still lists files of apps that are gone, and opens none of them.
+export TEST_RUNNER_PICKED="picked$(date +%s)"
+printf 'Picked on a simulator.\n' > "$documents/$TEST_RUNNER_PICKED.txt"
 
 failures=0
 ui_test() { sim_test -only-testing:"ContactsWindowUITests/PickerUITests/$1"; }
