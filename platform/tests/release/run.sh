@@ -74,6 +74,16 @@ no_xcode "$new" build-mac kept "$work/kept.app" || fail "an app that keeps somet
 [ "$(plutil -extract RocServices json -o - bare.app/Contents/Info.plist)" = '[]' ] || fail "an app that uses no service names some"
 echo "ok without Xcode an app is started with the services it uses"
 
+OPT=speed no_xcode "$new" build-mac bare "$work/fast.app" || fail "an optimised app does not build without Xcode"
+# What a debug build says of a stack used past its budget.
+grep -q "KB of stack, and may use" "bare.app/Contents/MacOS/Bare" || fail "a debug build has lost its checks"
+if grep -q "KB of stack, and may use" "fast.app/Contents/MacOS/Bare"; then fail "an optimised app keeps a debug build's checks"; fi
+"fast.app/Contents/MacOS/Bare" > fast.log 2>&1 & opened=$!
+sleep 5
+kill "$opened" 2> /dev/null || { cat fast.log; fail "the optimised app does not stay open"; }
+wait "$opened" 2> /dev/null || true
+echo "ok without Xcode an app is optimised, and opens"
+
 mkdir bare/mac && echo "import SwiftUI" > bare/mac/Own.swift
 if said=$(no_xcode "$new" build-mac bare "$work/own.app" 2>&1); then fail "an app with Swift of its own was built without Xcode"; fi
 grep -q "needs Xcode" <<< "$said" || fail "it said: $said"

@@ -19,7 +19,7 @@
 #                                               icon, AppIcon) if the app has them
 # Needs Xcode, but for new, check, test, and a Mac app on a release with no Swift of its own: that release
 # carries the Swift compiled (scripts/ready-mac.sh), and Roc puts the app together. `OPT=speed` builds the app
-# optimised, which for a Mac app takes Xcode (`project` always does so with the Roc half).
+# optimised and without a debug build's checks (`project` always does so with the Roc half).
 set -euo pipefail
 root="$(cd "$(dirname "$0")/.." && pwd)"
 # The platform's main.roc: at the top of a release's package, as Roc has it, and in platform/ here.
@@ -172,10 +172,11 @@ needs_xcode() { xcrun --sdk macosx --show-sdk-path > /dev/null 2>&1 || stop "$1 
 # `ready_mac folder work app`: the program and Info.plist of a Mac app in the bundle `app`, by Roc alone, from
 # the Swift this release carries. That Swift has every service, so the Info.plist says which ones the app's Roc uses.
 ready_mac() {
-    local folder=$1 work=$2 app=$3 names archive program
-    roc build --opt=dev --target=arm64mac --output="$work/app.a" "$folder/main.roc" > /dev/null & archive=$!
+    local folder=$1 work=$2 app=$3 names archive program host=mac.roc
+    [ "${OPT:-dev}" = speed ] && host=mac-speed.roc
+    roc build --opt="${OPT:-dev}" --target=arm64mac --output="$work/app.a" "$folder/main.roc" > /dev/null & archive=$!
     # The same platform, whose Mac app is a program instead of an archive.
-    roc build --opt=dev --target=arm64mac --replace-dep "${PLATFORM_URL:?}" "$root/mac.roc" \
+    roc build --opt="${OPT:-dev}" --target=arm64mac --replace-dep "${PLATFORM_URL:?}" "$root/$host" \
         --output="$work/program" "$folder/main.roc" > "$work/program.log" 2>&1 & program=$!
     # An app that does not build says so once.
     if ! wait "$archive"; then
@@ -243,10 +244,10 @@ build_mac() {
         cp "$folder/AppIcon.icns" "$app/Contents/Resources/AppIcon.icns"
         plutil -replace CFBundleIconFile -string AppIcon "$app/Contents/Info.plist"
     fi
-    if [ -f "$root/mac.roc" ] && [ "${OPT:-dev}" = dev ] && [ -z "$(own_files "$folder" mac)" ]; then
+    if [ -f "$root/mac.roc" ] && [ -z "$(own_files "$folder" mac)" ]; then
         ready_mac "$folder" "$work" "$app"
     else
-        needs_xcode "a Mac app with Swift of its own, or optimised, or on a checkout"
+        needs_xcode "a Mac app with Swift of its own, or on a checkout"
         roc_half "$folder" "$work" "${OPT:-dev}" mac
         compile "$folder" mac "$work" "$app/Contents/MacOS/$(plist "$app/Contents" CFBundleExecutable)"
     fi

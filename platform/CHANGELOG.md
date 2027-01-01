@@ -3,7 +3,8 @@
 ## Unreleased
 
 - feat: a Mac app needs no Xcode: a release carries its Swift compiled, and `roc-swiftui run-mac` and `build-mac`
-  have Roc link the app to it. An app with Swift of its own, or built with `OPT=speed`, still needs Xcode.
+  have Roc link the app to it. An app with Swift of its own still needs Xcode. `OPT=speed` builds it
+  without a debug build's checks.
 - feat: `FakeHost.slowly` holds an app's answers back in a UI test until a step says each arrives, so a test
   can do things while the app waits.
 - feat!: an app lists the websites it may send requests to: `program.websites` is `Only(["https://example.com"])`,

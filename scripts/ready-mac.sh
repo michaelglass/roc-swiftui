@@ -2,12 +2,14 @@
 # The Mac half of an app, compiled before any app is written, so that Roc alone can put a Mac app together: no Xcode.
 #   scripts/ready-mac.sh <folder>
 # <folder> is a release's platform package (scripts/release.sh). It gets:
-#   targets/arm64mac/host.o   the Swift and C an app needs, every live service among it
+#   targets/arm64mac/host.o   the Swift and C an app needs, every live service among it, with a debug build's checks
+#   targets/arm64mac/host-speed.o   the same without them, for OPT=speed
 #   targets/macos-sysroot     for Roc's linker, which of macOS's libraries has each function that file calls. Written
 #                             here from what a linked app asks of macOS; nothing of Apple's is copied
 #   mac.roc                   the platform again, whose Mac app is that file and the app's Roc, linked (main.roc's is
 #                             an archive, for Swift compiled with the app)
-# Each keeps a debug build's checks. Needs Xcode itself; an app built from what it makes does not.
+#   mac-speed.roc             the same with host-speed.o
+# Needs Xcode itself; an app built from what it makes does not.
 set -euo pipefail
 root="$(cd "$(dirname "$0")/.." && pwd)"
 folder="$(cd "${1:?usage: ready-mac.sh <folder>}" && pwd)"
@@ -29,24 +31,32 @@ source "$root/packages/view/scripts/host-swift.sh"
 bash "$root/scripts/services.sh" ready "$work/ReadyServices.swift"
 swift=("${view_swift[@]}" "$root"/platform/{host,live,mac,ios}/*.swift "$root"/packages/ui/host/*.swift
     "$work/ReadyServices.swift")
-# The Swift names no library for the linker (`-disable-all-autolinking`): links.s names those there are stubs of.
-swiftc -c -wmo -O -D DEBUG -module-name RocSwiftUIApp -swift-version 6 -parse-as-library -Xfrontend -disable-all-autolinking \
-    -target "$target" -sdk "$sdk" -import-objc-header "$root/platform/host/Bridging.h" -I "$work" -I "$root/packages/view/host" \
-    "$work/RocGlue.swift" "${swift[@]}" -o "$work/Swift.o" 2> "$work/swiftc.log" || {
-    cat "$work/swiftc.log" >&2
-    exit 1
+# `half name flags…`: the Swift compiled, and what it asks for of Swift's libraries, as `name`.o and `name`-marks.o.
+# It names no library for the linker (`-disable-all-autolinking`): links.s names those there are stubs of.
+half() {
+    local name=$1 marks
+    shift
+    swiftc -c -wmo -O "$@" -module-name RocSwiftUIApp -swift-version 6 -parse-as-library -Xfrontend -disable-all-autolinking \
+        -target "$target" -sdk "$sdk" -import-objc-header "$root/platform/host/Bridging.h" -I "$work" -I "$root/packages/view/host" \
+        "$work/RocGlue.swift" "${swift[@]}" -o "$work/$name.o" 2> "$work/$name.log" || {
+        cat "$work/$name.log" >&2
+        exit 1
+    }
+    # Swift marks each library it was compiled against with a symbol, there to make a linker load it. links.s has them.
+    marks=$(nm -u "$work/$name.o" | grep -F '__swift_FORCE_LOAD_$_' || true)
+    {
+        echo '.section __TEXT,__const'
+        while IFS= read -r mark; do
+            [ -z "$mark" ] || printf '.private_extern "%s"\n"%s": .byte 0\n' "$mark" "$mark"
+        done <<< "$marks"
+    } > "$work/$name-marks.s"
+    clang -c -target "$target" "$work/$name-marks.s" -o "$work/$name-marks.o"
 }
-undefined=$(nm -u "$work/Swift.o")
-# Swift marks each library it was compiled against with a symbol, there to make a linker load it. links.s has them.
-marks=$(grep -F '__swift_FORCE_LOAD_$_' <<< "$undefined" || true)
-{
-    echo '.section __TEXT,__const'
-    while IFS= read -r mark; do
-        [ -z "$mark" ] || printf '.private_extern "%s"\n"%s": .byte 0\n' "$mark" "$mark"
-    done <<< "$marks"
-} > "$work/marks.s"
-clang -c -target "$target" "$work/marks.s" -o "$work/marks.o"
-objects=("$work/Swift.o" "$work/Runtime.o" "$work/ViewDiff.o")
+half host -D DEBUG & checked=$!
+half host-speed & fast=$!
+wait "$checked"
+wait "$fast"
+shared=("$work/Runtime.o" "$work/ViewDiff.o")
 
 # Linked by Xcode's linker, the app says which library each symbol came from.
 imported=$(cat "${swift[@]}" | sed -nE 's/^(@[a-z_]+ )?import ([A-Za-z]+)$/\2/p' | sort -u)
@@ -60,13 +70,16 @@ for file in "$sdk"/usr/lib/swift/libswift*.tbd; do
     file=$(basename "$file" .tbd)
     libraries+=("-l${file#lib}")
 done
-swiftc -target "$target" -sdk "$sdk" "${objects[@]}" "$work/marks.o" "$work/app.a" "${frameworks[@]}" "${libraries[@]}" \
-    -Xlinker -dead_strip_dylibs -o "$work/linked" 2> "$work/link.log" || {
-    cat "$work/link.log" >&2
-    exit 1
-}
-xcrun dyld_info -imports "$work/linked" > "$work/imports"
-otool -L "$work/linked" > "$work/libraries"
+for name in host host-speed; do
+    swiftc -target "$target" -sdk "$sdk" "$work/$name.o" "${shared[@]}" "$work/$name-marks.o" "$work/app.a" "${frameworks[@]}" "${libraries[@]}" \
+        -Xlinker -dead_strip_dylibs -o "$work/linked" 2> "$work/link.log" || {
+        cat "$work/link.log" >&2
+        exit 1
+    }
+    # The stubs are for both.
+    xcrun dyld_info -imports "$work/linked" >> "$work/imports"
+    otool -L "$work/linked" >> "$work/libraries"
+done
 
 mkdir -p "$folder/targets/arm64mac"
 SYSROOT="$folder/targets/macos-sysroot" perl - "$work/imports" "$work/libraries" > "$work/links.s" <<'PERL'
@@ -106,10 +119,17 @@ for my $name (sort keys %has) {
 PERL
 clang -c -target "$target" "$work/links.s" -o "$work/links.o"
 # `if #available` calls a function of clang's own, which goes with it.
-xcrun ld -r -arch arm64 -platform_version macos 15.0 15.0 "${objects[@]}" "$work/marks.o" "$work/links.o" \
-    "$(dirname "$(clang -print-libgcc-file-name)")/libclang_rt.osx.a" -o "$folder/targets/arm64mac/host.o"
+for name in host host-speed; do
+    xcrun ld -r -arch arm64 -platform_version macos 15.0 15.0 "$work/$name.o" "${shared[@]}" "$work/$name-marks.o" "$work/links.o" \
+        "$(dirname "$(clang -print-libgcc-file-name)")/libclang_rt.osx.a" -o "$folder/targets/arm64mac/$name.o"
+done
 
-perl -0pe 's/(\ttargets: \{\n).*?\n\t\}\n/$1\t\tinputs_dir: "targets\/",\n\t\tarm64mac: { inputs: ["host.o", app] },\n\t}\n/s or die "no targets"' \
-    "$folder/main.roc" > "$folder/mac.roc"
+# `platform_of name file`: main.roc's platform in `file`, its Mac app that host and the app's Roc.
+platform_of() {
+    HOST=$1 perl -0pe 's/(\ttargets: \{\n).*?\n\t\}\n/$1\t\tinputs_dir: "targets\/",\n\t\tarm64mac: { inputs: ["$ENV{HOST}.o", app] },\n\t}\n/s or die "no targets"' \
+        "$folder/main.roc" > "$folder/$2"
+}
+platform_of host mac.roc
+platform_of host-speed mac-speed.roc
 # What Roc's linker cannot be told: the macOS an app needs, and the one it is made for, by which SwiftUI picks its look.
 echo "macos 15.0 $(xcrun --sdk macosx --show-sdk-version)" >> "$folder/RELEASE"
