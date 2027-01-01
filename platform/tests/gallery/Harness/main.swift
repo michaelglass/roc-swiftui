@@ -3,18 +3,6 @@
 // stops the test), and each tap or keystroke goes back by the route the element carries.
 import Foundation
 
-var failures = 0
-
-@MainActor
-func check(_ what: String, _ ok: Bool, _ otherwise: @autoclosure () -> String = "") {
-    if ok {
-        print("ok \(what)")
-    } else {
-        print("FAIL \(what) \(otherwise())")
-        failures += 1
-    }
-}
-
 /// The screen as the patches leave it, read as the host reads it before it draws.
 @MainActor
 final class Screen {

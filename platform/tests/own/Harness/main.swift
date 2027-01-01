@@ -2,18 +2,6 @@
 // it, its end and its failure, a listening stopped, and nothing leaks.
 import Foundation
 
-var failures = 0
-
-@MainActor
-func check(_ what: String, _ ok: Bool, _ otherwise: @autoclosure () -> String = "") {
-    if ok {
-        print("ok \(what)")
-    } else {
-        print("FAIL \(what) \(otherwise())")
-        failures += 1
-    }
-}
-
 /// A boat the test speaks for.
 @MainActor
 final class FakeBoat: NativeService {

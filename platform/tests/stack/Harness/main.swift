@@ -40,21 +40,16 @@ if CommandLine.arguments.count == 3 {
 }
 
 // A level of the fixture takes a few hundred bytes at most: these are far within the budget, past it, and past the stack.
-var failures = 0
-
 let measured = RocThread(stackSize: 8 << 20).run(used)
 let small = measured.bytes > 0 && measured.bytes < 256 << 10 && measured.cost < .milliseconds(1)
-print("\(small ? "ok" : "FAIL") a thread hardly used says so, asked in \(measured.cost): \(measured.bytes >> 10) KB")
-if !small { failures += 1 }
+check("a thread hardly used says so, asked in \(measured.cost): \(measured.bytes >> 10) KB", small)
 for event in ["turn", "behind"] {
     for (levels, expected, well) in [
         (1_000, "went 1000", true), (30_000, "KB of stack, and may use 4096 KB", false),
         (100_000_000, "Roc ran out of stack", false),
     ] {
         let got = try ran(event, levels)
-        let ok = got.said.contains(expected) && got.well == well
-        print("\(ok ? "ok" : "FAIL") \(event), \(levels) deep: \(expected)\(ok ? "" : ", said \(got)")")
-        if !ok { failures += 1 }
+        check("\(event), \(levels) deep: \(expected)", got.said.contains(expected) && got.well == well, "said \(got)")
     }
 }
 exit(failures == 0 ? 0 : 1)

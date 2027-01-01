@@ -2,18 +2,6 @@
 // heard, an app that goes leaves nothing behind, and work not begun by then never runs.
 import Foundation
 
-var failures = 0
-
-@MainActor
-func check(_ what: String, _ ok: Bool, _ otherwise: @autoclosure () -> String = "") {
-    if ok {
-        print("ok \(what)")
-    } else {
-        print("FAIL \(what) \(otherwise())")
-        failures += 1
-    }
-}
-
 let roc = RocThread(stackSize: 8 << 20)
 
 /// Waits until `workers`, of one thread, has run every job it was given before this.

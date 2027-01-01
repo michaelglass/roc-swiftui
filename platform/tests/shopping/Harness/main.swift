@@ -1,18 +1,6 @@
 // The shopping list's app, asking the example's own server (run.sh starts it, its list empty).
 import Foundation
 
-var failures = 0
-
-@MainActor
-func check(_ what: String, _ ok: Bool, _ otherwise: @autoclosure () -> String = "") {
-    if ok {
-        print("ok \(what)")
-    } else {
-        print("FAIL \(what) \(otherwise())")
-        failures += 1
-    }
-}
-
 let roc = RocThread(stackSize: 8 << 20)
 
 /// The live web, the app's own address replaced with the test server's.

@@ -95,32 +95,7 @@ run = "glue/typed/run.sh"
 
 [tasks.platform-test]
 description = "The memo example (packages/view/examples/memo) and the memo's tests on a fixture app (packages/view/tests/memo), each platform mistake written, which its test must fail on, random lists made into one another and how the work grows with them (packages/view/tests/lists), and the generic view platform's counter, contacts, gallery, kept, today, stopwatch, primes, search, shopping (with its server), own and reminders examples (platform/tests/counter, contacts, gallery, kept, today, stopwatch, primes, search, shopping, own, reminders), background work sharing the model with turns (background-stress), a website not listed (unlisted), a debug build's stack budget (stack), and the contacts and gallery examples built for the iOS simulator"
-run = [
-    "packages/view/examples/memo/run.sh",
-    "packages/view/tests/memo/run.sh",
-    "packages/view/tests/memo/mistakes/run.sh",
-    "packages/view/tests/lists/run.sh",
-    "platform/tests/counter/run.sh",
-    "platform/tests/contacts/run.sh",
-    "platform/tests/services/run.sh",
-    "platform/tests/gallery/run.sh",
-    "platform/tests/kept/run.sh",
-    "platform/tests/today/run.sh",
-    "platform/tests/stopwatch/run.sh",
-    "platform/tests/primes/run.sh",
-    "platform/tests/search/run.sh",
-    "platform/tests/shopping/run.sh",
-    "platform/tests/own/run.sh",
-    "platform/tests/template/run.sh",
-    "platform/tests/release/run.sh",
-    "platform/tests/semver/run.sh",
-    "platform/tests/background-stress/run.sh",
-    "platform/tests/unlisted/run.sh",
-    "platform/tests/reminders/run.sh",
-    "platform/tests/stack/run.sh",
-    "platform/examples/contacts/ios/build.sh build/platform/ContactsExample.app",
-    "platform/examples/gallery/ios/build.sh build/platform/GalleryExample.app",
-]
+run = "platform/tests/all.sh"
 
 [tasks.platform-sim]
 description = "The contacts example on a simulator made for the run, with the live address book: access granted, revoked and never asked (not in check; run it under a lock that keeps other simulator runs out)"

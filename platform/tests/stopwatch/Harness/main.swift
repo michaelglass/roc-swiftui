@@ -2,18 +2,6 @@
 // it, starts anew, keeps the time however long a turn takes, and is gone with the app.
 import Foundation
 
-var failures = 0
-
-@MainActor
-func check(_ what: String, _ ok: Bool, _ otherwise: @autoclosure () -> String = "") {
-    if ok {
-        print("ok \(what)")
-    } else {
-        print("FAIL \(what) \(otherwise())")
-        failures += 1
-    }
-}
-
 let roc = RocThread(stackSize: 8 << 20)
 
 @MainActor

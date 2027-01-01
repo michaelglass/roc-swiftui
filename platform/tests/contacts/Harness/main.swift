@@ -5,18 +5,6 @@
 import Contacts
 import Foundation
 
-var failures = 0
-
-@MainActor
-func check(_ what: String, _ ok: Bool, _ otherwise: @autoclosure () -> String = "") {
-    if ok {
-        print("ok \(what)")
-    } else {
-        print("FAIL \(what) \(otherwise())")
-        failures += 1
-    }
-}
-
 let ada = AddressBook.Card(
     addresses: [], birthday: .undated, emails: ["ada@example.com"], id: AddressBook.ContactId(id: "1"),
     name: .named("Ada Lovelace"), phones: ["+44 20 7946 0000"])
