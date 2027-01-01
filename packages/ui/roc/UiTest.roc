@@ -38,10 +38,6 @@ UiTest := { name : Str, steps : List(UiTest.Step) }.{
 		## A button of the alert that is up, by its words.
 		Answer(Str),
 
-		## An answer the app waits for comes: of those out, the one asked for first or last. Only for a test
-		## whose answers are held back (`UiTest.run_slowly`), in `roc test`.
-		Arrive([First, Last]),
-
 		## Some element says exactly this.
 		See(Str),
 
@@ -53,36 +49,33 @@ UiTest := { name : Str, steps : List(UiTest.Step) }.{
 	## `hear` takes its message's turn. Give a `hear` that also answers the app's effects
 	## (`FakeHost.settled`). The model it ends with, or the step that could not be taken and why.
 	run : UiTest, { model : model, view : model -> View(msg), hear : model, msg -> model } -> Try(model, Str)
-	run = |test, { model, view, hear: hears_msg }|
-		UiTest.run_slowly(test, { model, view, hear: hears_msg, arrive: |_, _| Err("this test's answers are not held back: use UiTest.run_slowly") })
+	run = |{ name, steps }, { model, view, hear: hears_msg }| each_taken(name, steps, model, { view, hear: hears_msg })
+
+	## A test of an app whose answers are slow: steps to do, and answers come between them.
+	Slow := { name : Str, steps : List(UiTest.SlowStep) }
+
+	SlowStep := [
+		## Steps done while nothing more comes.
+		Do(List(UiTest.Step)),
+
+		## An answer the app waits for comes: of those out, the one asked for first or last.
+		Arrive([First, Last]),
+	]
 
 	## As `run`, but nothing is answered until a step says so (`Arrive`), so a test can do things while the
 	## app waits: type, leave the page, ask again. `arrive` takes the turn of an answer, or says why there is
-	## none; the platform's `FakeHost.slowly` makes the whole of what this takes.
-	run_slowly : UiTest, { model : model, view : model -> View(msg), hear : model, msg -> model, arrive : model, [First, Last] -> Try(model, Str) } -> Try(model, Str)
-	run_slowly = |{ name, steps }, app| {
-		var $model = app.model
+	## none; the platform's `FakeHost.slowly` makes the whole of what this takes. In `roc test` only: a real
+	## server answers when it will.
+	run_slowly : UiTest.Slow, { model : model, view : model -> View(msg), hear : model, msg -> model, arrive : model, [First, Last] -> Try(model, Str) } -> Try(model, Str)
+	run_slowly = |{ name, steps }, { model, view, hear: hears_msg, arrive }| {
+		var $model = model
 		for step in steps {
-			said = |why| "${name}: ${step_words(step)}: ${why}"
-			drawn = (app.view)($model)
-			match taken(step, on_screen(drawn, [])) {
-				Ok(Saw) => {}
-				Ok(Came(which)) =>
-					match (app.arrive)($model, which) {
-						Ok(next) => {
-							$model = next
-						}
-						Err(why) => return Err(said(why))
-					}
-				Ok(Did({ path, event, payload })) =>
-					match View.dispatch(drawn, path, event, payload.to_utf8()) {
-						Msg(msg) => {
-							$model = (app.hear)($model, msg)
-						}
-						Ignored => return Err(said("it does nothing"))
-					}
-				Err(why) => return Err(said(why))
-			}
+			next =
+				match step {
+					Do(done) => each_taken(name, done, $model, { view, hear: hears_msg })
+					Arrive(which) => arrive($model, which).map_err(|why| "${name}: arrive ${which_word(which)}: ${why}")
+				}
+			$model = next?
 		}
 		Ok($model)
 	}
@@ -91,6 +84,35 @@ UiTest := { name : Str, steps : List(UiTest.Step) }.{
 	## control characters no screen shows.
 	sent : List(UiTest) -> Str
 	sent = |tests| Str.join_with(tests.map(|{ name, steps }| Str.join_with([name].concat(steps.map(step_sent)), "\u(1e)")), "\u(1d)")
+}
+
+which_word : [First, Last] -> Str
+which_word = |which|
+	match which {
+		First => "first"
+		Last => "last"
+	}
+
+## The model `steps` lead to from `first`, or the one that could not be taken and why.
+each_taken : Str, List(UiTest.Step), model, { view : model -> View(msg), hear : model, msg -> model } -> Try(model, Str)
+each_taken = |name, steps, first, app| {
+	var $model = first
+	for step in steps {
+		said = |why| "${name}: ${step_words(step)}: ${why}"
+		drawn = (app.view)($model)
+		match taken(step, on_screen(drawn, [])) {
+			Ok(Saw) => {}
+			Ok(Did({ path, event, payload })) =>
+				match View.dispatch(drawn, path, event, payload.to_utf8()) {
+					Msg(msg) => {
+						$model = (app.hear)($model, msg)
+					}
+					Ignored => return Err(said("it does nothing"))
+				}
+			Err(why) => return Err(said(why))
+		}
+	}
+	Ok($model)
 }
 
 ## An element on the screen, and where it is.
@@ -177,8 +199,8 @@ hearing = |shown, id, events| {
 	}
 }
 
-## What a step came to: a look, an answer come, or an event for an element.
-Taken : [Saw, Came([First, Last]), Did({ path : List(U16), event : Str, payload : Str })]
+## What a step came to: a look, or an event for an element.
+Taken : [Saw, Did({ path : List(U16), event : Str, payload : Str })]
 
 ## What a step does on what is shown.
 taken : UiTest.Step, List(Shown(msg)) -> Try(Taken, Str)
@@ -223,7 +245,6 @@ taken = |step, shown|
 				Err("the alert has no such button")
 			}
 		}
-		Arrive(which) => Ok(Came(which))
 		See(words) => if (shown.any(|{ node, .. }| says(node, words))) Ok(Saw) else Err("nothing says it")
 		Miss(words) => if (shown.any(|{ node, .. }| says(node, words))) Err("something says it") else Ok(Saw)
 	}
@@ -277,8 +298,6 @@ step_parts = |step|
 		OpenTab(title) => ["open-tab", title]
 		Swipe({ card, to }) => ["swipe-${side_word(to)}", card]
 		Answer(words) => ["answer", words]
-		Arrive(First) => ["arrive", "first"]
-		Arrive(Last) => ["arrive", "last"]
 		See(words) => ["see", words]
 		Miss(words) => ["miss", words]
 	}
@@ -352,5 +371,11 @@ expect tried([Miss("Ask")]) == Err("t: miss Ask: something says it")
 expect tried([Turn({ toggle: "on", to: Off })]) == Err("t: turn-off on: it is there already")
 expect tried([OpenTab("Three")]) == Err("t: open-tab Three: there is no such tab")
 expect tried([Answer("Yes")]) == Err("t: answer Yes: it is not on the screen")
-expect tried([Arrive(First)]) == Err("t: arrive first: this test's answers are not held back: use UiTest.run_slowly")
+# An answer comes only when a step says so, and a step that fails between says which.
+expect {
+	slowly = |steps| UiTest.run_slowly({ name: "t", steps }, { model: at_first, view: page, hear, arrive: |held, _| if (held.note == "") Err("none is out") else Ok({ ..held, note: "come" }) })
+	slowly([Do([Type({ into: "note", words: "a" }), See("a")]), Arrive(Last), Do([See("come")])]) == Ok({ ..at_first, note: "come" })
+		and slowly([Arrive(First)]) == Err("t: arrive first: none is out")
+		and slowly([Do([See("Ada")])]) == Err("t: see Ada: nothing says it")
+}
 expect UiTest.sent([{ name: "a", steps: [Tap("b"), See("c")] }, { name: "d", steps: [] }]) == "a\u(1e)tap\u(1f)b\u(1e)see\u(1f)c\u(1d)d"

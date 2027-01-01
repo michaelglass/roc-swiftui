@@ -327,16 +327,11 @@ expect {
 	test = {
 		name: "typing while the server is slow",
 		steps: [
-			See("Asking the server"),
-			Type({ into: "typed", words: "Tea" }),
+			Do([See("Asking the server"), Type({ into: "typed", words: "Tea" })]),
 			Arrive(First),
-			See("Up to date"),
-			See("Tea"),
-			Miss("Milk"),
-			Tap("add"),
-			See("Asking the server"),
+			Do([See("Up to date"), See("Tea"), Miss("Milk"), Tap("add"), See("Asking the server")]),
 			Arrive(First),
-			See("Up to date"),
+			Do([See("Up to date")]),
 		],
 	}
 	UiTest.run_slowly(test, FakeHost.slowly(init(), program, [responded(200, "[]")])).is_ok()

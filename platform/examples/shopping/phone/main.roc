@@ -119,16 +119,11 @@ expect {
 	test = {
 		name: "typing while the server is slow",
 		steps: [
-			See("Asking the server"),
-			Type({ into: "typed", words: "Tea" }),
+			Do([See("Asking the server"), Type({ into: "typed", words: "Tea" })]),
 			Arrive(First),
-			See("Up to date"),
-			See("Tea"),
-			Miss("Milk"),
-			Tap("add"),
-			See("Asking the server"),
+			Do([See("Up to date"), See("Tea"), Miss("Milk"), Tap("add"), See("Asking the server")]),
 			Arrive(First),
-			See("Up to date"),
+			Do([See("Up to date")]),
 		],
 	}
 	UiTest.run_slowly(test, FakeHost.slowly(init(), program, [responded(200, "[]")])).is_ok()
@@ -138,7 +133,7 @@ expect {
 
 # It asks once at a time: a second tap while it waits does nothing, and no more answers are out than questions.
 expect {
-	twice = { name: "twice", steps: [Type({ into: "typed", words: "Tea" }), Arrive(First), Arrive(First)] }
+	twice = { name: "twice", steps: [Do([Type({ into: "typed", words: "Tea" })]), Arrive(First), Arrive(First)] }
 	match UiTest.run_slowly(twice, FakeHost.slowly(init(), program, [responded(200, "[]")])) {
 		Ok(_) => Bool.False
 		Err(why) => why == "twice: arrive first: the app waits for no answer"

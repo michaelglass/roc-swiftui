@@ -2,7 +2,8 @@
 
 ## Unreleased
 
-- feat: `UiTest.run_slowly` and the step `Arrive(First)` or `Arrive(Last)`: a UI test in which answers are slow.
+- feat: `UiTest.run_slowly`: a UI test in which answers are slow, of steps to `Do` and answers that
+  `Arrive(First)` or `Arrive(Last)` between them.
 - feat: `Draw.lazy(drawn, data)`: a part of the screen that is neither drawn nor compared until its data changes.
 - feat: views over one that reaches the screen's edges (`Draw.layered`), and a box that blurs what is behind it
   (`backdrop: Frosted`).
