@@ -10,6 +10,7 @@
   reads patches itself has one more to apply: `ViewPatch.order`.
 - feat!: `RocThread.stackProbe` and `deepest`, and `view_stack_paint` and `view_stack_painted`, are gone:
   `view_stack_used`, called on a thread, says the most of its stack it has used, with nothing set up first.
+- feat: `View.Drawn.turn` compares two turns for a host that does not compare memory: every lazy part is drawn.
 - perf: comparing two long lists takes work in step with their length, not with its square.
 
 ## 0.1.0

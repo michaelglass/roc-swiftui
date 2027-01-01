@@ -87,8 +87,8 @@ swift_files() {
     local own view_swift
     source "$root/packages/view/scripts/host-swift.sh"
     own=$(own_files "$1" "$2")
-    printf '%s\n' "${view_swift[@]}" "$3"/services/*.swift "$root"/platform/host/*.swift "$root"/packages/ui/host/*.swift "$root/platform/ios/ReadyApp.swift"
-    grep -q '/Slots\.swift$' <<< "$own" || echo "$root/platform/ios/ReadySlot.swift"
+    printf '%s\n' "${view_swift[@]}" "$3"/services/*.swift "$root"/platform/host/*.swift "$root"/packages/ui/host/*.swift "$root/packages/ui/ready/ReadyClock.swift" "$root/platform/ios/ReadyApp.swift"
+    grep -q '/Slots\.swift$' <<< "$own" || echo "$root/packages/ui/ready/ReadySlot.swift"
     grep -q '/Natives\.swift$' <<< "$own" || echo "$root/platform/ios/ReadyNatives.swift"
     if [ -n "$own" ]; then printf '%s\n' "$own"; fi
 }

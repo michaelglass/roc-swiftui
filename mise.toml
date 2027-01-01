@@ -37,6 +37,7 @@ run = [
     "scripts/roc.sh check platform/examples/gallery/main.roc",
     "scripts/roc.sh check packages/ui/roc/main.roc",
     "scripts/roc.sh check packages/ui/gen/Gen.roc",
+    "scripts/roc.sh check packages/ui/tests/embed/app.roc",
 ]
 
 [tasks.roc-test]

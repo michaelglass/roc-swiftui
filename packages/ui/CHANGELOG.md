@@ -9,6 +9,8 @@
   (`backdrop: Frosted`).
 - feat: a `Regular` pill fills its frame when its width is `Fill`, so pills share a row evenly.
 - feat: a plan hears a finger held still on it, with or without a tap (`Draw.drawing_touched`); a UI test holds one with `HoldAt`.
+- feat: the Swift that draws a view needs none of this repository's platform: `RocPane` takes the patches and
+  `RocPaneView` shows them and says what was tapped, several in a window. The `ui` package carries it.
 - perf: taking out or putting in many rows takes work in step with the list's length, not with its square.
 - test: the UI tests on a simulator wait up to 40 seconds for an element (was 10), for a busy Mac.
 

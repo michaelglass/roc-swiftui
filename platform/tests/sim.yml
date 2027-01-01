@@ -36,6 +36,7 @@ targetTemplates:
   # The gallery's window, with the ready-made app's Swift, for an app drawn with packages/ui.
   GalleryApp:
     sources:
+      - path: ROOT/packages/ui/ready/ReadyClock.swift
       - path: ROOT/platform/ios/ReadyApp.swift
       - path: ROOT/platform/ios/ReadyNatives.swift
       - path: ROOT/platform/examples/gallery/ios/GallerySlot.swift

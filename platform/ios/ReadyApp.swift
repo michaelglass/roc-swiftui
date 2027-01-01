@@ -1,32 +1,9 @@
 // A whole app for a Roc one, on an iPhone or a Mac, ready to use (scripts/app.sh): the platform's host (`RocApp`) runs
-// it, each turn's patches go into packages/ui's `RocViews`, and `RocScreen` draws it with SwiftUI.
+// it, each turn's patches go into packages/ui's `RocPane`, which draws it with SwiftUI.
 // Each tap or keystroke goes back to Roc by its route; one whose element has gone is dropped.
 import SwiftUI
 
-// readme: clock
-/// How a clock reads: hours, minutes and seconds, as `1:02:03`.
-extension ClockWords {
-    /// `seconds` as hours, minutes and seconds.
-    static func of(_ seconds: Int) -> String {
-        let (hours, rest) = seconds.quotientAndRemainder(dividingBy: 3600)
-        let (minutes, secs) = rest.quotientAndRemainder(dividingBy: 60)
-        return "\(hours):" + String(format: "%02d:%02d", minutes, secs)
-    }
-}
-// readme: end
-
-// readme: screen-class
-/// The view Roc drew, as the patches leave it; SwiftUI redraws on each turn.
-@MainActor
-@Observable
-final class Screen {
-    @ObservationIgnored private var views = RocViews()
-    /// The turns drawn so far: reading the root reads this, so a turn redraws.
-    private(set) var turns = 0
-
-    /// What Roc asks of the screen beside what it draws.
-    let moves = ScreenMoves()
-
+extension RocPane {
     /// Does one thing Roc asks of the screen.
     func move(_ to: ScreenMove) {
         switch to {
@@ -35,31 +12,13 @@ final class Screen {
         case .hideKeyboard: moves.hideKeyboard()
         }
     }
-
-    /// Applies one turn's patches to the view at the top.
-    func apply(_ bytes: [UInt8]) {
-        views.apply(ViewPatch.parse(bytes), in: .top)
-        turns += 1
-    }
-
-    /// The view at the top, read (each element only if it changed).
-    func root() -> RocChild {
-        _ = turns
-        return views.root()
-    }
-
-    /// Where `route` reaches now, as the path Roc dispatches on; none once its element went.
-    func path(_ route: Route) -> [UInt16]? {
-        views.reach(route).map { $0.map(UInt16.init) }
-    }
 }
-// readme: end
 
-/// The app: started once, drawn by `RocScreen`.
+/// The app: started once, drawn by a `RocPane`.
 @main
 struct ReadyApp: App {
     /// What shows.
-    @State private var screen: Screen
+    @State private var screen: RocPane
     /// The app, started: it owns Roc's model.
     @State private var app: RocApp
     /// What the app brings of its own in Swift (`ios/`, `mac/` or `native/` beside its main.roc).
@@ -69,7 +28,7 @@ struct ReadyApp: App {
 
     /// Starts the app, drawing its first view into `screen`.
     init() {
-        let screen = Screen()
+        let screen = RocPane()
         _screen = State(initialValue: screen)
         let natives = AppNatives()
         _natives = State(initialValue: natives)
@@ -87,10 +46,8 @@ struct ReadyApp: App {
     var body: some Scene {
         window {
             // readme: screen
-            RocScreen(children: [screen.root()], moves: screen.moves, natives: NativeViews(view: natives.view)) {
-                route, payload in
-                guard let path = screen.path(route) else { return }
-                app.event(path, route.event, payload)
+            RocPaneView(pane: screen, natives: NativeViews(view: natives.view)) { path, event, payload in
+                app.event(path, event, payload)
             }
             // readme: end
             // A file opened into the app, which Roc hears if it takes any (`program.opening`).

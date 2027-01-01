@@ -121,6 +121,14 @@ View(msg) := [Element({ tag : Str, key : Str, attrs : List(View.Attr), on : List
 			{ drawn: { view, next }, patches: View.diff(old.view, view) }
 		}
 
+		## As `turn!`, for a host that does not compare memory: every lazy part is drawn.
+		turn : View.Drawn(msg), View(msg) -> { drawn : View.Drawn(msg), patches : List(U8) }
+		turn = |old, new| {
+			{ now, next } = drawn_first(new, old.next)
+			view = now ?? new
+			{ drawn: { view, next }, patches: View.diff(old.view, view) }
+		}
+
 		## How many times a lazy part has been drawn, for tests to count.
 		drawings : View.Drawn(msg) -> U64
 		drawings = |drawn| drawn.next

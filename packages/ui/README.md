@@ -91,7 +91,7 @@ typealias AppSlot = GallerySlot
 ```
 7. **Say how a clock reads**, in an extension of `ClockWords`. The host half does not compile
    without it, clock or none:
-<!-- snippet: platform/ios/ReadyApp.swift#clock -->
+<!-- snippet: packages/ui/ready/ReadyClock.swift#clock -->
 ```swift
 /// How a clock reads: hours, minutes and seconds, as `1:02:03`.
 extension ClockWords {
@@ -99,66 +99,115 @@ extension ClockWords {
     static func of(_ seconds: Int) -> String {
         let (hours, rest) = seconds.quotientAndRemainder(dividingBy: 3600)
         let (minutes, secs) = rest.quotientAndRemainder(dividingBy: 60)
-        return "\(hours):" + String(format: "%02d:%02d", minutes, secs)
+        let padded = { (part: Int) in part < 10 ? "0\(part)" : "\(part)" }
+        return "\(hours):\(padded(minutes)):\(padded(secs))"
     }
 }
 ```
 8. **Compile the host half into the app** with `packages/view/host`'s `ViewPatch.swift` and
    `RocThread.swift` (and its `ViewDiff.c` in a debug build, for `RocThread`'s check of its stack), for
    iOS 18 or later. The host half has no C of its own.
-9. **Feed each turn's patches into a `RocViews`**, in the `top` slot, and have SwiftUI redraw.
-   `root()` parses what changed; `reach` turns an event's route into the path Roc dispatches on
-   (none once its element has gone). The gallery keeps its view in an `@Observable` class:
-<!-- snippet: platform/ios/ReadyApp.swift#screen-class -->
-```swift
-/// The view Roc drew, as the patches leave it; SwiftUI redraws on each turn.
-@MainActor
-@Observable
-final class Screen {
-    @ObservationIgnored private var views = RocViews()
-    /// The turns drawn so far: reading the root reads this, so a turn redraws.
-    private(set) var turns = 0
-
-    /// What Roc asks of the screen beside what it draws.
-    let moves = ScreenMoves()
-
-    /// Does one thing Roc asks of the screen.
-    func move(_ to: ScreenMove) {
-        switch to {
-        case .focus(let name): moves.focus(name)
-        case .scrollTo(let name): moves.scroll(to: name)
-        case .hideKeyboard: moves.hideKeyboard()
-        }
-    }
-
-    /// Applies one turn's patches to the view at the top.
-    func apply(_ bytes: [UInt8]) {
-        views.apply(ViewPatch.parse(bytes), in: .top)
-        turns += 1
-    }
-
-    /// The view at the top, read (each element only if it changed).
-    func root() -> RocChild {
-        _ = turns
-        return views.root()
-    }
-
-    /// Where `route` reaches now, as the path Roc dispatches on; none once its element went.
-    func path(_ route: Route) -> [UInt16]? {
-        views.reach(route).map { $0.map(UInt16.init) }
-    }
-}
-```
-10. **Show the screen with `RocScreen`.** Its children are the view's root (`screen.root()`
-    above); each tap or keystroke comes back with its route:
+9. **Hand each turn's patches to a `RocPane`**, and show it with a `RocPaneView`, which says what the person
+   did as `View.dispatch` takes it:
 <!-- snippet: platform/ios/ReadyApp.swift#screen -->
 ```swift
-RocScreen(children: [screen.root()], moves: screen.moves, natives: NativeViews(view: natives.view)) {
-    route, payload in
-    guard let path = screen.path(route) else { return }
-    app.event(path, route.event, payload)
+RocPaneView(pane: screen, natives: NativeViews(view: natives.view)) { path, event, payload in
+    app.event(path, event, payload)
 }
 ```
+
+## On a platform of your own
+
+The Swift here draws for any Roc platform on iOS 18 or macOS 15. It does not care who keeps the state, or how: it takes
+patches and gives back events. A window may hold several views. In this one
+([`tests/embed`](tests/embed)) Swift keeps each card's name and count, and Roc only draws them:
+<!-- snippet: packages/ui/tests/embed/platform.roc#embed-roc -->
+```roc
+## A card on the screen, as the host keeps it between turns.
+Held : Box({ drawn : View.Drawn(Wish) })
+
+Turn := { held : Held, patches : List(U8) }
+
+start_for_host : Str, U64 -> Turn
+start_for_host = |name, count| {
+	drawn = View.Drawn.first(card({ name, count }))
+	{
+		held: Box.box({ drawn: drawn }),
+		patches: drawn.mounted(),
+	}
+}
+
+turn_for_host : Held, Str, U64 -> Turn
+turn_for_host = |held, name, count| {
+	{ drawn, patches } = Box.unbox(held).drawn.turn(card({ name, count }))
+	{
+		held: Box.box({ drawn: drawn }),
+		patches,
+	}
+}
+
+Heard := { held : Held, asked : [Nothing, For(Wish)] }
+
+heard_for_host : Held, List(U16), Str, List(U8) -> Heard
+heard_for_host = |held, path, event, payload|
+	match Box.unbox(held).drawn.heard(path, event, payload) {
+		Msg(wish) => { held, asked: For(wish) }
+		Ignored => { held, asked: Nothing }
+	}
+```
+<!-- snippet: packages/ui/tests/embed/Harness/main.swift#embed-swift -->
+```swift
+/// A card Roc draws, whose name and count are kept here.
+@MainActor
+final class Card: Identifiable {
+    let pane = RocPane()
+    private(set) var name: String
+    private(set) var count: UInt64
+    /// What Roc drew last, which only Roc can free.
+    private var held: RocBox?
+
+    init(name: String, count: UInt64) {
+        self.name = name
+        self.count = count
+        show(Roc.cardStart(name, count))
+    }
+
+    /// The person did something: Roc says what they asked for, and what comes of it is decided here.
+    func heard(_ path: [UInt16], _ event: String, _ payload: [UInt8]) {
+        let heard = Roc.cardHeard(held, path, event, payload)
+        held = heard.held.pointer
+        switch heard.asked {
+        case .nothing: return
+        case .for(.add): count += 1
+        case .for(.rename(let words)): name = words
+        }
+        show(Roc.cardTurn(held, name, count))
+    }
+
+    private func show(_ turn: Turn) {
+        held = turn.held.pointer
+        pane.apply(turn.patches)
+    }
+
+    isolated deinit { Roc.cardDrop(held) }
+}
+
+/// A window of SwiftUI's own, with Roc's cards in it.
+struct Cards: View {
+    let cards: [Card]
+
+    var body: some View {
+        HStack(alignment: .top) {
+            ForEach(cards) { card in RocPaneView(pane: card.pane, heard: card.heard) }
+        }
+    }
+}
+```
+- **Compile** `packages/ui/host`, `packages/ui/ready` and `packages/view/host/ViewPatch.swift` with the glue
+  (`glue/SwiftGlue.roc`). A release's `ui` package has them all at those paths.
+- **Lazy parts** (`Draw.lazy`) are drawn every turn with `View.Drawn.turn`. To leave them as they are, compare their
+  memory, with `View.Drawn.turn!` and `LazyParts.swift`.
+- **Everything else is the platform's own**: `Effect`, the services and `RocApp` are not needed, and not there.
 
 ## Leaving a part as it is
 

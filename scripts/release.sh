@@ -73,6 +73,12 @@ make() {
 
     cp -R packages/ui/roc "$work/ui"
     cp -R LICENSE LICENSES "$work/ui/"
+    # The Swift that draws it, for a platform other than this one (packages/ui/tests/embed), where it is in this
+    # repository.
+    mkdir -p "$work/ui/packages/ui" "$work/ui/packages/view" "$work/ui/glue"
+    cp -R packages/ui/host packages/ui/ready "$work/ui/packages/ui/"
+    cp -R packages/view/host packages/view/runtime packages/view/scripts "$work/ui/packages/view/"
+    cp glue/SwiftGlue.roc "$work/ui/glue/"
     VIEW=$view perl -pi -e 's{"../../view/roc/main.roc"}{"$ENV{VIEW}"}' "$work/ui/main.roc"
     ui=$(bundle ui "$work/ui") || exit 1
     ui=$url/$ui
@@ -83,7 +89,7 @@ make() {
     cp platform/*.roc "$p/"
     VIEW=$view perl -pi -e 's{"../packages/view/roc/main.roc"}{"$ENV{VIEW}"}' "$p/main.roc"
     cp -R platform/host platform/ios platform/live platform/template "$p/platform/"
-    cp -R packages/ui/host packages/ui/uitest "$p/packages/ui/"
+    cp -R packages/ui/host packages/ui/ready packages/ui/uitest "$p/packages/ui/"
     cp -R packages/view/host packages/view/runtime packages/view/scripts "$p/packages/view/"
     cp glue/SwiftGlue.roc "$p/glue/"
     cp scripts/app.sh scripts/roc.sh scripts/services.sh "$p/scripts/"

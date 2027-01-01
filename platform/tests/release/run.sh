@@ -84,6 +84,11 @@ kill "$opened" 2> /dev/null || { cat fast.log; fail "the optimised app does not 
 wait "$opened" 2> /dev/null || true
 echo "ok without Xcode an app is optimised, and opens"
 
+# The ui package by itself, on a platform that is not this one.
+mkdir ui-alone && tar -xf "$work"/served/0.0.2/ui-*.tar.zst -C ui-alone
+SWIFT_FROM="$work/ui-alone" bash "$root/packages/ui/tests/embed/run.sh" > embed.log 2>&1 || { cat embed.log; fail "the ui package's Swift does not draw for another platform"; }
+echo "ok the ui package draws for a platform that is not this one"
+
 mkdir bare/mac && echo "import SwiftUI" > bare/mac/Own.swift
 if said=$(no_xcode "$new" build-mac bare "$work/own.app" 2>&1); then fail "an app with Swift of its own was built without Xcode"; fi
 grep -q "needs Xcode" <<< "$said" || fail "it said: $said"
