@@ -35,8 +35,10 @@ import pf.FakeHost
 import pf.FileImport
 import pf.Subscription
 import view.View
+import ui.Controls
 import ui.Draw
 import ui.Find
+import ui.Modifiers
 import ui.Ui
 ```
 2. **Build views only with `Draw`.** Roc has no package-private, so `View.element` and
@@ -286,12 +288,16 @@ kept trimmed in `gen/graph/`, by `gen/UiGen.roc`, which `mise run ui-gen` runs.
 `mise run ui-gen-check` (in check) fails if they are stale, and `mise run ui-gen-refresh` reads
 Xcode's whole list again.
 
-**Every control by rule.** `roc/Controls.roc` has a builder for each SwiftUI view whose parameters
-the rules in `gen/Derive.roc` can carry: a slider, a stepper, a menu, a gauge, a link and about
-thirty more, each under SwiftUI's name. Each has one builder, for the fullest of SwiftUI's ways to
-make it. Nothing lists them by hand; `gen/skipped.txt` says what is not generated, and the type
-that stops it. Each control's Swift is a file of its own in `controls/`, and an app's build
-compiles only those its Roc uses (`scripts/controls.sh`).
+**Every control and modifier by rule.** `roc/Controls.roc` has a builder for each SwiftUI view whose
+parameters the rules in `gen/Derive.roc` can carry (a slider, a date picker, a colour picker, a
+grid), and `roc/Modifiers.roc` one for each modifier (`blur`, `tint`, `control_size`), each under
+SwiftUI's name. A modifier takes the view it is of first. Each has one builder, for the fullest of
+SwiftUI's ways to make it; what SwiftUI also does without, an app may leave out. Nothing lists them by
+hand; `gen/skipped.txt` says what is not generated, and why. Each one's Swift is a file of its own in
+`controls/`, and an app's build compiles only those its Roc uses (`scripts/controls.sh`).
+`tests/every/run.sh <simulator>` draws every one of them on an iPhone simulator.
+
+In a UI test a generated control is known by the `Modifiers.accessibility_identifier` it has.
 
 What is generated with choices of ours, from `gen/Spec.roc`:
 - **Elements:** `hstack`, `vstack`, `scroll`, `spacer`, `symbol`, `button`, `text_area` and

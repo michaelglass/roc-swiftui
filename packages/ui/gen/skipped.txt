@@ -1,10 +1,43 @@
+What of SwiftUI is not generated, and why, one way to make a view or modify one a line.
+  made as …     the same view or modifier is made by that fuller way
+  a type        no rule (Derive.roc) says how a value of that type goes between Roc and SwiftUI
+  other words   what stops it
+What SwiftUI calls deprecated, or iOS 18.0 does not have, is not listed.
+
+Text: drawn by hand: `Draw.text`
+TabView: drawn by hand: `Draw.tab_bar`
+NavigationStack: drawn by hand: `Draw.navigation`
+NavigationSplitView: its columns are more than one group of views
+NavigationLink: pages are Roc's to push: `Draw.navigation`
+EmptyView: an empty list draws nothing
+DefaultDocumentGroupLaunchActions: for a document app, which Roc cannot make
+NewDocumentButton: for a document app, which Roc cannot make
+RenameButton: it needs a rename action of SwiftUI's environment
+EditButton: it changes an edit mode Roc would not hear of
+equatable: Roc already leaves as it is what did not change
+onChange: a change is Roc's to know: it is in `update`
+modifier: it takes a modifier written in Swift
+body: it is how a Swift modifier is written
+onDisappear: a view Roc takes away is gone before SwiftUI says so, and Roc knew it: it is in `update`
+coordinateSpace: only Swift code can read the space it names
+navigationDocument: for a document app, which Roc cannot make
+fileDialogBrowserOptions: of SwiftUI's file dialogs, which a platform opens as an effect
+fileDialogConfirmationLabel: of SwiftUI's file dialogs, which a platform opens as an effect
+fileDialogCustomizationID: of SwiftUI's file dialogs, which a platform opens as an effect
+fileDialogDefaultDirectory: of SwiftUI's file dialogs, which a platform opens as an effect
+fileDialogImportsUnresolvedAliases: of SwiftUI's file dialogs, which a platform opens as an effect
+fileDialogMessage: of SwiftUI's file dialogs, which a platform opens as an effect
+fileExporterFilenameLabel: of SwiftUI's file dialogs, which a platform opens as an effect
 AnyShape(_:): Shape
 AnyView(_:): View
 AnyView(erasing:): View
 Canvas(opaque:colorMode:rendersAsynchronously:renderer:symbols:): (inout GraphicsContext, CGSize) -> Void
 Canvas(opaque:colorMode:rendersAsynchronously:renderer:): (inout GraphicsContext, CGSize) -> Void
 Color(cgColor:): CGColor
-Color(_:): T
+Color(_:): made as init(_:red:green:blue:opacity:)
+Color(_:white:opacity:): made as init(_:red:green:blue:opacity:)
+Color(hue:saturation:brightness:opacity:): made as init(_:red:green:blue:opacity:)
+Color(_:bundle:): made as init(_:red:green:blue:opacity:)
 Color(_:): ColorResource
 Color(_:): Color.Resolved
 Color(uiColor:): UIColor
@@ -29,31 +62,32 @@ ForEach(_:): Data
 ForEach(_:content:): Range<Int>
 GeometryReader(content:): (GeometryProxy) -> Content
 LinearGradient(gradient:startPoint:endPoint:): Gradient
-LinearGradient(colors:startPoint:endPoint:): [Color]
 LinearGradient(stops:startPoint:endPoint:): [Gradient.Stop]
 RadialGradient(gradient:center:startRadius:endRadius:): Gradient
-RadialGradient(colors:center:startRadius:endRadius:): [Color]
 RadialGradient(stops:center:startRadius:endRadius:): [Gradient.Stop]
 EllipticalGradient(gradient:center:startRadiusFraction:endRadiusFraction:): Gradient
-EllipticalGradient(colors:center:startRadiusFraction:endRadiusFraction:): [Color]
 EllipticalGradient(stops:center:startRadiusFraction:endRadiusFraction:): [Gradient.Stop]
 AngularGradient(gradient:center:startAngle:endAngle:): Gradient
-AngularGradient(colors:center:startAngle:endAngle:): [Color]
 AngularGradient(stops:center:startAngle:endAngle:): [Gradient.Stop]
 AngularGradient(gradient:center:angle:): Gradient
-AngularGradient(colors:center:angle:): [Color]
+AngularGradient(colors:center:angle:): made as init(colors:center:startAngle:endAngle:)
 AngularGradient(stops:center:angle:): [Gradient.Stop]
 Group(sections:transform:): View
 Group(subviews:transform:): View
+Group(content:): made as init(content:)
+Group(content:): made as init(content:)
+Group(content:): made as init(content:)
+Group(content:): made as init(content:)
+Group(content:): made as init(content:)
 RoundedRectangle(cornerSize:style:): CGSize
 UnevenRoundedRectangle(cornerRadii:style:): RectangleCornerRadii
 KeyframeAnimator(initialValue:trigger:content:keyframes:): Value
 KeyframeAnimator(initialValue:repeating:content:keyframes:): Value
-MeshGradient(width:height:locations:colors:background:smoothsColors:colorSpace:): Int
-MeshGradient(width:height:points:colors:background:smoothsColors:colorSpace:): Int
-MeshGradient(width:height:points:resolvedColors:background:smoothsColors:colorSpace:): Int
-MeshGradient(width:height:bezierPoints:colors:background:smoothsColors:colorSpace:): Int
-MeshGradient(width:height:bezierPoints:resolvedColors:background:smoothsColors:colorSpace:): Int
+MeshGradient(width:height:locations:colors:background:smoothsColors:colorSpace:): MeshGradient.Locations
+MeshGradient(width:height:points:colors:background:smoothsColors:colorSpace:): [SIMD2<Float>]
+MeshGradient(width:height:points:resolvedColors:background:smoothsColors:colorSpace:): [SIMD2<Float>]
+MeshGradient(width:height:bezierPoints:colors:background:smoothsColors:colorSpace:): [MeshGradient.BezierPoint]
+MeshGradient(width:height:bezierPoints:resolvedColors:background:smoothsColors:colorSpace:): [MeshGradient.BezierPoint]
 Path(_:): CGPath
 Path(_:): CGMutablePath
 Path(_:): CGRect
@@ -62,6 +96,7 @@ Path(roundedRect:cornerRadius:style:): CGRect
 Path(roundedRect:cornerRadii:style:): CGRect
 Path(ellipseIn:): CGRect
 Path(_:): (inout Path) -> ()
+Path(): made as init(_:)
 PhaseAnimator(_:trigger:content:animation:): some Sequence<Phase>
 PhaseAnimator(_:content:animation:): some Sequence<Phase>
 FillShapeView(shape:style:fillStyle:background:): Content
@@ -75,11 +110,10 @@ TupleView(_:): T
 ModifiedContent(content:modifier:): Content
 AsyncImage(url:scale:content:placeholder:): (Image) -> I
 AsyncImage(url:scale:transaction:content:): (AsyncImagePhase) -> Content
-ColorPicker(selection:supportsOpacity:label:): Binding<Color>
 ColorPicker(selection:supportsOpacity:label:): Binding<CGColor>
 ColorPicker(_:selection:supportsOpacity:): LocalizedStringKey
 ColorPicker(_:selection:supportsOpacity:): LocalizedStringResource
-ColorPicker(_:selection:supportsOpacity:): Binding<Color>
+ColorPicker(selection:supportsOpacity:label:): made as init(_:selection:supportsOpacity:)
 ColorPicker(_:selection:supportsOpacity:): LocalizedStringKey
 ColorPicker(_:selection:supportsOpacity:): LocalizedStringResource
 ColorPicker(_:selection:supportsOpacity:): Binding<CGColor>
@@ -87,19 +121,22 @@ ContentUnavailableView(_:image:description:): LocalizedStringKey
 ContentUnavailableView(_:image:description:): LocalizedStringResource
 ContentUnavailableView(_:systemImage:description:): LocalizedStringKey
 ContentUnavailableView(_:systemImage:description:): LocalizedStringResource
+ContentUnavailableView(label:description:actions:): made as init(_:image:description:)
+ContentUnavailableView(_:image:description:): made as init(_:systemImage:description:)
 ControlGroup(_:): ControlGroupStyleConfiguration
 ControlGroup(content:label:): more than one group of views
 ControlGroup(_:content:): LocalizedStringKey
 ControlGroup(_:content:): LocalizedStringResource
+ControlGroup(content:): made as init(_:content:)
 ControlGroup(_:systemImage:content:): LocalizedStringKey
 ControlGroup(_:systemImage:content:): LocalizedStringResource
+ControlGroup(_:content:): made as init(_:systemImage:content:)
 ControlGroup(_:image:content:): LocalizedStringKey
 ControlGroup(_:image:content:): LocalizedStringResource
 ControlGroup(_:image:content:): ImageResource
-DatePicker(selection:displayedComponents:label:): Binding<Date>
-DatePicker(selection:in:displayedComponents:label:): Binding<Date>
-DatePicker(selection:in:displayedComponents:label:): Binding<Date>
-DatePicker(selection:in:displayedComponents:label:): Binding<Date>
+DatePicker(selection:displayedComponents:label:): made as init(selection:in:displayedComponents:label:)
+DatePicker(selection:in:displayedComponents:label:): PartialRangeFrom<Date>
+DatePicker(selection:in:displayedComponents:label:): PartialRangeThrough<Date>
 DatePicker(_:selection:displayedComponents:): LocalizedStringKey
 DatePicker(_:selection:displayedComponents:): LocalizedStringResource
 DatePicker(_:selection:in:displayedComponents:): LocalizedStringKey
@@ -108,16 +145,17 @@ DatePicker(_:selection:in:displayedComponents:): LocalizedStringKey
 DatePicker(_:selection:in:displayedComponents:): LocalizedStringResource
 DatePicker(_:selection:in:displayedComponents:): LocalizedStringKey
 DatePicker(_:selection:in:displayedComponents:): LocalizedStringResource
-DatePicker(_:selection:displayedComponents:): Binding<Date>
-DatePicker(_:selection:in:displayedComponents:): Binding<Date>
-DatePicker(_:selection:in:displayedComponents:): Binding<Date>
-DatePicker(_:selection:in:displayedComponents:): Binding<Date>
+DatePicker(_:selection:displayedComponents:): made as init(selection:in:displayedComponents:label:)
+DatePicker(selection:in:displayedComponents:label:): made as init(_:selection:in:displayedComponents:)
+DatePicker(_:selection:in:displayedComponents:): PartialRangeFrom<Date>
+DatePicker(_:selection:in:displayedComponents:): PartialRangeThrough<Date>
 DisclosureGroup(content:label:): more than one group of views
 DisclosureGroup(isExpanded:content:label:): more than one group of views
 DisclosureGroup(_:content:): LocalizedStringKey
 DisclosureGroup(_:content:): LocalizedStringResource
 DisclosureGroup(_:isExpanded:content:): LocalizedStringKey
 DisclosureGroup(_:isExpanded:content:): LocalizedStringResource
+DisclosureGroup(_:content:): made as init(_:isExpanded:content:)
 DocumentLaunchView(_:for:_:onDocumentOpen:background:backgroundAccessoryView:overlayAccessoryView:): LocalizedStringKey
 DocumentLaunchView(_:for:_:onDocumentOpen:background:backgroundAccessoryView:overlayAccessoryView:): LocalizedStringResource
 DocumentLaunchView(_:for:_:onDocumentOpen:background:backgroundAccessoryView:): LocalizedStringKey
@@ -126,10 +164,10 @@ DocumentLaunchView(_:for:_:onDocumentOpen:background:overlayAccessoryView:): Loc
 DocumentLaunchView(_:for:_:onDocumentOpen:background:overlayAccessoryView:): LocalizedStringResource
 DocumentLaunchView(_:for:_:onDocumentOpen:background:): LocalizedStringKey
 DocumentLaunchView(_:for:_:onDocumentOpen:background:): LocalizedStringResource
-DocumentLaunchView(_:for:_:onDocumentOpen:background:backgroundAccessoryView:overlayAccessoryView:): some StringProtocol
-DocumentLaunchView(_:for:_:onDocumentOpen:background:backgroundAccessoryView:): some StringProtocol
-DocumentLaunchView(_:for:_:onDocumentOpen:background:overlayAccessoryView:): some StringProtocol
-DocumentLaunchView(_:for:_:onDocumentOpen:background:): some StringProtocol
+DocumentLaunchView(_:for:_:onDocumentOpen:background:backgroundAccessoryView:overlayAccessoryView:): [UTType]
+DocumentLaunchView(_:for:_:onDocumentOpen:background:backgroundAccessoryView:): [UTType]
+DocumentLaunchView(_:for:_:onDocumentOpen:background:overlayAccessoryView:): [UTType]
+DocumentLaunchView(_:for:_:onDocumentOpen:background:): [UTType]
 DocumentLaunchView(_:for:_:onDocumentOpen:background:backgroundAccessoryView:overlayAccessoryView:): [UTType]
 DocumentLaunchView(_:for:_:onDocumentOpen:background:backgroundAccessoryView:): [UTType]
 DocumentLaunchView(_:for:_:onDocumentOpen:background:overlayAccessoryView:): [UTType]
@@ -142,10 +180,10 @@ DocumentLaunchView(_:for:backgroundStyle:_:onDocumentOpen:overlayAccessoryView:)
 DocumentLaunchView(_:for:backgroundStyle:_:onDocumentOpen:overlayAccessoryView:): LocalizedStringResource
 DocumentLaunchView(_:for:backgroundStyle:_:onDocumentOpen:): LocalizedStringKey
 DocumentLaunchView(_:for:backgroundStyle:_:onDocumentOpen:): LocalizedStringResource
-DocumentLaunchView(_:for:backgroundStyle:_:onDocumentOpen:backgroundAccessoryView:overlayAccessoryView:): some StringProtocol
-DocumentLaunchView(_:for:backgroundStyle:_:onDocumentOpen:backgroundAccessoryView:): some StringProtocol
-DocumentLaunchView(_:for:backgroundStyle:_:onDocumentOpen:overlayAccessoryView:): some StringProtocol
-DocumentLaunchView(_:for:backgroundStyle:_:onDocumentOpen:): some StringProtocol
+DocumentLaunchView(_:for:backgroundStyle:_:onDocumentOpen:backgroundAccessoryView:overlayAccessoryView:): [UTType]
+DocumentLaunchView(_:for:backgroundStyle:_:onDocumentOpen:backgroundAccessoryView:): [UTType]
+DocumentLaunchView(_:for:backgroundStyle:_:onDocumentOpen:overlayAccessoryView:): [UTType]
+DocumentLaunchView(_:for:backgroundStyle:_:onDocumentOpen:): [UTType]
 DocumentLaunchView(_:for:backgroundStyle:_:onDocumentOpen:backgroundAccessoryView:overlayAccessoryView:): [UTType]
 DocumentLaunchView(_:for:backgroundStyle:_:onDocumentOpen:overlayAccessoryView:): [UTType]
 DocumentLaunchView(_:for:backgroundStyle:_:onDocumentOpen:backgroundAccessoryView:): [UTType]
@@ -158,10 +196,10 @@ DocumentLaunchView(_:for:_:onDocumentOpen:backgroundAccessoryView:): LocalizedSt
 DocumentLaunchView(_:for:_:onDocumentOpen:backgroundAccessoryView:): LocalizedStringResource
 DocumentLaunchView(_:for:_:onDocumentOpen:): LocalizedStringKey
 DocumentLaunchView(_:for:_:onDocumentOpen:): LocalizedStringResource
-DocumentLaunchView(_:for:_:onDocumentOpen:backgroundAccessoryView:overlayAccessoryView:): some StringProtocol
-DocumentLaunchView(_:for:_:onDocumentOpen:backgroundAccessoryView:): some StringProtocol
-DocumentLaunchView(_:for:_:onDocumentOpen:overlayAccessoryView:): some StringProtocol
-DocumentLaunchView(_:for:_:onDocumentOpen:): some StringProtocol
+DocumentLaunchView(_:for:_:onDocumentOpen:backgroundAccessoryView:overlayAccessoryView:): [UTType]
+DocumentLaunchView(_:for:_:onDocumentOpen:backgroundAccessoryView:): [UTType]
+DocumentLaunchView(_:for:_:onDocumentOpen:overlayAccessoryView:): [UTType]
+DocumentLaunchView(_:for:_:onDocumentOpen:): [UTType]
 DocumentLaunchView(_:for:_:onDocumentOpen:backgroundAccessoryView:overlayAccessoryView:): [UTType]
 DocumentLaunchView(_:for:_:onDocumentOpen:backgroundAccessoryView:): [UTType]
 DocumentLaunchView(_:for:_:onDocumentOpen:overlayAccessoryView:): [UTType]
@@ -176,11 +214,13 @@ GroupBox(content:label:): more than one group of views
 GroupBox(_:): GroupBoxStyleConfiguration
 GroupBox(_:content:): LocalizedStringKey
 GroupBox(_:content:): LocalizedStringResource
+GroupBox(content:): made as init(_:content:)
 Label(title:icon:): more than one group of views
 Label(_:image:): LocalizedStringKey
 Label(_:image:): LocalizedStringResource
 Label(_:systemImage:): LocalizedStringKey
 Label(_:systemImage:): LocalizedStringResource
+Label(_:image:): made as init(_:systemImage:)
 Label(_:image:): LocalizedStringKey
 Label(_:image:): LocalizedStringResource
 Label(_:image:): ImageResource
@@ -188,13 +228,13 @@ Label(_:): LabelStyleConfiguration
 LabeledContent(content:label:): more than one group of views
 LabeledContent(_:content:): LocalizedStringKey
 LabeledContent(_:value:): LocalizedStringKey
+LabeledContent(_:content:): made as init(_:value:)
 LabeledContent(_:value:format:): LocalizedStringKey
 LabeledContent(_:value:format:): Equatable
 LabeledContent(_:): LabeledContentStyleConfiguration
-LazyHGrid(rows:alignment:spacing:pinnedViews:content:): [GridItem]
-LazyVGrid(columns:alignment:spacing:pinnedViews:content:): [GridItem]
 Link(_:destination:): LocalizedStringKey
 Link(_:destination:): LocalizedStringResource
+Link(destination:label:): made as init(_:destination:)
 List(_:editActions:selection:rowContent:): Binding<Data>
 List(_:id:editActions:selection:rowContent:): Binding<Data>
 List(_:editActions:selection:rowContent:): Binding<Data>
@@ -236,8 +276,10 @@ Menu(_:content:): LocalizedStringResource
 Menu(content:label:primaryAction:): more than one group of views
 Menu(_:content:primaryAction:): LocalizedStringKey
 Menu(_:content:primaryAction:): LocalizedStringResource
+Menu(_:content:): made as init(_:content:primaryAction:)
 Menu(_:systemImage:content:): LocalizedStringKey
 Menu(_:systemImage:content:): LocalizedStringResource
+Menu(_:content:primaryAction:): made as init(_:systemImage:content:)
 Menu(_:systemImage:content:primaryAction:): LocalizedStringKey
 Menu(_:systemImage:content:primaryAction:): LocalizedStringResource
 Menu(_:image:content:): LocalizedStringKey
@@ -246,10 +288,9 @@ Menu(_:image:content:): ImageResource
 Menu(_:image:content:primaryAction:): LocalizedStringKey
 Menu(_:image:content:primaryAction:): LocalizedStringResource
 Menu(_:): MenuStyleConfiguration
-MultiDatePicker(selection:label:): Binding<Set<DateComponents>>
-MultiDatePicker(selection:in:label:): Binding<Set<DateComponents>>
-MultiDatePicker(selection:in:label:): Binding<Set<DateComponents>>
-MultiDatePicker(selection:in:label:): Binding<Set<DateComponents>>
+MultiDatePicker(selection:in:label:): Range<Date>
+MultiDatePicker(selection:in:label:): PartialRangeFrom<Date>
+MultiDatePicker(selection:in:label:): PartialRangeUpTo<Date>
 MultiDatePicker(_:selection:): LocalizedStringKey
 MultiDatePicker(_:selection:): LocalizedStringResource
 MultiDatePicker(_:selection:in:): LocalizedStringKey
@@ -258,10 +299,10 @@ MultiDatePicker(_:selection:in:): LocalizedStringKey
 MultiDatePicker(_:selection:in:): LocalizedStringResource
 MultiDatePicker(_:selection:in:): LocalizedStringKey
 MultiDatePicker(_:selection:in:): LocalizedStringResource
-MultiDatePicker(_:selection:): Binding<Set<DateComponents>>
-MultiDatePicker(_:selection:in:): Binding<Set<DateComponents>>
-MultiDatePicker(_:selection:in:): Binding<Set<DateComponents>>
-MultiDatePicker(_:selection:in:): Binding<Set<DateComponents>>
+MultiDatePicker(selection:label:): made as init(_:selection:)
+MultiDatePicker(_:selection:in:): Range<Date>
+MultiDatePicker(_:selection:in:): PartialRangeFrom<Date>
+MultiDatePicker(_:selection:in:): PartialRangeUpTo<Date>
 OutlineGroup(_:children:content:): Identifiable
 OutlineGroup(_:children:content:): Data
 OutlineGroup(_:id:children:content:): DataElement
@@ -279,18 +320,17 @@ OutlineGroup(_:id:children:content:): Data
 PasteButton(supportedContentTypes:payloadAction:): [UTType]
 PasteButton(payloadType:onPaste:): T.Type
 Picker(sources:selection:content:label:): RandomAccessCollection
-Picker(selection:content:label:): Binding<SelectionValue>
+Picker(selection:content:label:): more than one group of views
 Picker(_:selection:content:): LocalizedStringKey
 Picker(_:selection:content:): LocalizedStringResource
 Picker(_:sources:selection:content:): LocalizedStringKey
 Picker(_:sources:selection:content:): LocalizedStringResource
-Picker(_:selection:content:): Binding<SelectionValue>
 Picker(_:sources:selection:content:): RandomAccessCollection
 Picker(_:systemImage:selection:content:): LocalizedStringKey
 Picker(_:systemImage:selection:content:): LocalizedStringResource
 Picker(_:systemImage:sources:selection:content:): LocalizedStringKey
 Picker(_:systemImage:sources:selection:content:): LocalizedStringResource
-Picker(_:systemImage:selection:content:): Binding<SelectionValue>
+Picker(_:selection:content:): made as init(_:systemImage:selection:content:)
 Picker(_:systemImage:sources:selection:content:): RandomAccessCollection
 Picker(_:image:selection:content:): LocalizedStringKey
 Picker(_:image:selection:content:): LocalizedStringResource
@@ -298,19 +338,19 @@ Picker(_:image:sources:selection:content:): LocalizedStringKey
 Picker(_:image:sources:selection:content:): LocalizedStringResource
 Picker(_:image:selection:content:): ImageResource
 Picker(_:image:sources:selection:content:): ImageResource
-Picker(selection:content:label:currentValueLabel:): Binding<SelectionValue>
+Picker(selection:content:label:currentValueLabel:): more than one group of views
 Picker(sources:selection:content:label:currentValueLabel:): RandomAccessCollection
 Picker(_:selection:content:currentValueLabel:): LocalizedStringKey
 Picker(_:selection:content:currentValueLabel:): LocalizedStringResource
 Picker(_:sources:selection:content:currentValueLabel:): LocalizedStringKey
 Picker(_:sources:selection:content:currentValueLabel:): LocalizedStringResource
-Picker(_:selection:content:currentValueLabel:): Binding<SelectionValue>
+Picker(_:selection:content:currentValueLabel:): more than one group of views
 Picker(_:sources:selection:content:currentValueLabel:): RandomAccessCollection
 Picker(_:systemImage:selection:content:currentValueLabel:): LocalizedStringKey
 Picker(_:systemImage:selection:content:currentValueLabel:): LocalizedStringResource
 Picker(_:systemImage:sources:selection:content:currentValueLabel:): LocalizedStringKey
 Picker(_:systemImage:sources:selection:content:currentValueLabel:): LocalizedStringResource
-Picker(_:systemImage:selection:content:currentValueLabel:): Binding<SelectionValue>
+Picker(_:systemImage:selection:content:currentValueLabel:): more than one group of views
 Picker(_:systemImage:sources:selection:content:currentValueLabel:): RandomAccessCollection
 Picker(_:image:selection:content:currentValueLabel:): LocalizedStringKey
 Picker(_:image:selection:content:currentValueLabel:): LocalizedStringResource
@@ -318,14 +358,19 @@ Picker(_:image:sources:selection:content:currentValueLabel:): LocalizedStringKey
 Picker(_:image:sources:selection:content:currentValueLabel:): LocalizedStringResource
 Picker(_:image:selection:content:currentValueLabel:): ImageResource
 Picker(_:image:sources:selection:content:currentValueLabel:): ImageResource
-ProgressView(timerInterval:countsDown:label:currentValueLabel:): ClosedRange<Date>
-ProgressView(timerInterval:countsDown:label:): ClosedRange<Date>
-ProgressView(timerInterval:countsDown:): ClosedRange<Date>
+ProgressView(timerInterval:countsDown:label:currentValueLabel:): more than one group of views
+ProgressView(timerInterval:countsDown:): made as init(timerInterval:countsDown:label:)
+ProgressView(): made as init(timerInterval:countsDown:label:)
+ProgressView(label:): made as init(timerInterval:countsDown:label:)
 ProgressView(_:): LocalizedStringKey
 ProgressView(_:): LocalizedStringResource
+ProgressView(_:): made as init(timerInterval:countsDown:label:)
+ProgressView(value:total:): made as init(timerInterval:countsDown:label:)
+ProgressView(value:total:label:): made as init(timerInterval:countsDown:label:)
 ProgressView(value:total:label:currentValueLabel:): more than one group of views
 ProgressView(_:value:total:): LocalizedStringKey
 ProgressView(_:value:total:): LocalizedStringResource
+ProgressView(timerInterval:countsDown:label:): made as init(_:value:total:)
 ProgressView(_:): Progress
 ProgressView(_:): ProgressViewStyleConfiguration
 ScrollViewReader(content:): (ScrollViewProxy) -> Content
@@ -333,24 +378,32 @@ Section(content:header:footer:): more than one group of views
 Section(content:footer:): more than one group of views
 Section(content:header:): more than one group of views
 Section(_:content:): LocalizedStringKey
+Section(content:): made as init(_:content:)
 Section(_:content:): LocalizedStringResource
 Section(isExpanded:content:header:): more than one group of views
 Section(_:isExpanded:content:): LocalizedStringKey
 Section(_:isExpanded:content:): LocalizedStringResource
+Section(_:content:): made as init(_:isExpanded:content:)
 Section(content:header:): more than one group of views
 Section(_:content:): LocalizedStringKey
 Section(_:content:): LocalizedStringResource
+Section(_:content:): made as init(_:isExpanded:content:)
+Section(content:): made as init(_:isExpanded:content:)
 Section(isExpanded:content:header:): more than one group of views
 Section(_:isExpanded:content:): LocalizedStringKey
 Section(_:isExpanded:content:): LocalizedStringResource
+Section(_:isExpanded:content:): made as init(_:isExpanded:content:)
 SecureField(_:text:prompt:): LocalizedStringKey
 SecureField(_:text:prompt:): LocalizedStringResource
+SecureField(text:prompt:label:): made as init(_:text:prompt:)
 SecureField(_:text:): LocalizedStringKey
 SecureField(_:text:): LocalizedStringResource
+SecureField(_:text:): made as init(_:text:prompt:)
 ShareLink(items:subject:message:preview:label:): Data
 ShareLink(item:subject:message:preview:label:): Transferable
 ShareLink(items:subject:message:label:): Data
 ShareLink(items:subject:message:label:): Data
+ShareLink(item:subject:message:label:): made as init(item:subject:message:label:)
 ShareLink(items:subject:message:preview:): Data
 ShareLink(_:items:subject:message:preview:): LocalizedStringKey
 ShareLink(_:items:subject:message:preview:): LocalizedStringResource
@@ -371,20 +424,32 @@ ShareLink(_:items:subject:message:): LocalizedStringKey
 ShareLink(_:items:subject:message:): LocalizedStringResource
 ShareLink(_:items:subject:message:): Data
 ShareLink(_:items:subject:message:): Data
+ShareLink(item:subject:message:): made as init(item:subject:message:label:)
+ShareLink(item:subject:message:): made as init(item:subject:message:label:)
 ShareLink(_:item:subject:message:): LocalizedStringKey
 ShareLink(_:item:subject:message:): LocalizedStringResource
 ShareLink(_:item:subject:message:): LocalizedStringKey
 ShareLink(_:item:subject:message:): LocalizedStringResource
+ShareLink(item:subject:message:label:): made as init(_:item:subject:message:)
+ShareLink(_:item:subject:message:): made as init(_:item:subject:message:)
+ShareLink(_:item:subject:message:): made as init(_:item:subject:message:)
+ShareLink(_:item:subject:message:): made as init(_:item:subject:message:)
 Slider(value:in:label:minimumValueLabel:maximumValueLabel:onEditingChanged:): more than one group of views
 Slider(value:in:step:label:minimumValueLabel:maximumValueLabel:onEditingChanged:): more than one group of views
-Stepper(label:onIncrement:onDecrement:onEditingChanged:): (() -> Void)
+Slider(value:in:label:onEditingChanged:): made as init(value:in:step:label:onEditingChanged:)
+Slider(value:in:onEditingChanged:): made as init(value:in:step:label:onEditingChanged:)
+Slider(value:in:step:onEditingChanged:): made as init(value:in:step:label:onEditingChanged:)
+Stepper(label:onIncrement:onDecrement:onEditingChanged:): more than one thing to hear
+Stepper(value:step:label:onEditingChanged:): made as init(value:in:step:label:onEditingChanged:)
 Stepper(_:onIncrement:onDecrement:onEditingChanged:): LocalizedStringKey
 Stepper(_:onIncrement:onDecrement:onEditingChanged:): LocalizedStringResource
-Stepper(_:onIncrement:onDecrement:onEditingChanged:): (() -> Void)
+Stepper(_:onIncrement:onDecrement:onEditingChanged:): more than one thing to hear
 Stepper(_:value:step:onEditingChanged:): LocalizedStringKey
 Stepper(_:value:step:onEditingChanged:): LocalizedStringResource
+Stepper(_:value:step:onEditingChanged:): made as init(value:in:step:label:onEditingChanged:)
 Stepper(_:value:in:step:onEditingChanged:): LocalizedStringKey
 Stepper(_:value:in:step:onEditingChanged:): LocalizedStringResource
+Stepper(value:in:step:label:onEditingChanged:): made as init(_:value:in:step:onEditingChanged:)
 Stepper(value:step:format:label:onEditingChanged:): ParseableFormatStyle
 Stepper(value:in:step:format:label:onEditingChanged:): ParseableFormatStyle
 Stepper(_:value:step:format:onEditingChanged:): LocalizedStringKey
@@ -429,3 +494,431 @@ Table(_:children:selection:sortOrder:columnCustomization:columns:): RandomAccess
 Table(_:children:selection:sortOrder:columnCustomization:columns:): RandomAccessCollection
 TextEditor(text:selection:): Binding<TextSelection?>
 TimelineView(_:content:): Schedule
+accessibilityShowsLargeContentViewer(): made as accessibilityShowsLargeContentViewer(_:)
+alignmentGuide(_:computeValue:): @Sendable (ViewDimensions) -> CGFloat
+alignmentGuide(_:computeValue:): @Sendable (ViewDimensions) -> CGFloat
+transformAnchorPreference(key:value:transform:): Anchor<A>.Source
+anchorPreference(key:value:transform:): Anchor<A>.Source
+animation(_:value:): Equatable
+animation(_:): only a view that is Equatable has it
+animation(_:body:): (PlaceholderContentView<Self>) -> V
+aspectRatio(_:contentMode:): CGSize
+background(ignoresSafeAreaEdges:): made as background(alignment:content:)
+background(alignment:content:): made as background(_:ignoresSafeAreaEdges:)
+background(in:fillStyle:): Shape
+background(_:in:fillStyle:): Shape
+background(in:fillStyle:): InsettableShape
+background(_:in:fillStyle:): InsettableShape
+clipShape(_:style:): Shape
+containerShape(_:): InsettableShape
+containerRelativeFrame(_:alignment:): made as containerRelativeFrame(_:count:span:spacing:alignment:)
+containerRelativeFrame(_:alignment:_:): (CGFloat, Axis) -> CGFloat
+containerValue(_:_:): WritableKeyPath<ContainerValues, V>
+contentMargins(_:_:for:): EdgeInsets
+contentMargins(_:for:): made as contentMargins(_:_:for:)
+contentShape(_:eoFill:): Shape
+contentShape(_:_:eoFill:): Shape
+dynamicTypeSize(_:): RangeExpression
+environment(_:): T
+environment(_:_:): WritableKeyPath<EnvironmentValues, V>
+transformEnvironment(_:transform:): WritableKeyPath<EnvironmentValues, V>
+environmentObject(_:): ObservableObject
+fixedSize(): made as fixedSize(horizontal:vertical:)
+foregroundStyle(_:): made as foregroundStyle(_:_:)
+foregroundStyle(_:_:): made as foregroundStyle(_:_:_:)
+frame(width:height:alignment:): made as frame(minWidth:idealWidth:maxWidth:minHeight:idealHeight:maxHeight:alignment:)
+onGeometryChange(for:of:action:): T.Type
+onGeometryChange(for:of:action:): T.Type
+gesture(_:including:): Gesture
+gesture(_:isEnabled:): Gesture
+gesture(_:name:isEnabled:): Gesture
+gesture(_:): some UIGestureRecognizerRepresentable
+highPriorityGesture(_:including:): Gesture
+highPriorityGesture(_:isEnabled:): Gesture
+highPriorityGesture(_:name:isEnabled:): Gesture
+simultaneousGesture(_:including:): Gesture
+simultaneousGesture(_:isEnabled:): Gesture
+simultaneousGesture(_:name:isEnabled:): Gesture
+hoverEffect(_:): made as hoverEffect(_:isEnabled:)
+hoverEffect(_:isEnabled:): made as hoverEffect(_:isEnabled:)
+defaultHoverEffect(_:): HoverEffect
+defaultHoverEffect(_:): some CustomHoverEffect
+id(_:): Hashable
+safeAreaInset(edge:alignment:spacing:content:): made as safeAreaInset(edge:alignment:spacing:content:)
+safeAreaPadding(_:): EdgeInsets
+safeAreaPadding(_:): made as safeAreaPadding(_:_:)
+keyframeAnimator(initialValue:trigger:content:keyframes:): Value
+keyframeAnimator(initialValue:repeating:content:keyframes:): Value
+layoutValue(key:value:): K.Type
+lineLimit(_:): PartialRangeFrom<Int>
+lineLimit(_:): PartialRangeThrough<Int>
+lineLimit(_:): ClosedRange<Int>
+lineLimit(_:): made as lineLimit(_:reservesSpace:)
+matchedGeometryEffect(id:in:properties:anchor:isSource:): Hashable
+offset(_:): CGSize
+onOpenURL(perform:): (URL) -> ()
+overlay(alignment:content:): made as overlay(_:ignoresSafeAreaEdges:)
+overlay(_:in:fillStyle:): Shape
+overlayPreferenceValue(_:alignment:_:): K.Type
+overlayPreferenceValue(_:_:): (Key.Value) -> T
+backgroundPreferenceValue(_:alignment:_:): K.Type
+backgroundPreferenceValue(_:_:): (Key.Value) -> T
+padding(_:): EdgeInsets
+padding(_:): made as padding(_:_:)
+phaseAnimator(_:trigger:content:animation:): some Sequence
+phaseAnimator(_:content:animation:): some Sequence
+position(_:): CGPoint
+onPreferenceChange(_:perform:): (K.Value) -> Void
+transformPreference(_:_:): (inout K.Value) -> Void
+preference(key:value:): K.Value
+rotation3DEffect(_:axis:anchor:anchorZ:perspective:): (x: CGFloat, y: CGFloat, z: CGFloat)
+scaleEffect(_:anchor:): CGSize
+scaleEffect(_:anchor:): made as scaleEffect(x:y:anchor:)
+colorEffect(_:isEnabled:): Shader
+distortionEffect(_:maxSampleOffset:isEnabled:): Shader
+layerEffect(_:maxSampleOffset:isEnabled:): Shader
+symbolEffect(_:options:isActive:): T
+symbolEffect(_:options:value:): T
+tag(_:includeOptional:): Hashable
+onTapGesture(count:coordinateSpace:perform:): (CGPoint) -> Void
+textRenderer(_:): TextRenderer
+tint(_:): made as tint(_:)
+transaction(_:): (inout Transaction) -> Void
+transaction(value:_:): some Equatable
+transaction(_:body:): (inout Transaction) -> Void
+transformEffect(_:): CGAffineTransform
+transition(_:): Transition
+typesettingLanguage(_:isEnabled:): Locale.Language
+visualEffect(_:): @Sendable (EmptyVisualEffect, GeometryProxy) -> some VisualEffect
+accessibilityAction(named:_:): made as accessibilityAction(_:_:)
+accessibilityAction(action:label:): made as accessibilityAction(_:_:)
+accessibilityAction(named:_:): LocalizedStringKey
+accessibilityAction(named:_:): LocalizedStringResource
+accessibilityAction(named:_:): made as accessibilityAction(_:_:)
+accessibilityActions(_:): made as accessibilityActions(category:_:)
+accessibilityActivationPoint(_:isEnabled:): CGPoint
+accessibilityActivationPoint(_:): CGPoint
+accessibilityActivationPoint(_:): made as accessibilityActivationPoint(_:isEnabled:)
+accessibilityDragPoint(_:description:isEnabled:): LocalizedStringKey
+accessibilityDragPoint(_:description:isEnabled:): LocalizedStringResource
+accessibilityDragPoint(_:description:isEnabled:): made as accessibilityDragPoint(_:description:isEnabled:)
+accessibilityDragPoint(_:description:): made as accessibilityDragPoint(_:description:isEnabled:)
+accessibilityDragPoint(_:description:): LocalizedStringKey
+accessibilityDragPoint(_:description:): LocalizedStringResource
+accessibilityDragPoint(_:description:): made as accessibilityDragPoint(_:description:isEnabled:)
+accessibilityDropPoint(_:description:isEnabled:): LocalizedStringKey
+accessibilityDropPoint(_:description:isEnabled:): LocalizedStringResource
+accessibilityDropPoint(_:description:isEnabled:): made as accessibilityDropPoint(_:description:isEnabled:)
+accessibilityDropPoint(_:description:): made as accessibilityDropPoint(_:description:isEnabled:)
+accessibilityDropPoint(_:description:): LocalizedStringKey
+accessibilityDropPoint(_:description:): LocalizedStringResource
+accessibilityDropPoint(_:description:): made as accessibilityDropPoint(_:description:isEnabled:)
+accessibilityAdjustableAction(_:): (AccessibilityAdjustmentDirection) -> Void
+accessibilityChartDescriptor(_:): AXChartDescriptorRepresentable
+accessibilityCustomContent(_:_:importance:): AccessibilityCustomContentKey
+accessibilityCustomContent(_:_:importance:): AccessibilityCustomContentKey
+accessibilityCustomContent(_:_:importance:): AccessibilityCustomContentKey
+accessibilityCustomContent(_:_:importance:): AccessibilityCustomContentKey
+accessibilityCustomContent(_:_:importance:): LocalizedStringKey
+accessibilityCustomContent(_:_:importance:): LocalizedStringResource
+accessibilityCustomContent(_:_:importance:): LocalizedStringKey
+accessibilityCustomContent(_:_:importance:): LocalizedStringResource
+accessibilityCustomContent(_:_:importance:): LocalizedStringKey
+accessibilityCustomContent(_:_:importance:): LocalizedStringResource
+accessibilityFocused(_:equals:): AccessibilityFocusState<Value>.Binding
+accessibilityFocused(_:): AccessibilityFocusState<Bool>.Binding
+accessibilityHint(_:isEnabled:): LocalizedStringKey
+accessibilityHint(_:isEnabled:): LocalizedStringResource
+accessibilityHint(_:isEnabled:): made as accessibilityHint(_:isEnabled:)
+accessibilityHint(_:): made as accessibilityHint(_:isEnabled:)
+accessibilityHint(_:): LocalizedStringKey
+accessibilityHint(_:): LocalizedStringResource
+accessibilityHint(_:): made as accessibilityHint(_:isEnabled:)
+accessibilityIdentifier(_:): made as accessibilityIdentifier(_:isEnabled:)
+accessibilityInputLabels(_:isEnabled:): [Text]
+accessibilityInputLabels(_:isEnabled:): [LocalizedStringKey]
+accessibilityInputLabels(_:isEnabled:): [S]
+accessibilityInputLabels(_:): [Text]
+accessibilityInputLabels(_:): [LocalizedStringKey]
+accessibilityInputLabels(_:): [S]
+accessibilityRespondsToUserInteraction(_:): made as accessibilityRespondsToUserInteraction(_:isEnabled:)
+accessibilityLabel(_:isEnabled:): LocalizedStringKey
+accessibilityLabel(_:isEnabled:): LocalizedStringResource
+accessibilityLabel(_:isEnabled:): made as accessibilityLabel(_:isEnabled:)
+accessibilityLabel(content:): (PlaceholderContentView<Self>) -> V
+accessibilityLabel(_:): made as accessibilityLabel(_:isEnabled:)
+accessibilityLabel(_:): LocalizedStringKey
+accessibilityLabel(_:): LocalizedStringResource
+accessibilityLabel(_:): made as accessibilityLabel(_:isEnabled:)
+accessibilityLinkedGroup(id:in:): Hashable
+accessibilityLabeledPair(role:id:in:): Hashable
+accessibilityRotor(_:entries:): () -> Content
+accessibilityRotor(_:entries:): () -> Content
+accessibilityRotor(_:entries:entryLabel:): [EntryModel]
+accessibilityRotor(_:entries:entryID:entryLabel:): [EntryModel]
+accessibilityRotor(_:entries:entryLabel:): [EntryModel]
+accessibilityRotor(_:entries:entryID:entryLabel:): [EntryModel]
+accessibilityRotor(_:textRanges:): [Range<String.Index>]
+accessibilityRotor(_:textRanges:): [Range<String.Index>]
+accessibilityRotor(_:entries:): LocalizedStringKey
+accessibilityRotor(_:entries:): LocalizedStringResource
+accessibilityRotor(_:entries:): () -> Content
+accessibilityRotor(_:entries:entryLabel:): LocalizedStringKey
+accessibilityRotor(_:entries:entryLabel:): LocalizedStringResource
+accessibilityRotor(_:entries:entryLabel:): [EntryModel]
+accessibilityRotor(_:entries:entryID:entryLabel:): LocalizedStringKey
+accessibilityRotor(_:entries:entryID:entryLabel:): LocalizedStringResource
+accessibilityRotor(_:entries:entryID:entryLabel:): [EntryModel]
+accessibilityRotor(_:textRanges:): LocalizedStringKey
+accessibilityRotor(_:textRanges:): LocalizedStringResource
+accessibilityRotor(_:textRanges:): [Range<String.Index>]
+accessibilityRotorEntry(id:in:): Hashable
+accessibilityScrollAction(_:): (Edge) -> Void
+accessibilityValue(_:isEnabled:): LocalizedStringKey
+accessibilityValue(_:isEnabled:): LocalizedStringResource
+accessibilityValue(_:isEnabled:): made as accessibilityValue(_:isEnabled:)
+accessibilityValue(_:): made as accessibilityValue(_:isEnabled:)
+accessibilityValue(_:): LocalizedStringKey
+accessibilityValue(_:): LocalizedStringResource
+accessibilityValue(_:): made as accessibilityValue(_:isEnabled:)
+accessibilityHidden(_:): made as accessibilityHidden(_:isEnabled:)
+accessibilityZoomAction(_:): (AccessibilityZoomGestureAction) -> Void
+alert(_:isPresented:actions:): LocalizedStringKey
+alert(_:isPresented:actions:): LocalizedStringResource
+alert(_:isPresented:actions:): made as alert(_:isPresented:actions:)
+alert(_:isPresented:actions:message:): LocalizedStringKey
+alert(_:isPresented:actions:message:): LocalizedStringResource
+alert(_:isPresented:actions:message:): more than one group of views
+alert(_:isPresented:actions:message:): more than one group of views
+alert(_:isPresented:presenting:actions:): LocalizedStringKey
+alert(_:isPresented:presenting:actions:): LocalizedStringResource
+alert(_:isPresented:presenting:actions:): T
+alert(_:isPresented:presenting:actions:): T
+alert(_:item:actions:): LocalizedStringKey
+alert(_:item:actions:): LocalizedStringResource
+alert(_:item:actions:): Binding<T?>
+alert(_:item:actions:): Binding<T?>
+alert(_:isPresented:presenting:actions:message:): LocalizedStringKey
+alert(_:isPresented:presenting:actions:message:): LocalizedStringResource
+alert(_:isPresented:presenting:actions:message:): T
+alert(_:isPresented:presenting:actions:message:): T
+alert(_:item:actions:message:): LocalizedStringKey
+alert(_:item:actions:message:): LocalizedStringResource
+alert(_:item:actions:message:): Binding<T?>
+alert(isPresented:error:actions:): E
+alert(isPresented:error:actions:message:): E
+alert(error:actions:): Binding<E?>
+alert(error:actions:message:): Binding<E?>
+allowsWindowActivationEvents(): made as allowsWindowActivationEvents(_:)
+defaultAppStorage(_:): UserDefaults
+badge(_:): made as badge(_:)
+badge(_:): LocalizedStringKey
+badge(_:): LocalizedStringResource
+badge(_:): S
+buttonStyle(_:): ButtonStyle
+buttonStyle(_:): PrimitiveButtonStyle
+confirmationDialog(_:isPresented:titleVisibility:actions:): LocalizedStringKey
+confirmationDialog(_:isPresented:titleVisibility:actions:): LocalizedStringResource
+confirmationDialog(_:isPresented:titleVisibility:actions:): made as confirmationDialog(_:isPresented:titleVisibility:actions:)
+confirmationDialog(_:isPresented:titleVisibility:actions:message:): LocalizedStringKey
+confirmationDialog(_:isPresented:titleVisibility:actions:message:): LocalizedStringResource
+confirmationDialog(_:isPresented:titleVisibility:actions:message:): more than one group of views
+confirmationDialog(_:isPresented:titleVisibility:actions:message:): more than one group of views
+confirmationDialog(_:isPresented:titleVisibility:presenting:actions:): LocalizedStringKey
+confirmationDialog(_:isPresented:titleVisibility:presenting:actions:): LocalizedStringResource
+confirmationDialog(_:isPresented:titleVisibility:presenting:actions:): T
+confirmationDialog(_:isPresented:titleVisibility:presenting:actions:): T
+confirmationDialog(_:item:titleVisibility:actions:): LocalizedStringKey
+confirmationDialog(_:item:titleVisibility:actions:): LocalizedStringResource
+confirmationDialog(_:item:titleVisibility:actions:): Binding<T?>
+confirmationDialog(_:item:titleVisibility:actions:): Binding<T?>
+confirmationDialog(_:isPresented:titleVisibility:presenting:actions:message:): LocalizedStringKey
+confirmationDialog(_:isPresented:titleVisibility:presenting:actions:message:): LocalizedStringResource
+confirmationDialog(_:isPresented:titleVisibility:presenting:actions:message:): T
+confirmationDialog(_:isPresented:titleVisibility:presenting:actions:message:): T
+confirmationDialog(_:item:titleVisibility:actions:message:): LocalizedStringKey
+confirmationDialog(_:item:titleVisibility:actions:message:): LocalizedStringResource
+confirmationDialog(_:item:titleVisibility:actions:message:): Binding<T?>
+confirmationDialog(_:item:titleVisibility:actions:message:): Binding<T?>
+containerBackground(_:for:): ContainerBackgroundPlacement
+containerBackground(for:alignment:content:): ContainerBackgroundPlacement
+contextMenu(menuItems:preview:): more than one group of views
+contextMenu(forSelectionType:menu:primaryAction:): (Set<I>) -> M
+controlGroupStyle(_:): ControlGroupStyle
+datePickerStyle(_:): DatePickerStyle
+defaultFocus(_:_:priority:): FocusState<V>.Binding
+dialogIcon(_:): Image
+dialogSuppressionToggle(_:isSuppressed:): LocalizedStringKey
+dialogSuppressionToggle(_:isSuppressed:): LocalizedStringResource
+dialogSuppressionToggle(_:isSuppressed:): made as dialogSuppressionToggle(_:isSuppressed:)
+dialogSuppressionToggle(isSuppressed:): made as dialogSuppressionToggle(_:isSuppressed:)
+disclosureGroupStyle(_:): DisclosureGroupStyle
+onDrag(_:): () -> NSItemProvider
+onDrag(_:preview:): () -> NSItemProvider
+draggable(_:): () -> T
+draggable(_:preview:): () -> T
+onDrop(of:isTargeted:perform:): [UTType]
+onDrop(of:isTargeted:perform:): [UTType]
+onDrop(of:delegate:): [UTType]
+fileDialogURLEnabled(_:): Predicate<URL>
+fileExporter(isPresented:item:contentTypes:defaultFilename:onCompletion:onCancellation:): T
+fileExporter(isPresented:items:contentTypes:onCompletion:onCancellation:): Collection
+fileImporter(isPresented:allowedContentTypes:onCompletion:): [UTType]
+fileImporter(isPresented:allowedContentTypes:allowsMultipleSelection:onCompletion:): [UTType]
+fileImporter(isPresented:allowedContentTypes:allowsMultipleSelection:onCompletion:onCancellation:): [UTType]
+fileMover(isPresented:file:onCompletion:): (Result<URL, any Error>) -> Void
+fileMover(isPresented:files:onCompletion:): Collection
+fileMover(isPresented:file:onCompletion:onCancellation:): (Result<URL, any Error>) -> Void
+fileMover(isPresented:files:onCompletion:onCancellation:): Collection
+focused(_:equals:): FocusState<Value>.Binding
+focused(_:): FocusState<Bool>.Binding
+focusable(_:): made as focusable(_:interactions:)
+focusedObject(_:): ObservableObject
+focusedObject(_:): T
+focusedSceneObject(_:): ObservableObject
+focusedSceneObject(_:): T
+focusedValue(_:): T
+focusedValue(_:_:): WritableKeyPath<FocusedValues, Value?>
+focusedValue(_:_:): WritableKeyPath<FocusedValues, Value?>
+focusedSceneValue(_:): T
+focusedSceneValue(_:_:): WritableKeyPath<FocusedValues, T?>
+focusedSceneValue(_:_:): WritableKeyPath<FocusedValues, T?>
+formStyle(_:): FormStyle
+gaugeStyle(_:): GaugeStyle
+groupBoxStyle(_:): GroupBoxStyle
+help(_:): LocalizedStringKey
+help(_:): LocalizedStringResource
+help(_:): made as help(_:)
+onHover(perform:): (Bool) -> Void
+indexViewStyle(_:): IndexViewStyle
+inspectorColumnWidth(_:): made as inspectorColumnWidth(min:ideal:max:)
+itemProvider(_:): Optional<() -> NSItemProvider?>
+onKeyPress(_:action:): () -> KeyPress.Result
+onKeyPress(_:phases:action:): (KeyPress) -> KeyPress.Result
+onKeyPress(keys:phases:action:): Set<KeyEquivalent>
+onKeyPress(characters:phases:action:): CharacterSet
+onKeyPress(phases:action:): (KeyPress) -> KeyPress.Result
+keyboardShortcut(_:): made as keyboardShortcut(_:modifiers:)
+keyboardShortcut(_:): made as keyboardShortcut(_:modifiers:)
+keyboardShortcut(_:modifiers:): made as keyboardShortcut(_:modifiers:localization:)
+labelStyle(_:): LabelStyle
+labeledContentStyle(_:): LabeledContentStyle
+listItemTint(_:): made as listItemTint(_:)
+listRowBackground(_:): V
+listRowInsets(_:): EdgeInsets
+listSectionSpacing(_:): ListSectionSpacing
+listStyle(_:): ListStyle
+matchedTransitionSource(id:in:): some Hashable
+matchedTransitionSource(id:in:configuration:): some Hashable
+menuStyle(_:): MenuStyle
+navigationDestination(for:destination:): D.Type
+navigationDestination(item:destination:): Binding<Optional<D>>
+navigationSplitViewColumnWidth(_:): made as navigationSplitViewColumnWidth(min:ideal:max:)
+navigationSplitViewStyle(_:): NavigationSplitViewStyle
+navigationTitle(_:): LocalizedStringKey
+navigationTitle(_:): LocalizedStringResource
+navigationTitle(_:): made as navigationTitle(_:)
+navigationTitle(_:): made as navigationTitle(_:)
+navigationBarTitleDisplayMode(_:): NavigationBarItem.TitleDisplayMode
+navigationTransition(_:): some NavigationTransition
+onContinuousHover(coordinateSpace:perform:): (HoverPhase) -> Void
+onScrollPhaseChange(_:): (ScrollPhase, ScrollPhase) -> Void
+onScrollPhaseChange(_:): (ScrollPhase, ScrollPhase, ScrollPhaseChangeContext) -> Void
+onScrollGeometryChange(for:of:action:): T.Type
+onScrollTargetVisibilityChange(idType:threshold:_:): ID.Type
+onScrollVisibilityChange(threshold:_:): (Bool) -> Void
+onPencilDoubleTap(perform:): (PencilDoubleTapGestureValue) -> Void
+onPencilSqueeze(perform:): (PencilSqueezeGesturePhase) -> Void
+pickerStyle(_:): PickerStyle
+popover(item:attachmentAnchor:arrowEdge:content:): Binding<Item?>
+presentationBackground(_:): made as presentationBackground(alignment:content:)
+presentationSizing(_:): some PresentationSizing
+progressViewStyle(_:): ProgressViewStyle
+projectionEffect(_:): ProjectionTransform
+refreshable(action:): @Sendable () async -> Void
+renameAction(_:): FocusState<Bool>.Binding
+presentationDetents(_:): Set<PresentationDetent>
+presentationDetents(_:selection:): Set<PresentationDetent>
+presentationCompactAdaptation(_:): made as presentationCompactAdaptation(horizontal:vertical:)
+userActivity(_:isActive:_:): (NSUserActivity) -> ()
+userActivity(_:element:_:): P
+onContinueUserActivity(_:perform:): (NSUserActivity) -> ()
+handlesExternalEvents(preferring:allowing:): Set<String>
+scenePadding(_:): made as scenePadding(_:edges:)
+defaultScrollAnchor(_:): made as defaultScrollAnchor(_:for:)
+scrollTargetBehavior(_:): some ScrollTargetBehavior
+scrollInputBehavior(_:for:): ScrollInputKind
+scrollIndicatorsFlash(trigger:): some Equatable
+scrollPosition(_:anchor:): Binding<ScrollPosition>
+scrollPosition(id:anchor:): Binding<(some Hashable)?>
+scrollTransition(_:axis:transition:): @Sendable (EmptyVisualEffect, ScrollTransitionPhase) -> some VisualEffect
+scrollTransition(topLeading:bottomTrailing:axis:transition:): @Sendable (EmptyVisualEffect, ScrollTransitionPhase) -> some VisualEffect
+searchCompletion(_:): Identifiable
+searchSuggestions(_:): made as searchSuggestions(_:for:)
+searchDictationBehavior(_:): TextInputDictationBehavior
+searchFocused(_:): FocusState<Bool>.Binding
+searchFocused(_:equals:): FocusState<V>.Binding
+searchScopes(_:scopes:): Binding<V>
+searchScopes(_:activation:_:): Binding<V>
+searchable(text:tokens:placement:prompt:token:): Binding<C>
+searchable(text:editableTokens:placement:prompt:token:): Binding<C>
+searchable(text:tokens:placement:prompt:token:): Binding<C>
+searchable(text:tokens:placement:prompt:token:): Binding<C>
+searchable(text:editableTokens:placement:prompt:token:): Binding<C>
+searchable(text:editableTokens:placement:prompt:token:): Binding<C>
+searchable(text:tokens:placement:prompt:token:): Binding<C>
+searchable(text:editableTokens:placement:prompt:token:): Binding<C>
+searchable(text:tokens:isPresented:placement:prompt:token:): Binding<C>
+searchable(text:editableTokens:isPresented:placement:prompt:token:): Binding<C>
+searchable(text:tokens:isPresented:placement:prompt:token:): Binding<C>
+searchable(text:tokens:isPresented:placement:prompt:token:): Binding<C>
+searchable(text:editableTokens:isPresented:placement:prompt:token:): Binding<C>
+searchable(text:editableTokens:isPresented:placement:prompt:token:): Binding<C>
+searchable(text:tokens:isPresented:placement:prompt:token:): Binding<C>
+searchable(text:editableTokens:isPresented:placement:prompt:token:): Binding<C>
+searchable(text:tokens:suggestedTokens:placement:prompt:token:): Binding<C>
+searchable(text:tokens:suggestedTokens:placement:prompt:token:): Binding<C>
+searchable(text:tokens:suggestedTokens:placement:prompt:token:): Binding<C>
+searchable(text:tokens:suggestedTokens:placement:prompt:token:): Binding<C>
+searchable(text:tokens:suggestedTokens:isPresented:placement:prompt:token:): Binding<C>
+searchable(text:tokens:suggestedTokens:isPresented:placement:prompt:token:): Binding<C>
+searchable(text:tokens:suggestedTokens:isPresented:placement:prompt:token:): Binding<C>
+searchable(text:tokens:suggestedTokens:isPresented:placement:prompt:token:): Binding<C>
+searchable(text:placement:prompt:): LocalizedStringKey
+searchable(text:placement:prompt:): LocalizedStringResource
+searchable(text:placement:prompt:): made as searchable(text:placement:prompt:)
+searchable(text:isPresented:placement:prompt:): more than one thing to hear
+searchable(text:isPresented:placement:prompt:): LocalizedStringKey
+searchable(text:isPresented:placement:prompt:): LocalizedStringResource
+searchable(text:isPresented:placement:prompt:): more than one thing to hear
+sensoryFeedback(_:trigger:): Equatable
+sensoryFeedback(_:trigger:condition:): Equatable
+sensoryFeedback(trigger:_:): Equatable
+sensoryFeedback(trigger:_:): Equatable
+sheet(item:onDismiss:content:): Binding<Item?>
+sheet(isPresented:onDismiss:content:): more than one thing to hear
+fullScreenCover(item:onDismiss:content:): Binding<Item?>
+fullScreenCover(isPresented:onDismiss:content:): more than one thing to hear
+onReceive(_:perform:): Publisher
+tabViewCustomization(_:): Binding<TabViewCustomization>
+tabViewStyle(_:): TabViewStyle
+tableStyle(_:): TableStyle
+task(name:priority:file:line:_:): @isolated(any) () async -> Void
+task(id:name:priority:file:line:_:): Equatable
+textSelection(_:): TextSelectability
+textContentType(_:): UITextContentType
+textEditorStyle(_:): some TextEditorStyle
+textFieldStyle(_:): TextFieldStyle
+keyboardType(_:): UIKeyboardType
+textInputAutocapitalization(_:): TextInputAutocapitalization
+toggleStyle(_:): ToggleStyle
+toolbar(content:): () -> Content
+toolbar(id:content:): () -> Content
+toolbar(content:): made as toolbar(removing:)
+toolbarBackground(_:for:): ToolbarPlacement...
+toolbarBackgroundVisibility(_:for:): ToolbarPlacement...
+toolbarColorScheme(_:for:): ToolbarPlacement...
+toolbarVisibility(_:for:): ToolbarPlacement...
+typeSelectEquivalent(_:): LocalizedStringKey
+typeSelectEquivalent(_:): LocalizedStringResource
+typeSelectEquivalent(_:): made as typeSelectEquivalent(_:)

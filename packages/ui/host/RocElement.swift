@@ -1102,7 +1102,9 @@ extension RocViews {
             guard let control = UsedControls.all.first(where: { $0.tag == element.name }) else {
                 Self.fatal("element \(element.name), which the renderer does not draw")
             }
-            shown = .control(AnyRocControl(control: control.init(reading: &read)), children(in: element))
+            let isClosed = element.attributes["is-expanded"] == "false"
+            shown = .control(
+                AnyRocControl(control: control.init(reading: &read), isClosed: isClosed), children(in: element))
         }
         read.done()
         return shown
@@ -1229,7 +1231,7 @@ struct Attributes {
 
     /// A colour as Ui.roc writes it: `label`, `clear`, `adaptive:RRGGBB:RRGGBB`, or
     /// `translucent:RRGGBB:RRGGBB:` and a whole percentage from 1 to 99.
-    private static func color(_ value: String) -> RocColor? {
+    static func color(_ value: String) -> RocColor? {
         switch value {
         case "label": return .label
         case "clear": return .clear

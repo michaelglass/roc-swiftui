@@ -29,6 +29,12 @@ Graph := [].{
 
 		introduced : Graph.Introduced,
 		standing : Graph.Standing,
+
+		## Whether macOS 15 has it too.
+		mac : [OnMac, NotOnMac],
+
+		## Which views have it: every one, or only one that is also this (`Equatable`).
+		had_by : [EveryView, Only(Str)],
 	}
 
 	## What a symbol is. A method's or initializer's parameters, in order, live in its kind;
@@ -133,6 +139,16 @@ RawSignature := { parameters : List(RawParam) ?? [] }.{ # absent: a function of 
 	parser_for : _
 }
 
+RawConstraint := { lhs : Str, rhs : Str }.{
+	is_eq : _
+	parser_for : _
+}
+
+RawGenerics := { constraints : List(RawConstraint) ?? [] }.{ # absent: generic in anything
+	is_eq : _
+	parser_for : _
+}
+
 RawSymbol := {
 	kind : { identifier : Str },
 	identifier : { precise : Str },
@@ -141,6 +157,7 @@ RawSymbol := {
 	declaration_fragments : List(RawFragment),
 	function_signature : RawSignature ?? { parameters: [] }, # absent: not a function, read only for one
 	availability : List(RawAvailability) ?? [], # absent: no availability given
+	swift_generics : RawGenerics ?? { constraints: [] }, # absent: not generic
 }.{
 	is_eq : _
 	parser_for : _
@@ -205,6 +222,11 @@ from_raw = |raw| {
 		declaration: spelled(raw.declaration_fragments).trim(),
 		introduced: introduced_of(raw.availability),
 		standing: standing_of(raw.availability),
+		mac: mac_of(raw.availability),
+		had_by: match raw.swift_generics.constraints.find_first(|c| c.lhs == "Self" and c.rhs != "View") {
+			Ok(only) => Only(only.rhs)
+			Err(NotFound) => EveryView
+		},
 	})
 }
 
@@ -368,6 +390,11 @@ introduced_of = |availability|
 		[ios, ..] if ios.introduced != { major: 0, minor: 0 } => Since({ major: ios.introduced.major, minor: ios.introduced.minor })
 		_ => Unstated
 	}
+
+## Whether macOS 15 has it, as its macOS entry says; one without an entry it has.
+mac_of : List(RawAvailability) -> [OnMac, NotOnMac]
+mac_of = |availability|
+	if (availability.any(|a| a.domain == "macOS" and (a.is_unconditionally_unavailable or a.introduced.major > 15))) NotOnMac else OnMac
 
 ## Unavailable or deprecated on iOS or everywhere (`*`), else current.
 standing_of : List(RawAvailability) -> Graph.Standing

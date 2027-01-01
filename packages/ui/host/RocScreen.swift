@@ -290,30 +290,64 @@ private struct HeldSheet: Identifiable {
 }
 
 extension RocChild {
+    var isSheet: Bool {
+        if case .sheet = element { true } else { false }
+    }
+
+    /// Whether it is several views to SwiftUI, each of which is given what is asked of it: a `Group`, or one modified.
+    var isSeveral: Bool {
+        guard case .control(let control, let children) = element else { return false }
+        return control.isSeveral || control.isModifier && children.first?.isSeveral == true
+    }
+
     /// The sheets its level presents: itself, if it is one, and those a control among the level's children
-    /// holds. A control cannot present its own: SwiftUI gives each view in a `Group` what is asked of the group.
+    /// holds, unless it is closed. What a modifier holds beside the view it is of (a popover's views) is a level of
+    /// its own.
     fileprivate var sheets: [HeldSheet] {
         switch element {
         case .sheet(let props, let content, let dismiss):
             [HeldSheet(id: id, props: props, content: content, dismiss: dismiss)]
-        case .control(_, let children): children.flatMap(\.sheets)
+        case .control(let control, _) where control.isClosed: []
+        case .control(let control, let children):
+            control.isModifier ? children.first?.sheets ?? [] : children.flatMap(\.sheets)
         default: []
         }
     }
 }
 
-/// A child drawn where it is the only one: a control is a level of its own there, as its sheets need one.
-private struct Alone: View {
+/// A child that presents its level's sheets: its own where it is the only one. They are presented from behind it, so
+/// that it is laid out as it is anywhere; what is several views is first made one.
+struct Alone: View {
     let child: RocChild
+    /// The level's children, if there are others.
+    var sheets: [RocChild]?
     let event: @MainActor (Route, [UInt8]) -> Void
 
     var body: some View {
         let drawn = RocElementView(child: child, event: event)
-        if case .control = child.element {
-            VStack { drawn }.presenting([child], event: event)
+        if child.isSeveral {
+            VStack { drawn }.background { presenter }
+        } else if case .control = child.element {
+            drawn.background { presenter }
+        } else if sheets != nil {
+            drawn.background { presenter }
+        } else if child.isSheet {
+            SheetPresenter(sheets: [child], event: event)
         } else {
             drawn
         }
+    }
+
+    private var presenter: some View { SheetPresenter(sheets: sheets ?? [child], event: event) }
+}
+
+/// Presents the sheets `sheets` hold, and shows nothing itself.
+struct SheetPresenter: View {
+    let sheets: [RocChild]
+    let event: @MainActor (Route, [UInt8]) -> Void
+
+    var body: some View {
+        Color.clear.frame(width: 0, height: 0).accessibilityHidden(true).presenting(sheets, event: event)
     }
 }
 

@@ -59,7 +59,10 @@ wait "$fast"
 shared=("$work/Runtime.o" "$work/ViewDiff.o")
 
 # Linked by Xcode's linker, the app says which library each symbol came from.
-imported=$(cat "${swift[@]}" | sed -nE 's/^(@[a-z_]+ )?import ([A-Za-z]+)$/\2/p' | sort -u)
+# A symbol can come from a library that only SwiftUI imports (`Symbols`), so its own are offered too; those not used go.
+# Not `SwiftUICore`, which only SwiftUI may link to.
+interfaces=("$sdk"/System/Library/Frameworks/{SwiftUI,SwiftUICore}.framework/Modules/*.swiftmodule/arm64e-apple-macos.swiftinterface)
+imported=$(cat "${swift[@]}" "${interfaces[@]}" | sed -nE 's/^(@[a-z_]+ )?(public )?import ([A-Za-z]+)$/\3/p' | sort -u | grep -vx SwiftUICore)
 frameworks=()
 for name in $imported; do
     if [ -d "$sdk/System/Library/Frameworks/$name.framework" ]; then frameworks+=(-framework "$name"); fi

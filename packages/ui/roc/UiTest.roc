@@ -4,12 +4,15 @@
 ## `UiTest.sent` writes.
 
 import view.View
+import Controls
 import Draw
+import Modifiers
 import Ui
 
 UiTest := { name : Str, steps : List(UiTest.Step) }.{
 
-	## Controls are known by test id; an alert's buttons, a tab and a choice by their words.
+	## Controls are known by test id, and a generated one (Controls.roc) by the
+	## `Modifiers.accessibility_identifier` it has; an alert's buttons, a tab and a choice by their words.
 	Step := [
 		## A button or a row, tapped.
 		Tap(Str),
@@ -17,10 +20,10 @@ UiTest := { name : Str, steps : List(UiTest.Step) }.{
 		## Words typed at the end of what a text area or a number field holds.
 		Type({ into : Str, words : Str }),
 
-		## A toggle, turned to where it was not.
+		## A toggle, or a group that discloses, turned to where it was not.
 		Turn({ toggle : Str, to : [On, Off] }),
 
-		## One choice of a segmented control.
+		## One choice of a segmented control or a picker.
 		Choose({ of : Str, choice : Str }),
 
 		## A tab, by its title.
@@ -119,7 +122,7 @@ each_taken = |name, steps, first, turns| {
 Shown(msg) : { path : List(U16), node : View(msg) }
 
 ## Each element on the screen, root first: of a tab bar's tabs the page of the chosen one, and of a
-## stack of pages the top one.
+## stack of pages the top one; of what a closed popover or group holds, nothing.
 on_screen : View(msg), List(U16) -> List(Shown(msg))
 on_screen = |node, path|
 	match View.look(node) {
@@ -131,8 +134,13 @@ on_screen = |node, path|
 					index.to_i64_wrap() == last
 				} else if tag == "ui-tab-bar" {
 					index == 0 or value_of(kid, Title) == found(attrs, Value)
+				} else if attrs.contains(("is-presented", "false")) or tag == "roc-swiftui-modifier(context-menu)" {
+					# The view it comes up over.
+					index == 0
+				} else if tag == "roc-swiftui-control(menu)" {
+					Bool.False
 				} else {
-					Bool.True
+					!attrs.contains(("is-expanded", "false"))
 				}
 			kids.map_with_index(|kid, index| (kid, index)).fold(
 				[{ path, node }],
@@ -174,9 +182,12 @@ says = |node, words|
 					"ui-text-area" => [Text]
 					"ui-decimal-field" => [Number]
 					"ui-tab" => [Title]
+					"roc-swiftui-control(text-editor)" | "roc-swiftui-modifier(searchable)" => [Text]
 					_ => []
 				}
-			own.any(|name| found(attrs, name) == Ok(words))
+			# The generated controls' words are in attributes that say so (gen/EmitControls.roc).
+			is_shown = !attrs.contains(("is-presented", "false")) and !["roc-swiftui-modifier(help)", "roc-swiftui-modifier(type-select-equivalent)", "roc-swiftui-modifier(accessibility-custom-content)", "roc-swiftui-modifier(accessibility-drag-point)", "roc-swiftui-modifier(accessibility-drop-point)"].contains(tag)
+			own.any(|name| found(attrs, name) == Ok(words)) or is_shown and attrs.any(|(name, value)| name.starts_with("says-") and value == words)
 		}
 	}
 
@@ -192,12 +203,78 @@ one = |shown, which|
 ## The control known as `id`, and which of `events` it hears.
 hearing : List(Shown(msg)), Str, List(Str) -> Try({ path : List(U16), node : View(msg), event : Str }, Str)
 hearing = |shown, id, events| {
-	{ path, node } = one(shown, |element| value_of(element, TestId) == Ok(id))?
-	match events.find_first(|event| hears(node, event)) {
-		Ok(event) => Ok({ path, node, event })
-		Err(_) => Err("it is no such control")
+	known = match shown.keep_if(|element| is_identified(element.node, id)) {
+		[] => {
+			only = one(shown, |element| value_of(element, TestId) == Ok(id))?
+			[only].concat(modifying(only, shown))
+		}
+		# The view itself first, as a tap on the phone reaches the innermost that hears it.
+		[only] => modified(only, shown).rev().concat(modifying(only, shown))
+		_ => return Err("there are several")
 	}
+	for { path, node } in known {
+		match events.find_first(|event| hears(node, event) and is_done(node, event)) {
+			Ok(event) => return Ok({ path, node, event })
+			Err(_) => {}
+		}
+	}
+	Err("it is no such control")
 }
+
+## Whether a node is the `Modifiers.accessibility_identifier` that names a control `id`.
+is_identified : View(msg), Str -> Bool
+is_identified = |node, id|
+	match View.look(node) {
+		Element({ tag, attrs, .. }) => tag == "roc-swiftui-modifier(accessibility-identifier)" and attrs.contains(("identifier", id))
+		Text(_) => Bool.False
+	}
+
+## A modifier, and what it is of, under any others that has: its first child, and its. Each may hear something.
+modified : Shown(msg), List(Shown(msg)) -> List(Shown(msg))
+modified = |{ path, node }, shown|
+	match View.look(node) {
+		Element({ tag, .. }) if tag.starts_with("roc-swiftui-modifier(") =>
+			match shown.find_first(|other| other.path == path.append(0)) {
+				Ok(child) => [{ path, node }].concat(modified(child, shown))
+				Err(_) => [{ path, node }]
+			}
+		_ => [{ path, node }]
+	}
+
+## The modifiers about it, the nearest first.
+modifying : Shown(msg), List(Shown(msg)) -> List(Shown(msg))
+modifying = |{ path, .. }, shown|
+	match path {
+		[.. as above, 0] =>
+			match shown.find_first(|other| other.path == above and is_modifier(other.node)) {
+				Ok(found_above) => [found_above].concat(modifying(found_above, shown))
+				Err(_) => []
+			}
+		_ => []
+	}
+
+is_modifier : View(msg) -> Bool
+is_modifier = |node|
+	match View.look(node) {
+		Element({ tag, .. }) => tag.starts_with("roc-swiftui-modifier(")
+		Text(_) => Bool.False
+	}
+
+## Whether `event` is of something a person does to the view itself: other modifiers hear it appear, or a form sent.
+is_done : View(msg), Str -> Bool
+is_done = |node, event|
+	match View.look(node) {
+		Element({ tag, .. }) => !["action", "perform"].contains(event) or !tag.starts_with("roc-swiftui-modifier(") or tag == "roc-swiftui-modifier(on-tap-gesture)"
+		Text(_) => Bool.False
+	}
+
+## What a control shows for what it hears: a binding sends its new value under the old one's name.
+word_held : View(msg), Str -> Str
+word_held = |node, event|
+	match View.look(node) {
+		Element({ attrs, .. }) => attrs.find_first(|(name, _)| name == event).map_ok(|(_, value)| value) ?? ""
+		Text(_) => ""
+	}
 
 ## What a step came to: a look, or an event for an element.
 Taken : [Saw, Did({ path : List(U16), event : Str, payload : Str })]
@@ -207,25 +284,25 @@ taken : UiTest.Step, List(Shown(msg)) -> Try(Taken, Str)
 taken = |step, shown|
 	match step {
 		Tap(id) => {
-			{ path, event, .. } = hearing(shown, id, ["action", "select"])?
+			{ path, event, .. } = hearing(shown, id, ["action", "select", "perform"])?
 			Ok(Did({ path, event, payload: "" }))
 		}
 		Type({ into, words }) => {
 			{ path, node, event } = hearing(shown, into, ["text", "change"])?
-			held = value_of(node, if (event == "text") Text else Number) ?? ""
+			held = if (event == "text") word_held(node, event) else value_of(node, Number) ?? ""
 			Ok(Did({ path, event, payload: "${held}${words}" }))
 		}
 		Turn({ toggle, to }) => {
-			{ path, node, event } = hearing(shown, toggle, ["is-on"])?
+			{ path, node, event } = hearing(shown, toggle, ["is-on", "is-expanded"])?
 			payload = match to {
 				On => "true"
 				Off => "false"
 			}
-			if (value_of(node, IsOn) == Ok(payload)) Err("it is there already") else Ok(Did({ path, event, payload }))
+			if (word_held(node, event) == payload) Err("it is there already") else Ok(Did({ path, event, payload }))
 		}
 		Choose({ of, choice }) => {
-			{ path, node, event } = hearing(shown, of, ["change"])?
-			choices = (value_of(node, Choices) ?? "").split_on("\n")
+			{ path, node, event } = hearing(shown, of, ["change", "selection"])?
+			choices = (value_of(node, Choices) ?? "").drop_suffix("\n").split_on("\n")
 			if (choices.contains(choice)) Ok(Did({ path, event, payload: choice })) else Err("it has no such choice")
 		}
 		TapAt(place) => touched_at(shown, "spot", place)
@@ -379,3 +456,74 @@ expect {
 		and slowly([Do([See("Ada")])]) == Err("t: see Ada: nothing says it")
 }
 expect UiTest.sent([{ name: "a", steps: [Tap("b"), See("c")] }, { name: "d", steps: [] }]) == "a\u(1e)tap\u(1f)b\u(1e)see\u(1f)c\u(1d)d"
+
+# The generated controls: their words are seen, and one is known by the identifier it has, under what else modifies it.
+kettle : { open : Bool, drink : Str, secret : Str } -> View([Opened(Bool), Drank(Str), Told(Str)])
+kettle = |{ open, drink, secret }|
+	Controls.group([
+		Modifiers.accessibility_identifier(Modifiers.blur(Controls.picker("Drink", drink, { choices: ["Tea", "Water"] }, |to| Drank(to)), { radius: 1 }), "drink", {}),
+		Modifiers.accessibility_identifier(Controls.disclosure_group("More", open, |to| Opened(to), []), "more", {}),
+		Modifiers.accessibility_identifier(Controls.secure_field("Secret", secret, {}, |to| Told(to)), "secret", {}),
+	])
+
+brewed : List(UiTest.Step) -> Try({ open : Bool, drink : Str, secret : Str }, Str)
+brewed = |steps|
+	UiTest.run(
+		{ name: "t", steps },
+		{
+			model: { open: Bool.False, drink: "Tea", secret: "" },
+			view: kettle,
+			hear: |held, msg|
+				match msg {
+					Opened(open) => { ..held, open }
+					Drank(drink) => { ..held, drink }
+					Told(secret) => { ..held, secret }
+				},
+		},
+	)
+
+expect brewed([See("Drink"), Miss("Overdue"), Choose({ of: "drink", choice: "Water" }), Turn({ toggle: "more", to: On }), Type({ into: "secret", words: "a" }), Type({ into: "secret", words: "b" })]) == Ok({ open: Bool.True, drink: "Water", secret: "ab" })
+# A tap is on the view, not on what else hears of it, and reaches the modifiers around it; what a menu holds is not open.
+marked : Bool -> View([Opened, Came])
+marked = |_|
+	Controls.group([
+		Modifiers.accessibility_identifier(Modifiers.on_appear(Draw.button("Go", {}, Opened), Came), "go", {}),
+		Modifiers.on_tap_gesture(Modifiers.accessibility_identifier(Draw.text("Under", {}), "under", {}), {}, Opened),
+		Modifiers.help(Modifiers.context_menu(Draw.text("Held", {}), [Draw.button("Copy", {}, Came)]), "Helps"),
+		Controls.text_editor("typed", |_| Came),
+	])
+
+marks : List(UiTest.Step) -> Try(Bool, Str)
+marks = |steps| UiTest.run({ name: "t", steps }, { model: Bool.False, view: marked, hear: |_, msg| msg == Opened })
+
+expect marks([Tap("go")]) == Ok(Bool.True)
+expect marks([Tap("under")]) == Ok(Bool.True)
+expect marks([See("Held"), Miss("Copy"), Miss("Helps"), See("typed")]) == Ok(Bool.False)
+
+# What a closed group or popover holds is not on the screen, nor is the popover's title; what a modifier hears is done to it.
+over : Bool -> View([Opened, Searched(Str)])
+over = |open|
+	Controls.group([
+		Controls.disclosure_group("More", open, |_| Opened, [Draw.text("Inside", {})]),
+		Modifiers.alert(Draw.text("Under", {}), "Sure?", open, |_| Opened, [Draw.text("Really", {})]),
+		Modifiers.accessibility_identifier(Modifiers.on_tap_gesture(Draw.text("Open", {}), {}, Opened), "open", {}),
+		Modifiers.accessibility_identifier(Modifiers.searchable(Draw.text("List", {}), "a", {}, |words| Searched(words)), "search", {}),
+	])
+
+opened : List(UiTest.Step) -> Try(Bool, Str)
+opened = |steps| UiTest.run(
+	{ name: "t", steps },
+	{
+		model: Bool.False,
+		view: over,
+		hear: |held, msg| match msg {
+			Opened => Bool.True
+			Searched(words) => if (words == "ab") Bool.True else held
+		},
+	},
+)
+
+expect opened([See("More"), See("Under"), Miss("Inside"), Miss("Sure?"), Miss("Really"), Tap("open"), See("Inside"), See("Sure?"), See("Really")]) == Ok(Bool.True)
+expect opened([Type({ into: "search", words: "b" }), See("Inside")]) == Ok(Bool.True)
+expect brewed([Miss("Drink")]) == Err("t: miss Drink: something says it")
+expect brewed([Choose({ of: "drink", choice: "Milk" })]) == Err("t: choose drink Milk: it has no such choice")

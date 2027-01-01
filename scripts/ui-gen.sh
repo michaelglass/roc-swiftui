@@ -31,7 +31,7 @@ def fragments: map({kind, spelling});
 | [.relationships[] | select(.kind == "conformsTo" and .target == "s:7SwiftUI4ViewP") | {kind, source, target}] as $is_view
 | {symbols: [.symbols[]
     | select(((.pathComponents | join("\t")) as $p | $k | index($p))
-        or (.pathComponents as $c | ($views | index($c[0])) and (($c | length) == 1 or (($c | length) == 2 and .kind.identifier == "swift.init"))))
+        or (.pathComponents as $c | ($views | index($c[0])) and (($c | length) == 1 or (($c | length) == 2 and (.kind.identifier == "swift.init" or ($c[0] == "View" and .kind.identifier == "swift.method"))))))
     | {kind: {identifier: .kind.identifier}, identifier: {precise: .identifier.precise},
        pathComponents, names: {title: .names.title},
        declarationFragments: (.declarationFragments | fragments)}
@@ -40,7 +40,9 @@ def fragments: map({kind, spelling});
          else {} end)
       + (if .availability then {availability: [.availability[] | with_entries(select(.key
           | IN("domain", "introduced", "deprecated", "isUnconditionallyDeprecated", "isUnconditionallyUnavailable")))]}
-         else {} end)],
+         else {} end)
+      + ([.swiftGenerics.constraints[]? | select(.lhs == "Self" and .rhs != "View") | {lhs, rhs}] as $only
+         | if $only == [] then {} else {swiftGenerics: {constraints: $only}} end)],
    relationships: $is_view}'
 
 if [ "$mode" = "--refresh" ]; then
@@ -54,12 +56,12 @@ if [ "$mode" = "--refresh" ]; then
     for module in SwiftUI SwiftUICore; do
         xcrun swift-symbolgraph-extract -module-name "$module" -target arm64-apple-ios18.0-simulator \
             -sdk "$sdk" -output-dir "$work/full/graph" -minimum-access-level public \
-            -skip-synthesized-members -skip-inherited-docs -active-platform-availability-only
+            -skip-synthesized-members -skip-inherited-docs
     done
     generate "$work/full" "$work/from-full"
     # The names of the views: a module's graph has the initializers it gives another module's view.
     views=$(jq -sc '(map(.relationships[] | select(.kind == "conformsTo" and .target == "s:7SwiftUI4ViewP") | .source)) as $of
-        | [.[].symbols[] | select((.pathComponents | length) == 1 and (.identifier.precise as $u | $of | index($u))) | .pathComponents[0]] | unique' \
+        | [.[].symbols[] | select((.pathComponents | length) == 1 and (.identifier.precise as $u | $of | index($u))) | .pathComponents[0]] | unique + ["View"]' \
         "${files[@]/#/$work/full/graph/}")
     for f in "${files[@]}"; do
         jq -c --argjson views "$views" --rawfile keep "$work/from-full/ui-gen-keep.txt" "$trim" "$work/full/graph/$f" \
@@ -82,6 +84,7 @@ status=0
 for file in "$work"/out/*.roc "$work"/out/*.swift "$work/out/skipped.txt"; do
     name=$(basename "$file")
     case "$name" in
+        Every.roc) dir="$root/packages/ui/tests/every" ;;
         *.roc) dir="$root/packages/ui/roc" ;;
         control-*.swift) dir="$root/packages/ui/controls" ;;
         *.swift) dir="$root/packages/ui/host" ;;

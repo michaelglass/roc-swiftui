@@ -299,6 +299,8 @@ tests = [
 			OpenTab("Controls"),
 			See("0.5 of 2.0 litres"),
 			Choose({ of: "size", choice: "Large" }),
+			Choose({ of: "drink", choice: "Tea" }),
+			See("A glass of Tea"),
 			Tap("pour"),
 			See("1.0 of 2.0 litres"),
 			Tap("clear"),

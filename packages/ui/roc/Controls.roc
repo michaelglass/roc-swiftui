@@ -3,11 +3,15 @@
 # Universal Permissive License v1.0 (see LICENSES/UPL-1.0.txt).
 
 import view.View
+import ControlWords
+import Options
+import Ui
 
 ## SwiftUI's controls, each by its own name. An app's build has the Swift of those it uses, and of no other.
 Controls := [].{
 
 	ColorProps := {
+		color_space : Options.ColorRGBColorSpace ?? SRGB,
 		red : F64,
 		green : F64,
 		blue : F64,
@@ -16,11 +20,54 @@ Controls := [].{
 
 	## SwiftUI's `Color(_:red:green:blue:opacity:)`.
 	color : Controls.ColorProps -> View(msg)
-	color = |props| View.hearing("roc-swiftui-control(color)", List.join([[("red", props.red.to_str())], [("green", props.green.to_str())], [("blue", props.blue.to_str())], [("opacity", props.opacity.to_str())]]), [], [])
+	color = |props| View.hearing("roc-swiftui-control(color)", List.join([[("color-space", Options.color_r_g_b_color_space_word(props.color_space))], [("red", props.red.to_str())], [("green", props.green.to_str())], [("blue", props.blue.to_str())], [("opacity", props.opacity.to_str())]]), [], [])
 
 	## SwiftUI's `ContainerRelativeShape()`.
 	container_relative_shape : () -> View(msg)
 	container_relative_shape = || View.hearing("roc-swiftui-control(container-relative-shape)", [], [], [])
+
+	LinearGradientProps := {
+		colors : List(Ui.Color),
+		start_point : Options.UnitPoint,
+		end_point : Options.UnitPoint,
+	}
+
+	## SwiftUI's `LinearGradient(colors:startPoint:endPoint:)`.
+	linear_gradient : Controls.LinearGradientProps -> View(msg)
+	linear_gradient = |props| View.hearing("roc-swiftui-control(linear-gradient)", List.join([[("colors", ControlWords.colours(props.colors))], [("start-point", Options.unit_point_word(props.start_point))], [("end-point", Options.unit_point_word(props.end_point))]]), [], [])
+
+	RadialGradientProps := {
+		colors : List(Ui.Color),
+		center : Options.UnitPoint,
+		start_radius : F64,
+		end_radius : F64,
+	}
+
+	## SwiftUI's `RadialGradient(colors:center:startRadius:endRadius:)`.
+	radial_gradient : Controls.RadialGradientProps -> View(msg)
+	radial_gradient = |props| View.hearing("roc-swiftui-control(radial-gradient)", List.join([[("colors", ControlWords.colours(props.colors))], [("center", Options.unit_point_word(props.center))], [("start-radius", props.start_radius.to_str())], [("end-radius", props.end_radius.to_str())]]), [], [])
+
+	EllipticalGradientProps := {
+		colors : List(Ui.Color),
+		center : Options.UnitPoint ?? Center,
+		start_radius_fraction : F64 ?? 0,
+		end_radius_fraction : F64 ?? 0.5,
+	}
+
+	## SwiftUI's `EllipticalGradient(colors:center:startRadiusFraction:endRadiusFraction:)`.
+	elliptical_gradient : Controls.EllipticalGradientProps -> View(msg)
+	elliptical_gradient = |props| View.hearing("roc-swiftui-control(elliptical-gradient)", List.join([[("colors", ControlWords.colours(props.colors))], [("center", Options.unit_point_word(props.center))], [("start-radius-fraction", props.start_radius_fraction.to_str())], [("end-radius-fraction", props.end_radius_fraction.to_str())]]), [], [])
+
+	AngularGradientProps := {
+		colors : List(Ui.Color),
+		center : Options.UnitPoint,
+		start_angle : F64,
+		end_angle : F64,
+	}
+
+	## SwiftUI's `AngularGradient(colors:center:startAngle:endAngle:)`.
+	angular_gradient : Controls.AngularGradientProps -> View(msg)
+	angular_gradient = |props| View.hearing("roc-swiftui-control(angular-gradient)", List.join([[("colors", ControlWords.colours(props.colors))], [("center", Options.unit_point_word(props.center))], [("start-angle", props.start_angle.to_str())], [("end-angle", props.end_angle.to_str())]]), [], [])
 
 	## SwiftUI's `Group(content:)`.
 	group : List(View(msg)) -> View(msg)
@@ -32,26 +79,32 @@ Controls := [].{
 
 	RoundedRectangleProps := {
 		corner_radius : F64,
+		style : Options.RoundedCornerStyle ?? Continuous,
 	}
 
 	## SwiftUI's `RoundedRectangle(cornerRadius:style:)`.
 	rounded_rectangle : Controls.RoundedRectangleProps -> View(msg)
-	rounded_rectangle = |props| View.hearing("roc-swiftui-control(rounded-rectangle)", List.join([[("corner-radius", props.corner_radius.to_str())]]), [], [])
+	rounded_rectangle = |props| View.hearing("roc-swiftui-control(rounded-rectangle)", List.join([[("corner-radius", props.corner_radius.to_str())], [("style", Options.rounded_corner_style_word(props.style))]]), [], [])
 
 	UnevenRoundedRectangleProps := {
 		top_leading_radius : F64 ?? 0,
 		bottom_leading_radius : F64 ?? 0,
 		bottom_trailing_radius : F64 ?? 0,
 		top_trailing_radius : F64 ?? 0,
+		style : Options.RoundedCornerStyle ?? Continuous,
 	}
 
 	## SwiftUI's `UnevenRoundedRectangle(topLeadingRadius:bottomLeadingRadius:bottomTrailingRadius:topTrailingRadius:style:)`.
 	uneven_rounded_rectangle : Controls.UnevenRoundedRectangleProps -> View(msg)
-	uneven_rounded_rectangle = |props| View.hearing("roc-swiftui-control(uneven-rounded-rectangle)", List.join([[("top-leading-radius", props.top_leading_radius.to_str())], [("bottom-leading-radius", props.bottom_leading_radius.to_str())], [("bottom-trailing-radius", props.bottom_trailing_radius.to_str())], [("top-trailing-radius", props.top_trailing_radius.to_str())]]), [], [])
+	uneven_rounded_rectangle = |props| View.hearing("roc-swiftui-control(uneven-rounded-rectangle)", List.join([[("top-leading-radius", props.top_leading_radius.to_str())], [("bottom-leading-radius", props.bottom_leading_radius.to_str())], [("bottom-trailing-radius", props.bottom_trailing_radius.to_str())], [("top-trailing-radius", props.top_trailing_radius.to_str())], [("style", Options.rounded_corner_style_word(props.style))]]), [], [])
+
+	CapsuleProps := {
+		style : Options.RoundedCornerStyle ?? Continuous,
+	}
 
 	## SwiftUI's `Capsule(style:)`.
-	capsule : () -> View(msg)
-	capsule = || View.hearing("roc-swiftui-control(capsule)", [], [], [])
+	capsule : Controls.CapsuleProps -> View(msg)
+	capsule = |props| View.hearing("roc-swiftui-control(capsule)", List.join([[("style", Options.rounded_corner_style_word(props.style))]]), [], [])
 
 	## SwiftUI's `Ellipse()`.
 	ellipse : () -> View(msg)
@@ -62,37 +115,55 @@ Controls := [].{
 	circle = || View.hearing("roc-swiftui-control(circle)", [], [], [])
 
 	LazyHStackProps := {
+		alignment : Options.VerticalAlignment ?? Center,
 		spacing : [Default, Given(F64)] ?? Default,
 	}
 
 	## SwiftUI's `LazyHStack(alignment:spacing:pinnedViews:content:)`.
 	lazy_hstack : Controls.LazyHStackProps, List(View(msg)) -> View(msg)
-	lazy_hstack = |props, kids| View.hearing("roc-swiftui-control(lazy-h-stack)", List.join([given("spacing", props.spacing, |chosen| chosen.to_str())]), [], kids)
+	lazy_hstack = |props, kids| View.hearing("roc-swiftui-control(lazy-h-stack)", List.join([[("alignment", Options.vertical_alignment_word(props.alignment))], ControlWords.given("spacing", props.spacing, |chosen| chosen.to_str())]), [], kids)
 
 	LazyVStackProps := {
+		alignment : Options.HorizontalAlignment ?? Center,
 		spacing : [Default, Given(F64)] ?? Default,
 	}
 
 	## SwiftUI's `LazyVStack(alignment:spacing:pinnedViews:content:)`.
 	lazy_vstack : Controls.LazyVStackProps, List(View(msg)) -> View(msg)
-	lazy_vstack = |props, kids| View.hearing("roc-swiftui-control(lazy-v-stack)", List.join([given("spacing", props.spacing, |chosen| chosen.to_str())]), [], kids)
+	lazy_vstack = |props, kids| View.hearing("roc-swiftui-control(lazy-v-stack)", List.join([[("alignment", Options.horizontal_alignment_word(props.alignment))], ControlWords.given("spacing", props.spacing, |chosen| chosen.to_str())]), [], kids)
+
+	PathProps := {
+		string : [Default, Given(Str)] ?? Default,
+	}
 
 	## SwiftUI's `Path(_:)`.
-	path : Str -> View(msg)
-	path = |title| View.hearing("roc-swiftui-control(path)", List.join([[("string", title)]]), [], [])
+	path : Controls.PathProps -> View(msg)
+	path = |props| View.hearing("roc-swiftui-control(path)", List.join([ControlWords.given("string", props.string, |chosen| chosen)]), [], [])
+
+	ZStackProps := {
+		alignment : Options.Alignment ?? Center,
+	}
 
 	## SwiftUI's `ZStack(alignment:content:)`.
-	zstack : List(View(msg)) -> View(msg)
-	zstack = |kids| View.hearing("roc-swiftui-control(z-stack)", [], [], kids)
+	zstack : Controls.ZStackProps, List(View(msg)) -> View(msg)
+	zstack = |props, kids| View.hearing("roc-swiftui-control(z-stack)", List.join([[("alignment", Options.alignment_word(props.alignment))]]), [], kids)
 
 	AsyncImageProps := {
-		url : [Default, Given(Str)] ?? Default,
+		url : [Default, Given(ControlWords.Address)] ?? Default,
 		scale : F64 ?? 1,
 	}
 
 	## SwiftUI's `AsyncImage(url:scale:)`.
 	async_image : Controls.AsyncImageProps -> View(msg)
-	async_image = |props| View.hearing("roc-swiftui-control(async-image)", List.join([given("url", props.url, |chosen| chosen), [("scale", props.scale.to_str())]]), [], [])
+	async_image = |props| View.hearing("roc-swiftui-control(async-image)", List.join([ControlWords.given("url", props.url, |chosen| ControlWords.address(chosen)), [("scale", props.scale.to_str())]]), [], [])
+
+	ColorPickerProps := {
+		supports_opacity : Bool ?? Bool.True,
+	}
+
+	## SwiftUI's `ColorPicker(_:selection:supportsOpacity:)`.
+	color_picker : Str, Ui.Color, Controls.ColorPickerProps, (Ui.Color -> msg) -> View(msg)
+	color_picker = |its_title, value, props, made| View.hearing("roc-swiftui-control(color-picker)", List.join([[("says-title", its_title)], [("selection", Ui.color_word(value))], [("supports-opacity", ControlWords.flag(props.supports_opacity))]]), [View.typed("selection", |sent| made(ControlWords.colour_from(sent)))], [])
 
 	ContentUnavailableViewProps := {
 		system_image : Str,
@@ -101,19 +172,27 @@ Controls := [].{
 
 	## SwiftUI's `ContentUnavailableView(_:systemImage:description:)`.
 	content_unavailable_view : Str, Controls.ContentUnavailableViewProps -> View(msg)
-	content_unavailable_view = |title, props| View.hearing("roc-swiftui-control(content-unavailable-view)", List.join([[("title", title)], [("system-image", props.system_image)], given("description", props.description, |chosen| chosen)]), [], [])
+	content_unavailable_view = |its_title, props| View.hearing("roc-swiftui-control(content-unavailable-view)", List.join([[("says-title", its_title)], [("system-image", props.system_image)], ControlWords.given("says-description", props.description, |chosen| chosen)]), [], [])
 
 	ControlGroupProps := {
-		system_image : Str,
+		system_image : [Default, Given(Str)] ?? Default,
 	}
 
 	## SwiftUI's `ControlGroup(_:systemImage:content:)`.
 	control_group : Str, Controls.ControlGroupProps, List(View(msg)) -> View(msg)
-	control_group = |title, props, kids| View.hearing("roc-swiftui-control(control-group)", List.join([[("title", title)], [("system-image", props.system_image)]]), [], kids)
+	control_group = |its_title, props, kids| View.hearing("roc-swiftui-control(control-group)", List.join([[("says-title", its_title)], ControlWords.given("system-image", props.system_image, |chosen| chosen)]), [], kids)
+
+	DatePickerProps := {
+		range : [Default, Given({ from : I64, to : I64 })] ?? Default,
+	}
+
+	## SwiftUI's `DatePicker(_:selection:in:displayedComponents:)`.
+	date_picker : Str, I64, Controls.DatePickerProps, (I64 -> msg) -> View(msg)
+	date_picker = |its_title, value, props, made| View.hearing("roc-swiftui-control(date-picker)", List.join([[("says-title", its_title)], [("selection", value.to_str())], ControlWords.given("range", props.range, |chosen| ControlWords.times(chosen))]), [View.typed("selection", |sent| made(ControlWords.time_from(sent)))], [])
 
 	## SwiftUI's `DisclosureGroup(_:isExpanded:content:)`.
 	disclosure_group : Str, Bool, (Bool -> msg), List(View(msg)) -> View(msg)
-	disclosure_group = |title, value, made, kids| View.hearing("roc-swiftui-control(disclosure-group)", List.join([[("label", title)], [("is-expanded", flag(value))]]), [View.typed("is-expanded", |sent| made(sent == "true"))], kids)
+	disclosure_group = |its_label, value, made, kids| View.hearing("roc-swiftui-control(disclosure-group)", List.join([[("says-label", its_label)], [("is-expanded", ControlWords.flag(value))]]), [View.typed("is-expanded", |sent| made(sent == "true"))], kids)
 
 	## SwiftUI's `Divider()`.
 	divider : () -> View(msg)
@@ -130,24 +209,33 @@ Controls := [].{
 
 	## SwiftUI's `Gauge(value:in:label:)`.
 	gauge : Controls.GaugeProps, List(View(msg)) -> View(msg)
-	gauge = |props, kids| View.hearing("roc-swiftui-control(gauge)", List.join([[("value", props.value.to_str())], [("bounds", range(props.bounds))]]), [], kids)
+	gauge = |props, kids| View.hearing("roc-swiftui-control(gauge)", List.join([[("value", props.value.to_str())], [("bounds", ControlWords.range(props.bounds))]]), [], kids)
 
 	GridProps := {
+		alignment : Options.Alignment ?? Center,
 		horizontal_spacing : [Default, Given(F64)] ?? Default,
 		vertical_spacing : [Default, Given(F64)] ?? Default,
 	}
 
 	## SwiftUI's `Grid(alignment:horizontalSpacing:verticalSpacing:content:)`.
 	grid : Controls.GridProps, List(View(msg)) -> View(msg)
-	grid = |props, kids| View.hearing("roc-swiftui-control(grid)", List.join([given("horizontal-spacing", props.horizontal_spacing, |chosen| chosen.to_str()), given("vertical-spacing", props.vertical_spacing, |chosen| chosen.to_str())]), [], kids)
+	grid = |props, kids| View.hearing("roc-swiftui-control(grid)", List.join([[("alignment", Options.alignment_word(props.alignment))], ControlWords.given("horizontal-spacing", props.horizontal_spacing, |chosen| chosen.to_str()), ControlWords.given("vertical-spacing", props.vertical_spacing, |chosen| chosen.to_str())]), [], kids)
+
+	GridRowProps := {
+		alignment : [Default, Given(Options.VerticalAlignment)] ?? Default,
+	}
 
 	## SwiftUI's `GridRow(alignment:content:)`.
-	grid_row : List(View(msg)) -> View(msg)
-	grid_row = |kids| View.hearing("roc-swiftui-control(grid-row)", [], [], kids)
+	grid_row : Controls.GridRowProps, List(View(msg)) -> View(msg)
+	grid_row = |props, kids| View.hearing("roc-swiftui-control(grid-row)", List.join([ControlWords.given("alignment", props.alignment, |chosen| Options.vertical_alignment_word(chosen))]), [], kids)
+
+	GroupBoxProps := {
+		title : [Default, Given(Str)] ?? Default,
+	}
 
 	## SwiftUI's `GroupBox(_:content:)`.
-	group_box : Str, List(View(msg)) -> View(msg)
-	group_box = |title, kids| View.hearing("roc-swiftui-control(group-box)", List.join([[("title", title)]]), [], kids)
+	group_box : Controls.GroupBoxProps, List(View(msg)) -> View(msg)
+	group_box = |props, kids| View.hearing("roc-swiftui-control(group-box)", List.join([ControlWords.given("says-title", props.title, |chosen| chosen)]), [], kids)
 
 	LabelProps := {
 		system_image : Str,
@@ -155,7 +243,7 @@ Controls := [].{
 
 	## SwiftUI's `Label(_:systemImage:)`.
 	label : Str, Controls.LabelProps -> View(msg)
-	label = |title, props| View.hearing("roc-swiftui-control(label)", List.join([[("title", title)], [("system-image", props.system_image)]]), [], [])
+	label = |its_title, props| View.hearing("roc-swiftui-control(label)", List.join([[("says-title", its_title)], [("system-image", props.system_image)]]), [], [])
 
 	LabeledContentProps := {
 		value : Str,
@@ -163,40 +251,74 @@ Controls := [].{
 
 	## SwiftUI's `LabeledContent(_:value:)`.
 	labeled_content : Str, Controls.LabeledContentProps -> View(msg)
-	labeled_content = |title, props| View.hearing("roc-swiftui-control(labeled-content)", List.join([[("title", title)], [("value", props.value)]]), [], [])
+	labeled_content = |its_title, props| View.hearing("roc-swiftui-control(labeled-content)", List.join([[("says-title", its_title)], [("says-value", props.value)]]), [], [])
+
+	LazyHGridProps := {
+		rows : List(ControlWords.Track),
+		alignment : Options.VerticalAlignment ?? Center,
+		spacing : [Default, Given(F64)] ?? Default,
+	}
+
+	## SwiftUI's `LazyHGrid(rows:alignment:spacing:pinnedViews:content:)`.
+	lazy_hgrid : Controls.LazyHGridProps, List(View(msg)) -> View(msg)
+	lazy_hgrid = |props, kids| View.hearing("roc-swiftui-control(lazy-h-grid)", List.join([[("rows", ControlWords.tracks(props.rows))], [("alignment", Options.vertical_alignment_word(props.alignment))], ControlWords.given("spacing", props.spacing, |chosen| chosen.to_str())]), [], kids)
+
+	LazyVGridProps := {
+		columns : List(ControlWords.Track),
+		alignment : Options.HorizontalAlignment ?? Center,
+		spacing : [Default, Given(F64)] ?? Default,
+	}
+
+	## SwiftUI's `LazyVGrid(columns:alignment:spacing:pinnedViews:content:)`.
+	lazy_vgrid : Controls.LazyVGridProps, List(View(msg)) -> View(msg)
+	lazy_vgrid = |props, kids| View.hearing("roc-swiftui-control(lazy-v-grid)", List.join([[("columns", ControlWords.tracks(props.columns))], [("alignment", Options.horizontal_alignment_word(props.alignment))], ControlWords.given("spacing", props.spacing, |chosen| chosen.to_str())]), [], kids)
 
 	LinkProps := {
-		destination : Str,
+		destination : ControlWords.Address,
 	}
 
 	## SwiftUI's `Link(_:destination:)`.
 	link : Str, Controls.LinkProps -> View(msg)
-	link = |title, props| View.hearing("roc-swiftui-control(link)", List.join([[("title", title)], [("destination", props.destination)]]), [], [])
+	link = |its_title, props| View.hearing("roc-swiftui-control(link)", List.join([[("says-title", its_title)], [("destination", ControlWords.address(props.destination))]]), [], [])
 
 	## SwiftUI's `List(content:)`.
 	list : List(View(msg)) -> View(msg)
 	list = |kids| View.hearing("roc-swiftui-control(list)", [], [], kids)
 
 	MenuProps := {
-		system_image : Str,
+		system_image : [Default, Given(Str)] ?? Default,
 	}
 
 	## SwiftUI's `Menu(_:systemImage:content:)`.
 	menu : Str, Controls.MenuProps, List(View(msg)) -> View(msg)
-	menu = |title, props, kids| View.hearing("roc-swiftui-control(menu)", List.join([[("title", title)], [("system-image", props.system_image)]]), [], kids)
+	menu = |its_title, props, kids| View.hearing("roc-swiftui-control(menu)", List.join([[("says-title", its_title)], ControlWords.given("system-image", props.system_image, |chosen| chosen)]), [], kids)
+
+	## SwiftUI's `MultiDatePicker(_:selection:)`. Only a phone has it: on a Mac it does nothing.
+	multi_date_picker : Str, List(ControlWords.Day), (List(ControlWords.Day) -> msg) -> View(msg)
+	multi_date_picker = |its_title, value, made| View.hearing("roc-swiftui-control(multi-date-picker)", List.join([[("says-title", its_title)], [("selection", ControlWords.days(value))]]), [View.typed("selection", |sent| made(ControlWords.days_from(sent)))], [])
+
+	PickerProps := {
+		system_image : [Default, Given(Str)] ?? Default,
+		choices : List(Str),
+	}
+
+	## SwiftUI's `Picker(_:systemImage:selection:content:)`.
+	picker : Str, Str, Controls.PickerProps, (Str -> msg) -> View(msg)
+	picker = |its_title, value, props, made| View.hearing("roc-swiftui-control(picker)", List.join([[("says-title", its_title)], [("selection", value)], ControlWords.given("system-image", props.system_image, |chosen| chosen), [("choices", ControlWords.choices(props.choices))]]), [View.typed("selection", made)], [])
 
 	ProgressViewProps := {
+		title : [Default, Given(Str)] ?? Default,
 		value : [Default, Given(F64)] ?? Default,
 		total : F64 ?? 1.0,
 	}
 
 	## SwiftUI's `ProgressView(_:value:total:)`.
-	progress_view : Str, Controls.ProgressViewProps -> View(msg)
-	progress_view = |title, props| View.hearing("roc-swiftui-control(progress-view)", List.join([[("title", title)], given("value", props.value, |chosen| chosen.to_str()), [("total", props.total.to_str())]]), [], [])
+	progress_view : Controls.ProgressViewProps -> View(msg)
+	progress_view = |props| View.hearing("roc-swiftui-control(progress-view)", List.join([ControlWords.given("says-title", props.title, |chosen| chosen), ControlWords.given("value", props.value, |chosen| chosen.to_str()), [("total", props.total.to_str())]]), [], [])
 
 	## SwiftUI's `Section(_:isExpanded:content:)`.
 	section : Str, Bool, (Bool -> msg), List(View(msg)) -> View(msg)
-	section = |title, value, made, kids| View.hearing("roc-swiftui-control(section)", List.join([[("title", title)], [("is-expanded", flag(value))]]), [View.typed("is-expanded", |sent| made(sent == "true"))], kids)
+	section = |its_title, value, made, kids| View.hearing("roc-swiftui-control(section)", List.join([[("says-title", its_title)], [("is-expanded", ControlWords.flag(value))]]), [View.typed("is-expanded", |sent| made(sent == "true"))], kids)
 
 	SecureFieldProps := {
 		prompt : [Default, Given(Str)] ?? Default,
@@ -204,35 +326,36 @@ Controls := [].{
 
 	## SwiftUI's `SecureField(_:text:prompt:)`.
 	secure_field : Str, Str, Controls.SecureFieldProps, (Str -> msg) -> View(msg)
-	secure_field = |title, value, props, made| View.hearing("roc-swiftui-control(secure-field)", List.join([[("title", title)], [("text", value)], given("prompt", props.prompt, |chosen| chosen)]), [View.typed("text", made)], [])
+	secure_field = |its_title, value, props, made| View.hearing("roc-swiftui-control(secure-field)", List.join([[("says-title", its_title)], [("text", value)], ControlWords.given("says-prompt", props.prompt, |chosen| chosen)]), [View.typed("text", made)], [])
 
 	ShareLinkProps := {
-		item : Str,
+		title : [Default, Given(Str)] ?? Default,
+		item : ControlWords.Address,
 		subject : [Default, Given(Str)] ?? Default,
 		message : [Default, Given(Str)] ?? Default,
 	}
 
 	## SwiftUI's `ShareLink(_:item:subject:message:)`.
-	share_link : Str, Controls.ShareLinkProps -> View(msg)
-	share_link = |title, props| View.hearing("roc-swiftui-control(share-link)", List.join([[("title", title)], [("item", props.item)], given("subject", props.subject, |chosen| chosen), given("message", props.message, |chosen| chosen)]), [], [])
+	share_link : Controls.ShareLinkProps -> View(msg)
+	share_link = |props| View.hearing("roc-swiftui-control(share-link)", List.join([ControlWords.given("says-title", props.title, |chosen| chosen), [("item", ControlWords.address(props.item))], ControlWords.given("subject", props.subject, |chosen| chosen), ControlWords.given("message", props.message, |chosen| chosen)]), [], [])
 
 	SliderProps := {
 		bounds : { from : F64, to : F64 },
-		step : F64 ?? 1,
+		step : [Default, Given(F64)] ?? Default,
 	}
 
 	## SwiftUI's `Slider(value:in:step:label:onEditingChanged:)`.
 	slider : F64, Controls.SliderProps, (F64 -> msg), List(View(msg)) -> View(msg)
-	slider = |value, props, made, kids| View.hearing("roc-swiftui-control(slider)", List.join([[("value", value.to_str())], [("bounds", range(props.bounds))], [("step", props.step.to_str())]]), [View.typed("value", |sent| made(number(sent)))], kids)
+	slider = |value, props, made, kids| View.hearing("roc-swiftui-control(slider)", List.join([[("value", value.to_str())], [("bounds", ControlWords.range(props.bounds))], ControlWords.given("step", props.step, |chosen| chosen.to_str())]), [View.typed("value", |sent| made(ControlWords.number_from(sent)))], kids)
 
 	StepperProps := {
-		bounds : { from : F64, to : F64 },
+		bounds : [Default, Given({ from : F64, to : F64 })] ?? Default,
 		step : F64 ?? 1,
 	}
 
 	## SwiftUI's `Stepper(_:value:in:step:onEditingChanged:)`.
 	stepper : Str, F64, Controls.StepperProps, (F64 -> msg) -> View(msg)
-	stepper = |title, value, props, made| View.hearing("roc-swiftui-control(stepper)", List.join([[("title", title)], [("value", value.to_str())], [("bounds", range(props.bounds))], [("step", props.step.to_str())]]), [View.typed("value", |sent| made(number(sent)))], [])
+	stepper = |its_title, value, props, made| View.hearing("roc-swiftui-control(stepper)", List.join([[("says-title", its_title)], [("value", value.to_str())], ControlWords.given("bounds", props.bounds, |chosen| ControlWords.range(chosen)), [("step", props.step.to_str())]]), [View.typed("value", |sent| made(ControlWords.number_from(sent)))], [])
 
 	## SwiftUI's `TextEditor(text:)`.
 	text_editor : Str, (Str -> msg) -> View(msg)
@@ -242,27 +365,3 @@ Controls := [].{
 	view_that_fits : List(View(msg)) -> View(msg)
 	view_that_fits = |kids| View.hearing("roc-swiftui-control(view-that-fits)", [], [], kids)
 }
-
-## An option's attribute; none when the app leaves it to SwiftUI.
-given : Str, [Default, Given(a)], (a -> Str) -> List(View.Attr)
-given = |name, option, word|
-	match option {
-		Default => []
-		Given(value) => [(name, word(value))]
-	}
-
-flag : Bool -> Str
-flag = |on| if (on) "true" else "false"
-
-range : { from : F64, to : F64 } -> Str
-range = |{ from, to }| Str.join_with([from.to_str(), to.to_str()], " ")
-
-## The number the host sent, which it writes as Swift does.
-number : Str -> F64
-number = |sent|
-	match F64.from_str(sent) {
-		Ok(value) => value
-		Err(_) => {
-			crash Str.concat("the host sent what is no number: ", sent)
-		}
-	}

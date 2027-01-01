@@ -39,30 +39,43 @@ Gen := [].{
 			Err(BadGraph(why)) => return Err(Refused("symbol graph: ${why}"))
 		}
 		# A view the spec draws, or that is drawn by hand, is not generated twice.
-		drawn = spec.elements.map(|e| e.swift.path.first() ?? "").concat(Spec.by_hand)
-		derived = views.keep_if(|view| !drawn.contains(view)).map(|view| Derive.control(symbols, view))
-		controls = derived.keep_oks(
-			|d|
-				match d.made {
-					Made(control) => Ok(control)
-					NoneFits => Err(NoneFits)
-				},
-		)
-		skipped = derived.join_map(|d| d.skipped)
+		drawn = spec.elements.map(|e| e.swift.path.first() ?? "").concat(Spec.by_hand.map(|v| v.name))
+		values = Derive.named(symbols)
+		of_views = views.keep_if(|view| !drawn.contains(view)).map(|view| Derive.control(symbols, values, view))
+		of_modifiers = Derive.modifiers(symbols, values, Spec.modifiers_by_hand.map(|m| m.name))
+		controls = made(of_views)
+		modifiers_made = made(of_modifiers)
+		both = controls.concat(modifiers_made)
+		by_hand = Spec.by_hand.concat(Spec.modifiers_by_hand).map(|one| { view: one.name, init: one.name, why: one.why })
+		skipped = by_hand.concat(of_views.concat(of_modifiers).join_map(|d| d.skipped))
 		Ok(
 			[
 				{ name: "Values.roc", content: "${header("#")}\nValues := [].{\n\n${EmitRoc.values(unions, modifiers, points)}}\n" },
 				{ name: "Elements.roc", content: "${header("#")}\n${EmitRoc.elements(elements)}" },
 				{ name: "RocGenerated.swift", content: "${header("//")}\nimport Foundation\n\n${EmitSwift.values(unions, modifiers, points, elements)}" },
 				{ name: "RocGeneratedSwiftUI.swift", content: "${header("//")}\nimport SwiftUI\n\n${EmitSwift.swiftui(unions, modifiers, points, elements)}" },
-				{ name: "ui-gen-keep.txt", content: kept(spec) },
-				{ name: "Controls.roc", content: "${header("#")}\n${EmitControls.roc(controls)}" },
-				{ name: "control-UsedControls.swift", content: "${header("//")}\n${EmitControls.all(controls)}" },
+				{ name: "ui-gen-keep.txt", content: kept(spec, Derive.values_taken(symbols, values, views)) },
+				{ name: "Controls.roc", content: "${header("#")}\n${EmitControls.roc("Controls", "SwiftUI's controls, each by its own name. An app's build has the Swift of those it uses, and of no other.", controls)}" },
+				{ name: "Modifiers.roc", content: "${header("#")}\n${EmitControls.roc("Modifiers", "SwiftUI's modifiers, each by its own name, of the view given first.", modifiers_made)}" },
+				{ name: "Options.roc", content: "${header("#")}\n${EmitControls.options(both)}" },
+				{ name: "Every.roc", content: "${header("#")}\n${EmitControls.every(controls, modifiers_made)}" },
+				{ name: "control-UsedControls.swift", content: "${header("//")}\n${EmitControls.all(both)}" },
 				{ name: "skipped.txt", content: EmitControls.skipped(skipped) },
-			].concat(controls.map(|c| { name: "control-${c.view}.swift", content: "${header("//")}\n${EmitControls.swift(c)}" })),
+			].concat(both.map(|c| { name: "control-${EmitControls.swift_name(c)}.swift", content: "${header("//")}\n${EmitControls.swift(c)}" })),
 		)
 	}
 }
+
+## The controls that are made.
+made : List(Derive.Made) -> List(Derive.Control)
+made = |all|
+	all.keep_oks(
+		|one|
+			match one.made {
+				Made(control) => Ok(control)
+				NoneFits => Err(NoneFits)
+			},
+	)
 
 ## The origin header, in a comment syntax: `#` for Roc, `//` for Swift.
 header : Str -> Str
@@ -78,9 +91,9 @@ header = |comment|
 
 ## ui-gen-keep.txt's text: every path the spec looks up, its parts joined by a tab, one a line,
 ## sorted by bytes, none twice.
-kept : Spec.Vocabulary -> Str
-kept = |spec| {
-	sorted = Resolve.paths(spec).map(|path| Str.join_with(path, "\t")).sort_with(by_bytes)
+kept : Spec.Vocabulary, List(Derive.Values) -> Str
+kept = |spec, named| {
+	sorted = Resolve.paths(spec).concat(named.join_map(|type| type.members.map(|member| type.swift.split_on(".").append(member)))).map(|path| Str.join_with(path, "\t")).sort_with(by_bytes)
 	var $lines = []
 	for line in sorted {
 		if $lines.last() != Ok(line) {

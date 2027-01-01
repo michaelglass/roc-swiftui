@@ -11,8 +11,10 @@ import pf.FakeHost
 import pf.FileImport
 import pf.Subscription
 import view.View
+import ui.Controls
 import ui.Draw
 import ui.Find
+import ui.Modifiers
 import ui.Ui
 # readme: end
 import ui.UiTest
@@ -25,6 +27,7 @@ Model : {
 	litres : Ui.Decimal([Litres]),
 	size : Size,
 	note : Str,
+	drink : Str,
 	reminded : Bool,
 	shown : U64,
 	over : Over,
@@ -47,6 +50,7 @@ Msg : [
 	Drank(Ui.Decimal([Litres])),
 	Poured,
 	Sized(Str),
+	Filled(Str),
 	Noted(Str),
 	Reminded(Bool),
 	ShowSheet,
@@ -70,7 +74,7 @@ subscriptions : Model -> List(Subscription(Msg))
 subscriptions = |_| []
 
 init : () -> (Model, List(Effect(Msg)))
-init = || ({ tab: Words, litres: Ui.decimal_from_dec(litres, 0.5), size: Small, note: "", reminded: Bool.True, shown: page_length, over: Nothing }, [])
+init = || ({ tab: Words, litres: Ui.decimal_from_dec(litres, 0.5), size: Small, note: "", drink: "Water", reminded: Bool.True, shown: page_length, over: Nothing }, [])
 
 update : Model, Msg -> (Model, List(Effect(Msg)))
 update = |model, msg|
@@ -79,6 +83,7 @@ update = |model, msg|
 		Drank(drunk) => ({ ..model, litres: drunk }, [])
 		Poured => ({ ..model, litres: poured(model.litres, model.size) }, [])
 		Sized(title) => ({ ..model, size: size_of(title) }, [])
+		Filled(drink) => ({ ..model, drink }, [])
 		Noted(note) => ({ ..model, note }, [])
 		Reminded(reminded) => ({ ..model, reminded }, [])
 		ShowSheet => ({ ..model, over: Sheet }, [])
@@ -277,6 +282,8 @@ controls = |model|
 				},
 				|title| Sized(title),
 			),
+			Modifiers.accessibility_identifier(Controls.picker("Drink", model.drink, { choices: ["Water", "Tea"] }, |drink| Filled(drink)), "drink", {}),
+			Draw.text("A glass of ${model.drink}", {}),
 			Draw.text_area(model.note, { placeholder: Placeholder("A note"), lines: Between(note_lines), test_id: TestId("note") }, |note| Noted(note)),
 			# readme: toggle
 			Draw.toggle("Remind me", model.reminded, { test_id: TestId("remind") }, |on| Reminded(on)),

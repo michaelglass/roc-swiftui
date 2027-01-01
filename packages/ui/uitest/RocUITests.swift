@@ -60,7 +60,16 @@ final class RocUITests: XCTestCase {
             field.typeText(step[2])
         case ("turn-on", 2): try turn(known(step[1], app), to: "1")
         case ("turn-off", 2): try turn(known(step[1], app), to: "0")
-        case ("choose", 3): try there(app.buttons.matching(says(step[2])).firstMatch).tap()
+        case ("choose", 3):
+            // Some pickers show their choices; the others have them in a menu, which a tap opens.
+            let picker = try known(step[1], app)
+            let choice = picker.buttons.matching(says(step[2])).firstMatch
+            if choice.exists {
+                choice.tap()
+            } else {
+                picker.tap()
+                try there(app.buttons.matching(says(step[2])).firstMatch).tap()
+            }
         case ("open-tab", 2): try there(app.tabBars.buttons[step[1]]).tap()
         case ("swipe-left", 2): try drag(known(step[1], app), x: -180, y: 0)
         case ("swipe-right", 2): try drag(known(step[1], app), x: 180, y: 0)

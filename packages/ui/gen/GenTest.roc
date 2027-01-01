@@ -583,7 +583,7 @@ swift_header =
 
 expect
 	match Gen.files([Fixture.core, Fixture.ui], weight_spec) {
-		Ok(files) => files.map(|f| f.name) == ["Values.roc", "Elements.roc", "RocGenerated.swift", "RocGeneratedSwiftUI.swift", "ui-gen-keep.txt", "Controls.roc", "control-UsedControls.swift", "skipped.txt"]
+		Ok(files) => files.map(|f| f.name) == ["Values.roc", "Elements.roc", "RocGenerated.swift", "RocGeneratedSwiftUI.swift", "ui-gen-keep.txt", "Controls.roc", "Modifiers.roc", "Options.roc", "Every.roc", "control-UsedControls.swift", "skipped.txt", "control-LineLimitModifier.swift", "control-OpacityModifier.swift", "control-PaddingModifier.swift"]
 		Err(_) => Bool.False
 	}
 

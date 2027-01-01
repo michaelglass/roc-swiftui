@@ -210,10 +210,36 @@ Spec := [].{
 	## (`alignment.horizontal`: `Fill` is ours) or a constant (`.vertical`).
 	Fed : { param : Str, swift : Str }
 
-	## SwiftUI's views that are drawn by hand, as elements of ours, or that need
-	## what no app here has (documents, an edit mode), so none is generated for them.
-	by_hand : List(Str)
-	by_hand = ["Text", "TabView", "NavigationStack", "NavigationSplitView", "NavigationLink", "EmptyView", "DefaultDocumentGroupLaunchActions", "NewDocumentButton", "RenameButton", "EditButton"]
+	## SwiftUI's views that none is generated for, and why.
+	by_hand : List({ name : Str, why : Str })
+	by_hand = [
+		{ name: "Text", why: "drawn by hand: `Draw.text`" },
+		{ name: "TabView", why: "drawn by hand: `Draw.tab_bar`" },
+		{ name: "NavigationStack", why: "drawn by hand: `Draw.navigation`" },
+		{ name: "NavigationSplitView", why: "its columns are more than one group of views" },
+		{ name: "NavigationLink", why: "pages are Roc's to push: `Draw.navigation`" },
+		{ name: "EmptyView", why: "an empty list draws nothing" },
+		{ name: "DefaultDocumentGroupLaunchActions", why: "for a document app, which Roc cannot make" },
+		{ name: "NewDocumentButton", why: "for a document app, which Roc cannot make" },
+		{ name: "RenameButton", why: "it needs a rename action of SwiftUI's environment" },
+		{ name: "EditButton", why: "it changes an edit mode Roc would not hear of" },
+	]
+
+	## SwiftUI's modifiers that none is generated for, and why.
+	modifiers_by_hand : List({ name : Str, why : Str })
+	modifiers_by_hand = [
+		{ name: "equatable", why: "Roc already leaves as it is what did not change" },
+		{ name: "onChange", why: "a change is Roc's to know: it is in `update`" },
+		{ name: "modifier", why: "it takes a modifier written in Swift" },
+		{ name: "body", why: "it is how a Swift modifier is written" },
+		{ name: "onDisappear", why: "a view Roc takes away is gone before SwiftUI says so, and Roc knew it: it is in `update`" },
+		{ name: "coordinateSpace", why: "only Swift code can read the space it names" },
+		{ name: "navigationDocument", why: "for a document app, which Roc cannot make" },
+	].concat(
+		["fileDialogBrowserOptions", "fileDialogConfirmationLabel", "fileDialogCustomizationID", "fileDialogDefaultDirectory", "fileDialogImportsUnresolvedAliases", "fileDialogMessage", "fileExporterFilenameLabel"].map(
+			|name| { name, why: "of SwiftUI's file dialogs, which a platform opens as an effect" },
+		),
+	)
 
 	spec : Spec.Vocabulary
 	spec = {

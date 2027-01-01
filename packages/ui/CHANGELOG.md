@@ -2,9 +2,10 @@
 
 ## Unreleased
 
-- feat: `Controls`: SwiftUI's own controls, generated from its list of names by rule and not one by one: `slider`,
-  `stepper`, `menu`, `gauge`, `link`, `progress_view`, `secure_field`, `grid` and some thirty more. An app is built with
-  the Swift of those it uses, and of no other.
+- feat: `Controls` and `Modifiers`: SwiftUI's own controls and modifiers, some 250, generated from its list of names by
+  rule and not one by one: `slider`, `date_picker`, `color_picker`, `picker`, `menu`, `grid`, `blur`, `tint`. An app is
+  built with the Swift of those it uses, and of no other. A UI test sees their words, and works one by the
+  `Modifiers.accessibility_identifier` it has.
 - fix: the package compiles on Roc 0.1.0.
 - feat: `UiTest.run_slowly`: a UI test in which answers are slow, of steps to `Do` and answers that
   `Arrive(First)` or `Arrive(Last)` between them.
