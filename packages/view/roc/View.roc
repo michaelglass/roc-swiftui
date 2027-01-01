@@ -380,12 +380,7 @@ op_at = |out, kind, path| path.fold(out.concat([kind, path.len().to_u8_wrap()]),
 
 ## Whether two nodes are the same node in their lists: both texts, or elements of one tag and key.
 same_kind : View(msg), View(msg) -> Bool
-same_kind = |a, b|
-	match (View.look(a), View.look(b)) {
-		(Text(_), Text(_)) => Bool.True
-		(Element(x), Element(y)) => x.tag == y.tag and x.key == y.key
-		(Text(_), Element(_)) | (Element(_), Text(_)) => Bool.False
-	}
+same_kind = |a, b| name_of(a) == name_of(b)
 
 ## The ops that make `a` into `b` (the same node in its list), at `path`.
 compared : List(U8), List(U16), View(msg), View(msg) -> List(U8)
