@@ -1,7 +1,7 @@
 // The thread Roc runs on. A turn walks the whole view recursively, each level a few Roc frames,
 // so a deep view needs more stack than a thread is given by default (iOS gives the main thread
 // 1 MiB, and an app that overflows it vanishes). An app makes one `RocThread` with the stack its
-// own deepest turn needs, measured (`stackProbe`), and calls Roc only through it. Stack is only
+// own deepest turn needs, and calls Roc only through it. Stack is only
 // reserved, so untouched pages cost nothing.
 import Foundation
 
@@ -10,15 +10,6 @@ import Foundation
 /// caller's thread (the main thread, for a host) only waits. Roc's runtime is safe on any
 /// thread: the glue changes refcounts atomically.
 final class RocThread: @unchecked Sendable {
-    #if DEBUG
-        /// Tests only: while set, each call paints this many bytes of the thread's stack first, and
-        /// `deepest` keeps the most any call overwrote (`view_stack_paint`, ViewDiff.h).
-        /// Written by the caller while no call is in flight; `run`'s semaphores order the reads.
-        nonisolated(unsafe) static var stackProbe: Int?
-        /// Tests only: the most bytes of the thread's stack any call overwrote while `stackProbe` was set.
-        nonisolated(unsafe) static var deepest = 0
-    #endif
-
     #if DEBUG
         /// The most of the stack a call may use before a debug build stops: half, so an app hears of it
         /// long before a person's phone does.
@@ -51,23 +42,12 @@ final class RocThread: @unchecked Sendable {
     private func serve() -> Never {
         #if DEBUG
             view_stack_watch()
-            var painted = false
         #endif
         while true {
             go.wait()
+            call?()
             #if DEBUG
-                if let size = Self.stackProbe {
-                    // Paint is use, so the budget is not kept from here on.
-                    painted = true
-                    view_stack_paint(size)
-                    call?()
-                    Self.deepest = max(Self.deepest, view_stack_painted(size))
-                } else {
-                    call?()
-                    if !painted { RocStack.check(budget: budget) }
-                }
-            #else
-                call?()
+                RocStack.check(budget: budget)
             #endif
             done.signal()
         }

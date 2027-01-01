@@ -104,7 +104,7 @@ extension ClockWords {
 }
 ```
 8. **Compile the host half into the app** with `packages/view/host`'s `ViewPatch.swift` and
-   `RocThread.swift` (and its `ViewDiff.c` in a debug build, for `RocThread.stackProbe`), for
+   `RocThread.swift` (and its `ViewDiff.c` in a debug build, for `RocThread`'s check of its stack), for
    iOS 18 or later. The host half has no C of its own.
 9. **Feed each turn's patches into a `RocViews`**, in the `top` slot, and have SwiftUI redraw.
    `root()` parses what changed; `reach` turns an event's route into the path Roc dispatches on

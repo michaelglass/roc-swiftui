@@ -8,6 +8,8 @@
   and takes turns with its `turn!`; one that hands its views to the C diff gives it `View.whole(view)`.
 - fix: rows that change order are moved, not rebuilt, so each keeps its focus and its scroll place. A host that
   reads patches itself has one more to apply: `ViewPatch.order`.
+- feat!: `RocThread.stackProbe` and `deepest`, and `view_stack_paint` and `view_stack_painted`, are gone:
+  `view_stack_used`, called on a thread, says the most of its stack it has used, with nothing set up first.
 - perf: comparing two long lists takes work in step with their length, not with its square.
 
 ## 0.1.0

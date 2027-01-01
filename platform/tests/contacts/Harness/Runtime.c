@@ -7,6 +7,8 @@
 
 #include <malloc/malloc.h>
 
+#include "../../../../packages/view/host/Cleared.h"
+
 // Atomic: background work allocates on a thread of its own.
 static atomic_long live = 0;
 long contacts_live_blocks(void) { return live; }
@@ -17,7 +19,7 @@ void *roc_alloc(size_t length, size_t alignment) {
     void *ptr = malloc(length ? length : 1);
     if (!ptr) abort();
     size_t size = malloc_size(ptr);
-    if (size <= 512) memset(ptr, 0, size);
+    if (size <= ROC_CLEARED) memset(ptr, 0, size);
     live++;
     return ptr;
 }

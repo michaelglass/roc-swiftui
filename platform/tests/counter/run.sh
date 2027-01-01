@@ -18,10 +18,10 @@ trap 'rm -rf "$work"' EXIT
 # readme: clang
 clang -c -Wall -Wextra -Werror -I "$work" "$package/host/ViewDiff.c" -o "$work/ViewDiff.o"
 # readme: end
-clang -c -Wall -Wextra -Werror "$here/Harness/Runtime.c" -o "$work/Runtime.o"
+clang -c -Wall -Wextra -Werror "$here/../contacts/Harness/Runtime.c" -o "$work/Runtime.o"
 # A debug build (-D DEBUG): the typed boxes count what their deinit frees.
 swiftc -swift-version 6 -warnings-as-errors -D DEBUG \
-    -import-objc-header "$here/Harness/Bridging.h" -I "$work" -I "$package/host" \
+    -import-objc-header "$here/../contacts/Harness/Bridging.h" -I "$work" -I "$package/host" \
     "$work/RocGlue.swift" "$package/host/ViewPatch.swift" "$package/host/LazyParts.swift" "$platform/host/ServiceUses.swift" "$here/Harness/main.swift" \
     "$work/ViewDiff.o" "$work/Runtime.o" "$work/app.a" \
     -o "$work/counter-test" 2> "$work/swiftc.log" || {

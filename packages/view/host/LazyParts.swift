@@ -7,8 +7,8 @@ enum LazyParts {
     /// What Roc's allocations begin with, before what they hold: the count of references.
     private static let counts = 16
     /// The largest function compared: `roc_alloc` clears allocations up to this size, so that bytes no one
-    /// wrote are equal too (packages/view/runtime/Runtime.c). A larger one is taken to have moved.
-    private static let largest = 512
+    /// wrote are equal too (Cleared.h). A larger one is taken to have moved.
+    private static let largest = Int(ROC_CLEARED)
 
     /// Whether the two boxes' functions are the same code given the same memory. Told `false` for the same
     /// data, a part is drawn for nothing; it is never told `true` for other data, since the caller holds both.

@@ -13,6 +13,8 @@
 #include "roc_swift_abi.h"
 #pragma clang diagnostic pop
 
+#include "Cleared.h"
+
 /// What a diff did: nodes compared, lists skipped as one allocation, and the ops written by kind.
 typedef struct {
     uint32_t visited, same_lists, texts, attrs, listens, inserted, removed, replaced, ordered;
@@ -23,13 +25,6 @@ typedef struct {
 size_t view_diff(
     const Roc_RocView *_Nullable old, const Roc_RocView *_Nonnull new_, uint8_t *_Nonnull out, size_t cap,
     ViewDiffCounts *_Nonnull counts);
-
-/// Tests only: paints `size` bytes of stack below the caller's frame, so that
-/// `view_stack_painted(size)`, called from the same frame after a call, tells how deep it went.
-void view_stack_paint(size_t size);
-
-/// Tests only: how many of the `size` bytes `view_stack_paint` painted were overwritten since.
-size_t view_stack_painted(size_t size);
 
 /// Debug builds only: has a crash for want of stack on the calling thread say so first, on stderr.
 /// Called once on a thread, before its first call into Roc. The crash itself is unchanged.

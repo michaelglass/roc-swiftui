@@ -89,7 +89,7 @@ func main() {
     roc_view_fixture_drop(fixture)
 
     Roc.programDrop(held.pointer)
-    checks.check("nothing leaks", counter_live_blocks() == 0, "\(counter_live_blocks()) blocks live")
+    checks.check("nothing leaks", contacts_live_blocks() == 0, "\(contacts_live_blocks()) blocks live")
     let unhanded = RocUnhanded.freed.load(ordering: .relaxed)
     checks.check("no box was freed by its deinit", unhanded == 0, "\(unhanded) freed unhanded")
     exit(checks.failures == 0 ? 0 : 1)

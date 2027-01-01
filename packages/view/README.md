@@ -77,7 +77,7 @@ isolated deinit {
 clang -c -Wall -Wextra -Werror -I "$work" "$view/runtime/Runtime.c" -o "$work/Runtime.o"
 ```
 6. **Call Roc on a `RocThread`** with the stack the app's deepest turn needs
-   (`RocThread(stackSize:)`; measure it with `RocThread.stackProbe` in a debug build). Every
+   (`RocThread(stackSize:)`; in a debug build `view_stack_used`, called on it, says how much it has used). Every
    call goes through its `run`, one at a time. A debug build stops once a call has used more than half of it,
    saying how much, and says so if the stack runs out.
 7. **Build for iOS through `scripts/ios-archive.sh`.** Roc targets only `arm64mac`

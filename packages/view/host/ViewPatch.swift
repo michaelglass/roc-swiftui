@@ -61,9 +61,15 @@ extension Array {
     /// it was, counted from `start`.
     mutating func reorder(from start: Int, _ from: [Int]) {
         let end = start + from.count
-        guard end <= count, Set(from) == Set(0..<from.count) else { fatalError("a view patch's order \(from)") }
+        guard end <= count else { fatalError("a view patch's order \(from)") }
         let were = self[start..<end]
-        replaceSubrange(start..<end, with: from.map { were[start + $0] })
+        var taken = Array<Bool>(repeating: false, count: from.count)
+        let now = from.map { was in
+            guard taken.indices.contains(was), !taken[was] else { fatalError("a view patch's order \(from)") }
+            taken[was] = true
+            return were[start + was]
+        }
+        replaceSubrange(start..<end, with: now)
     }
 }
 

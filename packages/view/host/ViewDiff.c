@@ -313,23 +313,6 @@ size_t view_diff(const Roc_RocView *old, const Roc_RocView *new_, uint8_t *out, 
     return w.full ? SIZE_MAX : w.n;
 }
 
-// Stack use: paint below the caller, call, see how far the paint went. The painting frame's array
-// starts at about the caller's stack pointer; where it lay is kept, and read back without
-// allocating (a large frame's stack probes would write over it).
-#define PAINT 0xA5A5A5A5A5A5A5A5ull
-static volatile uint8_t *painted_at;
-__attribute__((noinline)) void view_stack_paint(size_t size) {
-    volatile uint8_t a[size];
-    for (size_t i = 0; i + 8 <= size; i += 8) *(volatile uint64_t *)(a + i) = PAINT;
-    painted_at = a;
-}
-// How many painted bytes a call overwrote: see ViewDiff.h.
-__attribute__((noinline)) size_t view_stack_painted(size_t size) {
-    size_t i = 0;
-    while (i + 8 <= size && *(volatile uint64_t *)(painted_at + i) == PAINT) i += 8;
-    return size - i;
-}
-
 // Stack ever used, and running out of it (debug builds).
 
 static char *stack_low(void) {

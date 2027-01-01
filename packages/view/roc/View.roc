@@ -58,7 +58,10 @@ View(msg) := [Element({ tag : Str, key : Str, attrs : List(View.Attr), on : List
 
 	## A part of a view that `lazy` made: its key among its siblings, how to draw it (boxed: the host compares
 	## the memory of two and never calls one), and what it last drew.
-	Part(msg) := { key : Str, draw : Box({ run : {} -> View(msg) }), last : [Undrawn, Drew({ number : U64, view : Box(View(msg)) })] }
+	Part(msg) := { key : Str, draw : View.Drawing(msg), last : [Undrawn, Drew({ number : U64, view : Box(View(msg)) })] }
+
+	## What draws a lazy part.
+	Drawing(msg) : Box({ run : {} -> View(msg) })
 
 	## `drawn(data)`, drawn again only once `data` has moved; until then it is neither drawn nor
 	## compared. `data` is what the model holds (`model.rows`), not a value made in `view`, which is in new
@@ -67,8 +70,11 @@ View(msg) := [Element({ tag : Str, key : Str, attrs : List(View.Attr), on : List
 	lazy : (data -> View(msg)), data -> View(msg)
 	lazy = |drawn, data| Lazy({ key: "", draw: Box.box({ run: |{}| drawn(data) }), last: Undrawn })
 
+	## A node as it shows.
+	Look(msg) : [Element({ tag : Str, key : Str, attrs : List(View.Attr), on : List(View.Listen(msg)), kids : List(View(msg)) }), Text(Str)]
+
 	## `node` as it shows: a lazy part is what it draws.
-	look : View(msg) -> [Element({ tag : Str, key : Str, attrs : List(View.Attr), on : List(View.Listen(msg)), kids : List(View(msg)) }), Text(Str)]
+	look : View(msg) -> View.Look(msg)
 	look = |node|
 		match node {
 			Element(held) => Element(held)
@@ -94,7 +100,7 @@ View(msg) := [Element({ tag : Str, key : Str, attrs : List(View.Attr), on : List
 	## Whether what two lazy parts are drawn from is the same memory, as the host tells (`Same.memory!`
 	## of the platform), handing both back: `KeptAndChecked` asks for the part to be drawn anyway, and to
 	## be what it was.
-	Compared(msg) : { one : Box({ run : {} -> View(msg) }), other : Box({ run : {} -> View(msg) }), told : [Moved, Kept, KeptAndChecked] }
+	Compared(msg) : { one : View.Drawing(msg), other : View.Drawing(msg), told : [Moved, Kept, KeptAndChecked] }
 
 	## A view on the screen, its lazy parts drawn, each drawing numbered: a part with the number it had
 	## is what it was, however the parts around it moved.
@@ -108,9 +114,9 @@ View(msg) := [Element({ tag : Str, key : Str, attrs : List(View.Attr), on : List
 		}
 
 		## The view after `drawn`, only the lazy parts that moved drawn, and the patches that make it.
-		turn! : View.Drawn(msg), View(msg), (Box({ run : {} -> View(msg) }), Box({ run : {} -> View(msg) }) => View.Compared(msg)) => { drawn : View.Drawn(msg), patches : List(U8) }
+		turn! : View.Drawn(msg), View(msg), (View.Drawing(msg), View.Drawing(msg) => View.Compared(msg)) => { drawn : View.Drawn(msg), patches : List(U8) }
 		turn! = |old, new, compare!| {
-			{ now, next } = drawn_again!(old.view, new, old.next, compare!)
+			{ now, next } = if (holds_lazy(new)) drawn_again!(old.view, new, old.next, compare!) else { now: Err(AsItWas), next: old.next }
 			view = now ?? new
 			{ drawn: { view, next }, patches: View.diff(old.view, view) }
 		}
@@ -179,7 +185,7 @@ View(msg) := [Element({ tag : Str, key : Str, attrs : List(View.Attr), on : List
 }
 
 ## The node at `path` from `node`.
-node_at : View(msg), List(U16) -> Try([Element({ tag : Str, key : Str, attrs : List(View.Attr), on : List(View.Listen(msg)), kids : List(View(msg)) }), Text(Str)], [NoNode])
+node_at : View(msg), List(U16) -> Try(View.Look(msg), [NoNode])
 node_at = |node, path|
 	match path {
 		[] => Ok(View.look(node))
@@ -242,7 +248,7 @@ drawn_first = |node, next|
 
 ## `node`, only the lazy parts in it that moved since `old` drawn. Which old part each is held against
 ## only decides what is saved: a part is drawn unless its own data is the same memory.
-drawn_again! : View(msg), View(msg), U64, (Box({ run : {} -> View(msg) }), Box({ run : {} -> View(msg) }) => View.Compared(msg)) => Parts(msg)
+drawn_again! : View(msg), View(msg), U64, (View.Drawing(msg), View.Drawing(msg) => View.Compared(msg)) => Parts(msg)
 drawn_again! = |old, node, next, compare!|
 	match node {
 		Text(_) => { now: Err(AsItWas), next }
@@ -362,11 +368,15 @@ with_text = |out, text| {
 counted : List(U8), U64 -> List(U8)
 counted = |out, n| out.concat([n.to_u8_wrap(), n.shr_wrap(8).to_u8_wrap(), n.shr_wrap(16).to_u8_wrap(), n.shr_wrap(24).to_u8_wrap()])
 
+## `out` with `n` after it, as a little-endian u16.
+with_u16 : List(U8), U16 -> List(U8)
+with_u16 = |out, n| out.concat([n.to_u8_wrap(), n.shr_wrap(8).to_u8_wrap()])
+
 # ── Roc's own diff (where there is no C diff): the C diff's ops, in its order, by contents ───
 
 ## `node` and its path's op head: the op `kind` at `path`.
 op_at : List(U8), U8, List(U16) -> List(U8)
-op_at = |out, kind, path| path.fold(out.concat([kind, path.len().to_u8_wrap()]), |so_far, step| so_far.concat([step.to_u8_wrap(), step.shr_wrap(8).to_u8_wrap()]))
+op_at = |out, kind, path| path.fold(out.concat([kind, path.len().to_u8_wrap()]), with_u16)
 
 ## Whether two nodes are the same node in their lists: both texts, or elements of one tag and key.
 same_kind : View(msg), View(msg) -> Bool
@@ -492,7 +502,8 @@ middled = |out, path, p, a, b| {
 		# Where each node that stays is, once the others are gone.
 		left = stays.fold(
 			{ at: List.with_capacity(n), next: 0 },
-			|so_far, stay| { at: so_far.at.append(so_far.next), next: if (stay) so_far.next + 1 else so_far.next },
+			# Taken apart first, so the list's only reference is `at` and it grows in place.
+			|{ at: starts, next }, stay| { at: starts.append(next), next: if (stay) next + 1 else next },
 		)
 		order = b.join_map(
 			|node|
@@ -505,7 +516,7 @@ middled = |out, path, p, a, b| {
 			if order.map_with_index(|was, i| was == i).all(|same| same) {
 				gone
 			} else {
-				order.fold(counted(op_at(gone, 9, at(0)), order.len()), |so_far, was| so_far.concat([was.to_u8_wrap(), was.shr_wrap(8).to_u8_wrap()]))
+				order.fold(counted(op_at(gone, 9, at(0)), order.len()), |so_far, was| with_u16(so_far, was.to_u16_wrap()))
 			}
 		b.map_with_index(|node, j| (node, j)).fold(
 			moved,
