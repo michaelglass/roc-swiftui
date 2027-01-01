@@ -113,6 +113,13 @@ func live(_ server: String) async {
     check("nor is one a followed redirect leads to", twice == "302 ", twice)
     let listed = await said(.get, "/to/" + server + elsewhere, redirects: .only([server, other]))
     check("a redirect to another site the app lists is followed", listed == "200 GET|/b|||", listed)
+    let key = [Http.Header(name: "X-Word", value: "secret")]
+    let kept = await said(.get, "/to/" + server + "/b", key)
+    check("a followed redirect keeps the app's headers within the site", kept == "200 GET|/b||secret|", kept)
+    for redirects in [Redirects.only([server, other]), .anywhere] {
+        let bare = await said(.get, elsewhere, key, redirects: redirects)
+        check("and takes none to another site", bare == "200 GET|/b|||", bare)
+    }
     let anywhere = await said(.get, elsewhere, redirects: .anywhere)
     check("an app that may go anywhere follows it", anywhere == "200 GET|/b|||", anywhere)
     let start = ContinuousClock.now
