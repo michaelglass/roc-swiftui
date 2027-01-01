@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- feat: `Controls`: SwiftUI's own controls, generated from its list of names by rule and not one by one: `slider`,
+  `stepper`, `menu`, `gauge`, `link`, `progress_view`, `secure_field`, `grid` and some thirty more. An app is built with
+  the Swift of those it uses, and of no other.
+- fix: the package compiles on Roc 0.1.0.
 - feat: `UiTest.run_slowly`: a UI test in which answers are slow, of steps to `Do` and answers that
   `Arrive(First)` or `Arrive(Last)` between them.
 - feat: `Draw.lazy(drawn, data)`: a part of the screen that is neither drawn nor compared until its data changes.

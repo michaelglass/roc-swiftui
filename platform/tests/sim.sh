@@ -24,6 +24,7 @@ sim_project() {
     "$view/scripts/ios-archive.sh" "$work/mac.a" "$work/app.a" > /dev/null
     "$roc" glue "$root/glue/SwiftGlue.roc" "$work" "$platform/main.roc" > /dev/null
     "$root/scripts/services.sh" "$work/app.a" "$work/services"
+    "$root/scripts/controls.sh" "$work/app.a" "$work/controls"
     cp "$view/runtime/Runtime.c" "$work/Runtime.c"
     mkdir "$work/project"
     for file in "$@"; do cp "$here/$file" "$work/project/"; done

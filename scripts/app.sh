@@ -69,6 +69,7 @@ roc_half() {
     esac
     roc glue "$root/glue/SwiftGlue.roc" "$2" "$platform" > /dev/null
     bash "$root/scripts/services.sh" "$2/app.a" "$2/services"
+    bash "$root/scripts/controls.sh" "$2/app.a" "$2/controls"
 }
 
 # `own_files folder system`: the app's own Swift files for `system` (ios or mac), one a line. A file
@@ -87,7 +88,7 @@ swift_files() {
     local own view_swift
     source "$root/packages/view/scripts/host-swift.sh"
     own=$(own_files "$1" "$2")
-    printf '%s\n' "${view_swift[@]}" "$3"/services/*.swift "$root"/platform/host/*.swift "$root"/packages/ui/host/*.swift "$root/packages/ui/ready/ReadyClock.swift" "$root/platform/ios/ReadyApp.swift"
+    printf '%s\n' "${view_swift[@]}" "$3"/services/*.swift "$3"/controls/*.swift "$root"/platform/host/*.swift "$root"/packages/ui/host/*.swift "$root/packages/ui/ready/ReadyClock.swift" "$root/platform/ios/ReadyApp.swift"
     grep -q '/Slots\.swift$' <<< "$own" || echo "$root/packages/ui/ready/ReadySlot.swift"
     grep -q '/Natives\.swift$' <<< "$own" || echo "$root/platform/ios/ReadyNatives.swift"
     if [ -n "$own" ]; then printf '%s\n' "$own"; fi

@@ -51,6 +51,8 @@ indirect enum RocElement: Equatable, Sendable {
     case segmented(SegmentedProps, change: Route)
     /// `ui-spacer`: empty room, taking what its stack has left.
     case spacer(SpacerProps)
+    /// A control with a Swift file of its own, and what it holds.
+    case control(AnyRocControl, [RocChild])
     /// Children side by side, the whole row one control.
     case row(RowProps, [RocChild], select: Route)
     /// The root page, then the pages pushed over it, in order.
@@ -1097,7 +1099,10 @@ extension RocViews {
                     cancel: read.string("cancel"), testID: read.testID()),
                 confirm: read.event("confirm"), cancel: read.event("cancel"))
         default:
-            Self.fatal("element \(element.name), which the renderer does not draw")
+            guard let control = UsedControls.all.first(where: { $0.tag == element.name }) else {
+                Self.fatal("element \(element.name), which the renderer does not draw")
+            }
+            shown = .control(AnyRocControl(control: control.init(reading: &read)), children(in: element))
         }
         read.done()
         return shown
@@ -1132,6 +1137,9 @@ struct Attributes {
     mutating func optional(_ name: String) -> String? {
         attributes.removeValue(forKey: name)
     }
+
+    /// Whether the attribute `name` was sent and is not read yet.
+    func has(_ name: String) -> Bool { attributes[name] != nil }
 
     /// The attribute `name`, which Ui.roc always sends; a fatal error without it. Internal for
     /// RocGenerated.swift's parsing.

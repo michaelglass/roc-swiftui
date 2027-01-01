@@ -29,7 +29,7 @@ for file in packages/view/runtime/Runtime packages/view/host/ViewDiff; do
 done
 source "$root/packages/view/scripts/host-swift.sh"
 bash "$root/scripts/services.sh" ready "$work/ReadyServices.swift"
-swift=("${view_swift[@]}" "$root"/platform/{host,live,mac,ios}/*.swift "$root"/packages/ui/{host,ready}/*.swift
+swift=("${view_swift[@]}" "$root"/platform/{host,live,mac,ios}/*.swift "$root"/packages/ui/{host,ready,controls}/*.swift
     "$work/ReadyServices.swift")
 # `half name flags…`: the Swift compiled, and what it asks for of Swift's libraries, as `name`.o and `name`-marks.o.
 # It names no library for the linker (`-disable-all-autolinking`): links.s names those there are stubs of.

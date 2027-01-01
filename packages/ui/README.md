@@ -203,8 +203,10 @@ struct Cards: View {
     }
 }
 ```
-- **Compile** `packages/ui/host`, `packages/ui/ready` and `packages/view/host/ViewPatch.swift` with the glue
-  (`glue/SwiftGlue.roc`). A release's `ui` package has them all at those paths.
+- **Compile** `packages/ui/host`, `packages/ui/ready`, `packages/ui/controls` and
+  `packages/view/host/ViewPatch.swift` with the glue (`glue/SwiftGlue.roc`). A release's `ui` package has them all at
+  those paths. To compile only the controls your app uses, give `scripts/controls.sh` Roc's archive and a folder, and
+  compile that folder in place of `packages/ui/controls`.
 - **Lazy parts** (`Draw.lazy`) are drawn every turn with `View.Drawn.turn`. To leave them as they are, compare their
   memory, with `View.Drawn.turn!` and `LazyParts.swift`.
 - **Everything else is the platform's own**: `Effect`, the services and `RocApp` are not needed, and not there.
@@ -284,7 +286,14 @@ kept trimmed in `gen/graph/`, by `gen/UiGen.roc`, which `mise run ui-gen` runs.
 `mise run ui-gen-check` (in check) fails if they are stale, and `mise run ui-gen-refresh` reads
 Xcode's whole list again.
 
-What is generated:
+**Every control by rule.** `roc/Controls.roc` has a builder for each SwiftUI view whose parameters
+the rules in `gen/Derive.roc` can carry: a slider, a stepper, a menu, a gauge, a link and about
+thirty more, each under SwiftUI's name. Each has one builder, for the fullest of SwiftUI's ways to
+make it. Nothing lists them by hand; `gen/skipped.txt` says what is not generated, and the type
+that stops it. Each control's Swift is a file of its own in `controls/`, and an app's build
+compiles only those its Roc uses (`scripts/controls.sh`).
+
+What is generated with choices of ours, from `gen/Spec.roc`:
 - **Elements:** `hstack`, `vstack`, `scroll`, `spacer`, `symbol`, `button`, `text_area` and
   `toggle`, each with its props, attributes, builder, the host's parse and SwiftUI's call.
 - **Modifiers:** `padding`, `lineLimit`, `opacity`, and a text's `kerning`.

@@ -583,13 +583,13 @@ swift_header =
 
 expect
 	match Gen.files([Fixture.core, Fixture.ui], weight_spec) {
-		Ok(files) => files.map(|f| f.name) == ["Values.roc", "Elements.roc", "RocGenerated.swift", "RocGeneratedSwiftUI.swift", "ui-gen-keep.txt"]
+		Ok(files) => files.map(|f| f.name) == ["Values.roc", "Elements.roc", "RocGenerated.swift", "RocGeneratedSwiftUI.swift", "ui-gen-keep.txt", "Controls.roc", "control-UsedControls.swift", "skipped.txt"]
 		Err(_) => Bool.False
 	}
 
 expect
 	match Gen.files([Fixture.core, Fixture.ui], weight_spec) {
-		Ok([roc, _, swift, swiftui, _]) =>
+		Ok([roc, _, swift, swiftui, ..]) =>
 			roc.content.starts_with("${roc_header}\nValues := [].{\n\n\t## A word to send, or none: ")
 				and roc.content.contains("\n\t## A weight. (SwiftUI's `Font.Weight`.)\n\tWeight : [Semibold, Bold, Heavy]\n")
 				and roc.content.ends_with("\t\t}\n}\n")

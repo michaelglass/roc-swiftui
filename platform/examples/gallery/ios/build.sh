@@ -22,6 +22,7 @@ target=arm64-apple-ios18.0-simulator
 "$view/scripts/ios-archive.sh" "$work/mac.a" "$work/app.a" > /dev/null
 "$roc" glue "$root/glue/SwiftGlue.roc" "$work" "$platform/main.roc" > /dev/null
 "$root/scripts/services.sh" "$work/app.a" "$work/services"
+"$root/scripts/controls.sh" "$work/app.a" "$work/controls"
 source "$platform/tests/host-files.sh"
 # readme: runtime
 clang -c -target "$target" -isysroot "$sdk" -Wall -Wextra -Werror -I "$work" "$view/runtime/Runtime.c" -o "$work/Runtime.o"
@@ -31,7 +32,7 @@ mkdir -p "$app"
 cp "$here/Info.plist" "$app/Info.plist"
 swiftc -swift-version 6 -warnings-as-errors -parse-as-library -target "$target" -sdk "$sdk" \
     -import-objc-header "$platform/host/Bridging.h" -I "$work" -I "$view/host" \
-    "${host[@]}" "$work"/services/*.swift "$ui"/host/*.swift "$here/GallerySlot.swift" "$ui/ready/ReadyClock.swift" "$platform/ios/ReadyApp.swift" "$platform/ios/ReadyNatives.swift" \
+    "${host[@]}" "$work"/services/*.swift "$ui"/host/*.swift "$work"/controls/*.swift "$here/GallerySlot.swift" "$ui/ready/ReadyClock.swift" "$platform/ios/ReadyApp.swift" "$platform/ios/ReadyNatives.swift" \
     "$work/Runtime.o" "$work/app.a" \
     -o "$app/$(/usr/libexec/PlistBuddy -c 'Print CFBundleExecutable' "$here/Info.plist")" 2> "$work/swiftc.log" || {
     cat "$work/swiftc.log" >&2

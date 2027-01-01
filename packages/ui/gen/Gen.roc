@@ -6,6 +6,8 @@
 ## roc-native-macos, platform/Ui.roc at 1b4142f
 ## (https://github.com/lukewilliamboswell/roc-native-macos; Copyright © 2026 Luke Boswell;
 ## Universal Permissive License v1.0, UPL-1.0, LICENSES/UPL-1.0.txt).
+import Derive
+import EmitControls
 import EmitRoc
 import EmitSwift
 import Graph
@@ -32,13 +34,33 @@ Gen := [].{
 		elements = Resolve.elements(symbols, unions, spec.elements)?
 		Resolve.names_distinct(unions, modifiers, elements)?
 		points = Resolve.points(elements)
-		Ok([
-			{ name: "Values.roc", content: "${header("#")}\nValues := [].{\n\n${EmitRoc.values(unions, modifiers, points)}}\n" },
-			{ name: "Elements.roc", content: "${header("#")}\n${EmitRoc.elements(elements)}" },
-			{ name: "RocGenerated.swift", content: "${header("//")}\nimport Foundation\n\n${EmitSwift.values(unions, modifiers, points, elements)}" },
-			{ name: "RocGeneratedSwiftUI.swift", content: "${header("//")}\nimport SwiftUI\n\n${EmitSwift.swiftui(unions, modifiers, points, elements)}" },
-			{ name: "ui-gen-keep.txt", content: kept(spec) },
-		])
+		views = match Graph.views(texts, symbols) {
+			Ok(names) => names
+			Err(BadGraph(why)) => return Err(Refused("symbol graph: ${why}"))
+		}
+		# A view the spec draws, or that is drawn by hand, is not generated twice.
+		drawn = spec.elements.map(|e| e.swift.path.first() ?? "").concat(Spec.by_hand)
+		derived = views.keep_if(|view| !drawn.contains(view)).map(|view| Derive.control(symbols, view))
+		controls = derived.keep_oks(
+			|d|
+				match d.made {
+					Made(control) => Ok(control)
+					NoneFits => Err(NoneFits)
+				},
+		)
+		skipped = derived.join_map(|d| d.skipped)
+		Ok(
+			[
+				{ name: "Values.roc", content: "${header("#")}\nValues := [].{\n\n${EmitRoc.values(unions, modifiers, points)}}\n" },
+				{ name: "Elements.roc", content: "${header("#")}\n${EmitRoc.elements(elements)}" },
+				{ name: "RocGenerated.swift", content: "${header("//")}\nimport Foundation\n\n${EmitSwift.values(unions, modifiers, points, elements)}" },
+				{ name: "RocGeneratedSwiftUI.swift", content: "${header("//")}\nimport SwiftUI\n\n${EmitSwift.swiftui(unions, modifiers, points, elements)}" },
+				{ name: "ui-gen-keep.txt", content: kept(spec) },
+				{ name: "Controls.roc", content: "${header("#")}\n${EmitControls.roc(controls)}" },
+				{ name: "control-UsedControls.swift", content: "${header("//")}\n${EmitControls.all(controls)}" },
+				{ name: "skipped.txt", content: EmitControls.skipped(skipped) },
+			].concat(controls.map(|c| { name: "control-${c.view}.swift", content: "${header("//")}\n${EmitControls.swift(c)}" })),
+		)
 	}
 }
 

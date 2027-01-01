@@ -31,7 +31,7 @@ func elements(_ child: RocChild) -> [RocElement] {
         case .vstack(_, let kids), .hstack(_, let kids), .box(_, let kids), .scroll(_, let kids),
             .longList(_, _, let kids, _):
             kids
-        case .row(_, let kids, _): kids
+        case .row(_, let kids, _), .control(_, let kids): kids
         case .navigation(let root, let pushed, _): [root] + pushed
         case .sheet(_, let content, _), .until(_, let content), .named(_, let content), .swipe(_, let content, _, _, _):
             [content]

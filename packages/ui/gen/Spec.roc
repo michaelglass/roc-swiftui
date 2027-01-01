@@ -210,6 +210,11 @@ Spec := [].{
 	## (`alignment.horizontal`: `Fill` is ours) or a constant (`.vertical`).
 	Fed : { param : Str, swift : Str }
 
+	## SwiftUI's views that are drawn by hand, as elements of ours, or that need
+	## what no app here has (documents, an edit mode), so none is generated for them.
+	by_hand : List(Str)
+	by_hand = ["Text", "TabView", "NavigationStack", "NavigationSplitView", "NavigationLink", "EmptyView", "DefaultDocumentGroupLaunchActions", "NewDocumentButton", "RenameButton", "EditButton"]
+
 	spec : Spec.Vocabulary
 	spec = {
 		values: [

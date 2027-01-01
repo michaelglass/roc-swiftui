@@ -95,7 +95,7 @@ struct RocScreen: View {
     @Environment(\.nativeViews) private var around
 }
 
-private struct RocElementView: View {
+struct RocElementView: View {
     /// The element to show.
     let child: RocChild
     /// Where its taps and keystrokes go.
@@ -180,6 +180,10 @@ private struct RocElementView: View {
             RocChart(props: props, plots: plots)
         case .spacer(let props):
             props.spacer()
+        case .control(let any, let children):
+            any.control.any(RocChildren(children: children, event: event)) { route, word in
+                event(route, Array(word.utf8))
+            }
         case .row(let props, let children, let select):
             Button {
                 event(select, [])
@@ -209,7 +213,7 @@ private struct RocElementView: View {
             RocSwipe(props: props, down: Falls(down, event: event)) { side in
                 event(side == .left ? left : right, [])
             } content: {
-                RocElementView(child: content, event: event)
+                Alone(child: content, event: event)
             }
             .testID(props.testID)
         case .sheet:
@@ -234,20 +238,20 @@ private struct RocElementView: View {
                 Text(ClockWords.of(clock.seconds(at: context.date))).faced(face)
             }
         case .named(let name, let content):
-            RocElementView(child: content, event: event)
+            Alone(child: content, event: event)
                 .environment(\.part, PartName(name: name))
                 .id(PartName(name: name))
         case .longList(let count, let from, let children, let rows):
             RocLongList(
                 count: count, from: from, children: children,
                 rows: { event(rows, Array("\($0.lowerBound),\($0.upperBound)".utf8)) },
-                row: { RocElementView(child: $0, event: event) })
+                row: { Alone(child: $0, event: event) })
         case .until(let seconds, let content):
             // Checked each second from when it is drawn. A
             // timeline is first drawn at its schedule's first date, so `.explicit([end])` never
             // showed the child, and `.explicit([.now, end])` never reached the end.
             TimelineView(.periodic(from: .now, by: 1)) { context in
-                if context.date.unixSeconds < seconds { RocElementView(child: content, event: event) }
+                if context.date.unixSeconds < seconds { Alone(child: content, event: event) }
             }
         case .decimalField(let props, let range, let number, let change):
             RocDecimalField(props: props, range: range, number: number) { event(change, Array($0.utf8)) }
@@ -286,10 +290,30 @@ private struct HeldSheet: Identifiable {
 }
 
 extension RocChild {
-    /// This child as a sheet, if it is one.
-    fileprivate var held: HeldSheet? {
-        guard case .sheet(let props, let content, let dismiss) = element else { return nil }
-        return HeldSheet(id: id, props: props, content: content, dismiss: dismiss)
+    /// The sheets its level presents: itself, if it is one, and those a control among the level's children
+    /// holds. A control cannot present its own: SwiftUI gives each view in a `Group` what is asked of the group.
+    fileprivate var sheets: [HeldSheet] {
+        switch element {
+        case .sheet(let props, let content, let dismiss):
+            [HeldSheet(id: id, props: props, content: content, dismiss: dismiss)]
+        case .control(_, let children): children.flatMap(\.sheets)
+        default: []
+        }
+    }
+}
+
+/// A child drawn where it is the only one: a control is a level of its own there, as its sheets need one.
+private struct Alone: View {
+    let child: RocChild
+    let event: @MainActor (Route, [UInt8]) -> Void
+
+    var body: some View {
+        let drawn = RocElementView(child: child, event: event)
+        if case .control = child.element {
+            VStack { drawn }.presenting([child], event: event)
+        } else {
+            drawn
+        }
     }
 }
 
@@ -306,13 +330,13 @@ extension View {
     fileprivate func presenting(_ children: [RocChild], event: @escaping @MainActor (Route, [UInt8]) -> Void)
         -> some View
     {
-        let held = children.lazy.compactMap(\.held).last
+        let held = children.flatMap(\.sheets).last
         return sheet(
             item: Binding(
                 get: { held },
                 set: { shown in if shown == nil, let held { event(held.dismiss, []) } })
         ) { sheet in
-            RocElementView(child: sheet.content, event: event)
+            Alone(child: sheet.content, event: event)
                 .padding(sheet.props.padding.swiftUI)
                 .frame(maxHeight: .infinity, alignment: .top)
                 .background(sheet.props.fill.color)
@@ -371,10 +395,10 @@ private struct RocNavigation: View {
                 // ever the person going back: one `back` for each page gone.
                 set: { path in for _ in path.count..<pushed.count { event(back, []) } })
         ) {
-            RocElementView(child: root, event: event)
+            Alone(child: root, event: event)
                 .navigationDestination(for: Int.self) { page in
                     // A page Roc has taken away is no longer in the path SwiftUI asks for.
-                    if pushed.indices.contains(page) { RocElementView(child: pushed[page], event: event) }
+                    if pushed.indices.contains(page) { Alone(child: pushed[page], event: event) }
                 }
         }
     }
@@ -1064,7 +1088,7 @@ private struct RocTabBar: View {
                     .tag(tab.title)
             }
         }
-        .safeAreaInset(edge: .top) { RocElementView(child: above, event: event).environment(\.lineHeight, .offered) }
+        .safeAreaInset(edge: .top) { Alone(child: above, event: event).environment(\.lineHeight, .offered) }
         .fontDesign(.rounded)
         .tint(props.tint.color)
     }

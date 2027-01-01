@@ -27,6 +27,7 @@ packages/view/tests/memo/run.sh
 packages/view/tests/memo/mistakes/run.sh
 packages/view/tests/lists/run.sh
 packages/ui/tests/embed/run.sh
+packages/ui/tests/controls/run.sh
 platform/tests/counter/run.sh
 platform/tests/contacts/run.sh
 platform/tests/services/run.sh

@@ -15,7 +15,7 @@ trap 'rm -rf "$work"' EXIT
 "$roc" glue "$from/glue/SwiftGlue.roc" "$work" "$here/platform.roc" > /dev/null
 clang -c -Wall -Wextra -Werror "$fakes/Runtime.c" -o "$work/Runtime.o"
 swiftc -swift-version 6 -warnings-as-errors -target arm64-apple-macos15.0 -import-objc-header "$here/Harness/Bridging.h" -I "$work" \
-    "$work/RocGlue.swift" "$from/packages/view/host/ViewPatch.swift" "$from"/packages/ui/{host,ready}/*.swift \
+    "$work/RocGlue.swift" "$from/packages/view/host/ViewPatch.swift" "$from"/packages/ui/{host,ready,controls}/*.swift \
     "$here/Harness/main.swift" "$fakes/FakeChecks.swift" "$work/Runtime.o" "$work/app.a" -o "$work/embed-test" 2> "$work/swiftc.log" || {
     cat "$work/swiftc.log" >&2
     exit 1

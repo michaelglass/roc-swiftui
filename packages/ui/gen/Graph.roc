@@ -71,9 +71,26 @@ Graph := [].{
 		Ok($symbols)
 	}
 
+	## The names of SwiftUI's own views in every graph text, in order of name: its types that are a
+	## `View` and may be used on iOS.
+	views : List(Str), List(Graph.Symbol) -> Try(List(Str), [BadGraph(Str)])
+	views = |texts, symbols| {
+		var $usrs = []
+		for text in texts {
+			$usrs = $usrs.concat(view_usrs(text)?)
+		}
+		usrs = $usrs
+		Ok(symbols.keep_if(|s| s.path.len() == 1 and s.standing == Current and usrs.contains(s.usr)).map(|s| s.name))
+	}
+
 	## Every symbol at exactly this path: a title's overloads.
 	at : List(Graph.Symbol), List(Str) -> List(Graph.Symbol)
 	at = |symbols, path| symbols.keep_if(|s| s.path == path)
+
+	## The generic parameters a declaration constrains to one protocol each: `V` to
+	## `BinaryFloatingPoint` in `init<V>(value: Binding<V>) where V : BinaryFloatingPoint`.
+	constraints : Str -> List({ name : Str, conforms : Str })
+	constraints = |declaration| constraints_of(declaration)
 
 	## The direct children of a path.
 	members : List(Graph.Symbol), List(Str) -> List(Graph.Symbol)
@@ -106,7 +123,7 @@ RawFragment := { kind : Str, spelling : Str }.{
 	parser_for : _
 }
 
-RawParam := { name : Str, declaration_fragments : List(RawFragment) }.{
+RawParam := { name : Str, internal_name : Str ?? "", declaration_fragments : List(RawFragment) }.{
 	is_eq : _
 	parser_for : _
 }
@@ -129,9 +146,25 @@ RawSymbol := {
 	parser_for : _
 }
 
-RawGraph := { symbols : List(RawSymbol) }.{
+RawRelationship := { kind : Str, source : Str, target : Str }.{
 	is_eq : _
 	parser_for : _
+}
+
+RawGraph := { symbols : List(RawSymbol), relationships : List(RawRelationship) ?? [] }.{ # absent: the fixture's
+	is_eq : _
+	parser_for : _
+}
+
+view_usrs : Str -> Try(List(Str), [BadGraph(Str)])
+view_usrs = |text| {
+	parse = Json.parser_camel()
+	raw : Try(RawGraph, _)
+	raw = parse(text)
+	match raw {
+		Ok(graph) => Ok(graph.relationships.keep_if(|r| r.kind == "conformsTo" and r.target == "s:7SwiftUI4ViewP").map(|r| r.source))
+		Err(InvalidJson(e)) => Err(BadGraph(e))
+	}
 }
 
 parse_one : Str -> Try(List(Graph.Symbol), [BadGraph(Str)])
@@ -236,7 +269,7 @@ params_of = |raw| {
 			Ok({ after, .. }) => DefaultsTo(after.trim())
 			Err(NotFound) => Required
 		}
-		$params = $params.append({ label, name: p.name, type: constrained(type_of(p.declaration_fragments)?, constraints), default })
+		$params = $params.append({ label, name: if (p.internal_name.is_empty()) p.name else p.internal_name, type: constrained(type_of(p.declaration_fragments)?, constraints), default })
 	}
 	Ok($params)
 }
