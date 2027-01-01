@@ -187,11 +187,6 @@ final class RocApp {
                     try? await Task.sleep(for: .milliseconds(Int64(clamping: milliseconds)))
                     return { app, work in app.answered(work) }
                 }
-            case .refuse(let place, let url, let work):
-                // Heard as a turn of its own, as every answer is.
-                answering(InFlight(work), place, dropped: { Roc.httpAnsweredDrop($0) }) {
-                    { app, work in app.answered(work, .failure(.notListed(url))) }
-                }
             case .fetch(let place, let redirects, let request, let work):
                 answering(InFlight(work), place, dropped: { Roc.httpAnsweredDrop($0) }) { [services] in
                     let answer = await services.http.service.send(request, redirects: redirects)

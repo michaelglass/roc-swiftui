@@ -85,6 +85,7 @@ import Http
 import Job
 import Native
 import Notifications
+import Running
 import ScreenMove
 import Same
 import Service
@@ -95,7 +96,7 @@ import view.View
 
 ## What the host holds between turns: the model, the view last drawn from it (its handlers
 ## are how a tap finds its message), and the subscriptions it has going.
-Held : Box({ model : Model, drawn : View.Drawn(Msg), running : Subscription.Running })
+Held : Box({ model : Model, drawn : View.Drawn(Msg), running : Running })
 
 ## An effect as the host does it: what to do, and the app's continuation boxed, which the host
 ## hands back once with the answer, through the entry for that kind of answer. The asker and
@@ -114,7 +115,6 @@ HostEffect := [
 	ScheduleNotifications({ work : Box(ScheduleWork), set : List(Notifications.Planned) }),
 	Wait({ work : Box(TimerWork), milliseconds : U64, place : Place }),
 	Fetch({ work : Box(HttpWork), request : Http.Request, redirects : Redirects, place : Place }),
-	Refuse({ work : Box(HttpWork), url : Str, place : Place }),
 	InBackground({ work : Box(BackgroundWork), place : Place }),
 	Tell({ to : Str, words : Str }),
 	Stop({ name : Str }),
@@ -220,19 +220,18 @@ job_for_host : Job.Asked(Msg), Place -> HostEffect
 job_for_host = |job, place|
 	match job {
 		After({ wait, msg }) => Wait({ work: Box.box({ msg: Box.box(msg) }), milliseconds: Job.milliseconds(wait), place })
-		Fetch({ request, done }) => {
-			work = Box.box({ done: done })
+		Fetch({ request, done }) =>
 			if program.websites.cover(request.url) {
 				redirects =
 					match program.websites {
 						Anywhere => Anywhere
 						Only(_) => WithinSite
 					}
-				Fetch({ work, request, redirects, place })
+				Fetch({ work: Box.box({ done: done }), request, redirects, place })
 			} else {
-				Refuse({ work, url: request.url, place })
+				# Never sent, but heard as every answer is, in a turn of its own.
+				Wait({ work: Box.box({ msg: Box.box(done(Err(NotListed(request.url)))) }), milliseconds: 0, place })
 			}
-		}
 		Work(run) => InBackground({ work: Box.box({ run: run }), place })
 	}
 
@@ -247,7 +246,7 @@ access_work : (AddressBook.Access -> Msg) -> Box(AccessWork)
 access_work = |done| Box.box({ done: done })
 
 ## The turn from `old`, the view on the screen, to what `update` returned.
-turned! : { drawn : View.Drawn(Msg), running : Subscription.Running }, (Model, List(Effect(Msg))) => Turn
+turned! : { drawn : View.Drawn(Msg), running : Running }, (Model, List(Effect(Msg))) => Turn
 turned! = |old, (model, effects)| {
 	{ drawn, patches } = old.drawn.turn!((program.view)(model), Same.memory!)
 	{ running, asked } = subscribed(old.running, model)
@@ -256,7 +255,7 @@ turned! = |old, (model, effects)| {
 
 ## The subscriptions `model` keeps going, and what the host does for that: before the turn's effects, so
 ## that a service told something in the turn it is first listened to can say what came of it.
-subscribed : Subscription.Running, Model -> { running : Subscription.Running, asked : List(HostEffect) }
+subscribed : Running, Model -> { running : Running, asked : List(HostEffect) }
 subscribed = |before, model| {
 	{ running, stop, start } = before.now((program.subscriptions)(model))
 	{ running, asked: stop.map(|id| Unsubscribe({ id: id })).concat(start.map(|{ id, source }| Subscribe({ id, source }))) }
@@ -272,21 +271,24 @@ heard! = |held, msg| {
 ## The turn of what a subscription may hear: ignored if the model asks for none that hears it. If more than one
 ## does, each message meets the model the one before left.
 happened! : Held, Subscription.Happened => EventStep
-happened! = |held, what| {
-	{ model, drawn, running } = Box.unbox(held)
-	match Subscription.heard((program.subscriptions)(model), what) {
+happened! = |held, what|
+	match Subscription.heard((program.subscriptions)(Box.unbox(held).model), what) {
 		[] => Ignored({ held: held })
-		msgs => {
-			after = msgs.fold(
-				(model, []),
-				|(so_far, effects), msg| {
-					(next, more) = (program.update)(so_far, msg)
-					(next, effects.concat(more))
-				},
-			)
-			Turned(turned!({ drawn, running }, after))
-		}
+		msgs => Turned(heard_all!(held, msgs))
 	}
+
+## The turn `msgs` make, one after another.
+heard_all! : Held, List(Msg) => Turn
+heard_all! = |held, msgs| {
+	{ model, drawn, running } = Box.unbox(held)
+	after = msgs.fold(
+		(model, []),
+		|(so_far, effects), msg| {
+			(next, more) = (program.update)(so_far, msg)
+			(next, effects.concat(more))
+		},
+	)
+	turned!({ drawn, running }, after)
 }
 
 ## The app started: its first view's mount, and its first effects (`roc_program_init`).
@@ -298,7 +300,7 @@ init_for_host! = || {
 	}
 	(model, effects) = (program.init)()
 	drawn = View.Drawn.first((program.view)(model))
-	{ running, asked } = subscribed(Subscription.Running.none, model)
+	{ running, asked } = subscribed(Running.none, model)
 	{ held: Box.box({ model, drawn, running }), mount: drawn.mounted(), effects: asked.concat(for_host!(effects)) }
 }
 
@@ -380,8 +382,8 @@ subscription_heard_for_host! = |held, id, said| {
 	{ running, .. } = Box.unbox(held)
 	match (running.numbered(id), said) {
 		(Ok(Clock(time)), Passed) => happened!(held, Passed(time))
-		(Ok(Service({ to, asking })), Said(words)) => happened!(held, Said({ to, asking: Exactly(asking), words }))
-		(Ok(Service({ to, asking })), Ended(ending)) => happened!(held, Ended({ to, asking: Exactly(asking), ending }))
+		(Ok(Service({ to, asking })), Said(words)) => happened!(held, Said({ to, asking, words }))
+		(Ok(Service({ to, asking })), Ended(ending)) => happened!(held, Ended({ to, asking, ending }))
 		_ => Ignored({ held: held })
 	}
 }

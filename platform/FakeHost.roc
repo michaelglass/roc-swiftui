@@ -87,15 +87,10 @@ FakeHost := [].{
 			view: |slow| (program.view)(slow.model),
 			hear: hears,
 			arrive: |slow, which| {
-				found =
+				(found, rest) =
 					match which {
-						First => slow.waiting.first()
-						Last => slow.waiting.last()
-					}
-				rest =
-					match which {
-						First => slow.waiting.drop_first(1)
-						Last => slow.waiting.drop_last(1)
+						First => (slow.waiting.first(), slow.waiting.drop_first(1))
+						Last => (slow.waiting.last(), slow.waiting.drop_last(1))
 					}
 				match found {
 					Ok(effect) => Ok(FakeHost.answered(effect, program, answers).fold({ model: slow.model, waiting: rest }, hears))
@@ -107,23 +102,23 @@ FakeHost := [].{
 
 	## Something that happens for a subscription to hear: `FakeHost.returned`, `FakeHost.passed`,
 	## `FakeHost.said` or `FakeHost.ended`.
-	Event :: { happened : Subscription.Happened }
+	Event :: [CameBack, Passed(U64), Said({ to : Str, words : Str }), Ended({ to : Str, ending : Native.Ending })]
 
 	## The person comes back to the app.
 	returned : FakeHost.Event
-	returned = { happened: CameBack }
+	returned = CameBack
 
 	## The time of each `Subscription.every(wait, …)` passes once.
 	passed : Job.Wait -> FakeHost.Event
-	passed = |wait| { happened: Passed(Job.milliseconds(wait)) }
+	passed = |wait| Passed(Job.milliseconds(wait))
 
-	## `service` says `words`, as its Swift writes them: its `read` parses them as on a phone.
+	## `service` says `words`, whatever it was asked for, as its Swift writes them: its `read` parses them as on a phone.
 	said : Native.Listening(asked, said), Str -> FakeHost.Event
-	said = |service, words| { happened: Said({ to: Native.Listening.name(service), asking: Whatever, words }) }
+	said = |service, words| Said({ to: Native.Listening.name(service), words })
 
 	## `service` ends.
 	ended : Native.Listening(asked, said), Native.Ending -> FakeHost.Event
-	ended = |service, ending| { happened: Ended({ to: Native.Listening.name(service), asking: Whatever, ending }) }
+	ended = |service, ending| Ended({ to: Native.Listening.name(service), ending })
 
 	## Tests and the platform only (`platform/scripts/leave-unforged.sh`): `model` after `events`, one after
 	## another, each heard by what the model then subscribes to and every effect of it answered as `answers`
@@ -132,8 +127,12 @@ FakeHost := [].{
 	after = |model, program, events, answers|
 		events.fold(
 			model,
-			|so_far, { happened }|
-				Subscription.heard((program.subscriptions)(so_far), happened).fold(so_far, |before, msg| FakeHost.settled((program.update)(before, msg), program, answers)),
+			|so_far, event|
+				happening(event, FakeHost.kept_going(so_far, program)).fold(
+					so_far,
+					|now, happened|
+						Subscription.heard((program.subscriptions)(now), happened).fold(now, |before, msg| FakeHost.settled((program.update)(before, msg), program, answers)),
+				),
 		)
 
 	## Tests and the platform only (`platform/scripts/leave-unforged.sh`): what the host keeps going for
@@ -167,6 +166,23 @@ FakeHost := [].{
 			Tell({ to, words }) => Told({ service: to, words })
 			_ => SomethingElse
 		}
+}
+
+## What `event` is to a host that keeps `going` going: a service says a thing once for each thing it is asked for.
+happening : FakeHost.Event, List(Subscription.Source) -> List(Subscription.Happened)
+happening = |event, going| {
+	asked_of = |service| going.keep_oks(
+		|source| match source {
+			Service({ to, asking }) if to == service => Ok(asking)
+			_ => Err(Another)
+		},
+	)
+	match event {
+		CameBack => [CameBack]
+		Passed(time) => [Passed(time)]
+		Said({ to, words }) => asked_of(to).map(|asking| Said({ to, asking, words }))
+		Ended({ to, ending }) => asked_of(to).map(|asking| Ended({ to, asking, ending }))
+	}
 }
 
 ## What waits for an answer once `more` is asked: a job of `waiting` that one of them replaces or stops waits
