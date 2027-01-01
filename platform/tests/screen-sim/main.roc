@@ -92,7 +92,7 @@ page = |model|
 				{ height: Fill },
 				Draw.vstack(
 					{},
-					[plan, Draw.text(touches_word(model.touches), { test_id: TestId("touches") })]
+					[plan, held_plan, Draw.text(touches_word(model.touches), { test_id: TestId("touches") })]
 						.concat(field(model))
 						.concat(List.repeat("A line", 80).map(|line| Draw.text(line, {})))
 						.append(Draw.named("end", Draw.text("The end", { test_id: TestId("end") }))),
@@ -101,15 +101,21 @@ page = |model|
 		],
 	)
 
-## A plan in the page that scrolls, hearing a tap and a finger held still.
+## Two plans in the page that scrolls: one hears a tap and a finger held still, the other only a finger held.
 plan : View(Msg)
-plan = {
+plan = plan_of("plan", 200, { tap: Heard(|_| Touched(Tap)), hold: Heard(|_| Touched(Hold)) })
+
+held_plan : View(Msg)
+held_plan = plan_of("held-plan", 60, { tap: Ignored, hold: Heard(|_| Touched(Hold)) })
+
+plan_of : Str, U32, { tap : [Heard(Ui.Spot -> Msg), Ignored], hold : [Heard(Ui.Spot -> Msg), Ignored] } -> View(Msg)
+plan_of = |id, down, touched| {
 	units = |count| Ui.Units.from_u32(count) ?? crash "a length above none"
-	corners = [{ x: 0, y: 0 }, { x: 400, y: 0 }, { x: 400, y: 200 }, { x: 0, y: 200 }]
-	Draw.drawing_held(
-		{ across: units(400), down: units(200), spoken: Spoken("A plan"), test_id: TestId("plan") },
+	corners = [{ x: 0, y: 0 }, { x: 400, y: 0 }, { x: 400, y: down.to_i64() }, { x: 0, y: down.to_i64() }]
+	Draw.drawing_touched(
+		{ across: units(400), down: units(down), spoken: Spoken("A plan"), test_id: TestId(id) },
 		[Area({ corners, fill: Label })],
-		{ tapped: |_| Touched(Tap), held: |_| Touched(Hold) },
+		touched,
 	)
 }
 

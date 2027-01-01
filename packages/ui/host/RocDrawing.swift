@@ -23,24 +23,35 @@ struct RocDrawing: View {
         .accessibilityChildren {
             ForEach(Array(words.enumerated()), id: \.offset) { _, words in Text(words) }
         }
-        switch hears {
-        case .nothing: drawn
-        case .taps(let tap): onPlan { scale in tappable(drawn, tap, scale: scale) }
-        case .tapsAndHolds(let tap, let hold):
-            onPlan { scale in
-                tappable(drawn, tap, scale: scale).modifier(Hold(scale: scale) { tell(hold, $0) })
+        if hears.tap == nil, hears.hold == nil {
+            drawn
+        } else {
+            GeometryReader { room in
+                let scale = props.across / room.size.width
+                held(tapped(drawn.contentShape(Rectangle()), scale: scale), scale: scale)
             }
+            .aspectRatio(props.across / props.down, contentMode: .fit)
         }
     }
 
-    /// `content` given how many units of the plan a point is.
-    private func onPlan(@ViewBuilder _ content: @escaping (Double) -> some View) -> some View {
-        GeometryReader { room in content(props.across / room.size.width) }
-            .aspectRatio(props.across / props.down, contentMode: .fit)
+    /// `content`, a tap on it told if Roc hears one; `scale` is how many units of the plan a point is.
+    @ViewBuilder
+    private func tapped(_ content: some View, scale: Double) -> some View {
+        if let tap = hears.tap {
+            content.onTapGesture { place in tell(tap, Spot(place, scale: scale)) }
+        } else {
+            content
+        }
     }
 
-    private func tappable(_ drawn: some View, _ tap: Route, scale: Double) -> some View {
-        drawn.contentShape(Rectangle()).onTapGesture { place in tell(tap, Spot(place, scale: scale)) }
+    /// `content`, a finger held still on it told if Roc hears one.
+    @ViewBuilder
+    private func held(_ content: some View, scale: Double) -> some View {
+        if let hold = hears.hold {
+            content.modifier(Hold(scale: scale) { tell(hold, $0) })
+        } else {
+            content
+        }
     }
 
     private var words: [String] {

@@ -138,12 +138,18 @@ expect {
 	going(Moored) == [] and going(update(Moored, Cast).0) == [Service({ to: "boat", asking: "places" })] and did(Sailing([]), Sent({ x: 200, y: -4 })) == [Told({ service: "boat", words: "200,-4" })]
 }
 
-# A plan that hears both tells a tap from a finger held still.
+# A plan tells a tap from a finger held still, and hears only what it is asked to.
 expect {
 	percent = |count| Ui.Percent.from_u8(count) ?? crash "a percent"
-	lake = |_| Draw.drawing_held({ across: metres(200), down: metres(100), test_id: TestId("lake") }, [], { tapped: |spot| Tapped(spot), held: |spot| Held(spot) })
 	place = { drawing: "lake", across: percent(50), down: percent(20) }
-	UiTest.run({ name: "touched", steps: [TapAt(place), HoldAt(place)] }, { model: [], view: lake, hear: |so_far, msg| so_far.append(msg) }) == Ok([Tapped({ x: 100, y: 20 }), Held({ x: 100, y: 20 })])
+	tried = |touched, steps| {
+		lake = |_| Draw.drawing_touched({ across: metres(200), down: metres(100), test_id: TestId("lake") }, [], touched)
+		UiTest.run({ name: "touched", steps }, { model: [], view: lake, hear: |so_far, msg| so_far.append(msg) })
+	}
+	hold = Heard(|spot| Held(spot))
+	tried({ tap: Heard(|spot| Tapped(spot)), hold }, [TapAt(place), HoldAt(place)]) == Ok([Tapped({ x: 100, y: 20 }), Held({ x: 100, y: 20 })])
+		and tried({ tap: Ignored, hold }, [HoldAt(place)]) == Ok([Held({ x: 100, y: 20 })])
+		and tried({ tap: Ignored, hold }, [TapAt(place)]).is_err()
 }
 
 # A tap half way across the lake and a third down is a place on it, told to the boat.

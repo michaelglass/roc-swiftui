@@ -20,11 +20,11 @@ struct RocChild: Identifiable, Equatable, Sendable {
 }
 
 /// What Roc hears of a finger on a drawing, and where each goes.
-enum DrawingHears: Equatable {
-    case nothing
-    case taps(Route)
-    /// A finger held still is not a tap as well.
-    case tapsAndHolds(tap: Route, hold: Route)
+struct DrawingHears: Equatable {
+    /// Where a tap goes, if Roc hears it.
+    let tap: Route?
+    /// Where a finger held still goes, if Roc hears it: it is not a tap as well.
+    let hold: Route?
 }
 
 /// An element of Roc's view, parsed: its looks, what it holds, and where its events go.
@@ -1044,7 +1044,7 @@ extension RocViews {
                 DrawingProps(
                     across: read.length("across"), down: read.length("down"), spoken: read.spoken(),
                     testID: read.testID()),
-                shapes(in: element), read.drawingHears())
+                shapes(in: element), DrawingHears(tap: read.optionalEvent("spot"), hold: read.optionalEvent("held")))
         case "ui-spacer":
             shown = .spacer(SpacerProps(reading: &read))
         case "ui-row":
@@ -1146,16 +1146,6 @@ struct Attributes {
             RocViews.fatal("\(element) without a \(type) listener")
         }
         return route
-    }
-
-    /// What the drawing hears.
-    mutating func drawingHears() -> DrawingHears {
-        switch (optionalEvent("spot"), optionalEvent("held")) {
-        case (nil, nil): .nothing
-        case (let tap?, nil): .taps(tap)
-        case (let tap?, let hold?): .tapsAndHolds(tap: tap, hold: hold)
-        case (nil, _?): RocViews.fatal("a drawing that hears a finger held and no tap")
-        }
     }
 
     /// Where the event `type` goes, if the element listens for it.

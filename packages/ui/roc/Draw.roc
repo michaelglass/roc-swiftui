@@ -37,13 +37,18 @@ Draw := [].{
 
 	## As `drawing`, but a tap sends the message `made` makes of where on the plan it fell.
 	drawing_tapped : Ui.DrawingProps, List(Ui.Shape), (Ui.Spot -> msg) -> View(msg)
-	drawing_tapped = |props, shapes, made| hearing("ui-drawing", Ui.drawing_attrs(props), [View.typed("spot", |sent| made(Ui.spot_from_sent(sent)))], shapes.map(shape))
+	drawing_tapped = |props, shapes, made| Draw.drawing_touched(props, shapes, { tap: Heard(made), hold: Ignored })
 
-	## As `drawing_tapped`, but a finger held still on the plan sends a message of its own, of where it is.
-	drawing_held : Ui.DrawingProps, List(Ui.Shape), { tapped : (Ui.Spot -> msg), held : (Ui.Spot -> msg) } -> View(msg)
-	drawing_held = |props, shapes, { tapped, held }| {
-		heard = |event, made| View.typed(event, |sent| made(Ui.spot_from_sent(sent)))
-		hearing("ui-drawing", Ui.drawing_attrs(props), [heard("spot", tapped), heard("held", held)], shapes.map(shape))
+	## As `drawing`, but each touch in `touched` that is `Heard` sends the message made of where on the plan it
+	## was: a tap, or a finger held still, which is no tap as well. One `Ignored` is left to what is around the plan.
+	drawing_touched : Ui.DrawingProps, List(Ui.Shape), { tap : [Heard(Ui.Spot -> msg), Ignored], hold : [Heard(Ui.Spot -> msg), Ignored] } -> View(msg)
+	drawing_touched = |props, shapes, { tap, hold }| {
+		listening = |event, touch|
+			match touch {
+				Heard(made) => [View.typed(event, |sent| made(Ui.spot_from_sent(sent)))]
+				Ignored => []
+			}
+		hearing("ui-drawing", Ui.drawing_attrs(props), listening("spot", tap).concat(listening("held", hold)), shapes.map(shape))
 	}
 
 	## Where another slot's page is drawn (the root's tabs hold one each), by the slot's name

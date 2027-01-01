@@ -8,7 +8,7 @@
 - feat: views over one that reaches the screen's edges (`Draw.layered`), and a box that blurs what is behind it
   (`backdrop: Frosted`).
 - feat: a `Regular` pill fills its frame when its width is `Fill`, so pills share a row evenly.
-- feat: a plan hears a finger held still on it as well as a tap (`Draw.drawing_held`); a UI test holds one with `HoldAt`.
+- feat: a plan hears a finger held still on it, with or without a tap (`Draw.drawing_touched`); a UI test holds one with `HoldAt`.
 - perf: taking out or putting in many rows takes work in step with the list's length, not with its square.
 - test: the UI tests on a simulator wait up to 40 seconds for an element (was 10), for a busy Mac.
 

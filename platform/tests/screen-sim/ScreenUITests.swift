@@ -63,7 +63,7 @@ final class ScreenUITests: XCTestCase {
     }
 
     /// A tap on a plan is heard as one tap, and a finger held still as one hold: lifting it adds no tap. A drag
-    /// that starts on the plan scrolls the page and is heard as neither.
+    /// that starts on the plan scrolls the page and is heard as neither. A plan that hears only a hold hears no tap.
     @MainActor
     func testHold() {
         let app = launched()
@@ -83,10 +83,16 @@ final class ScreenUITests: XCTestCase {
         heard("Heard: tap")
         middle.press(forDuration: 1.5)
         heard("Heard: tap hold")
+        let holds = app.descendants(matching: .any)["held-plan"].firstMatch
+            .coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+        holds.tap()
+        heard("Heard: tap hold")
+        holds.press(forDuration: 1.5)
+        heard("Heard: tap hold hold")
         let top = plan.frame.minY
         middle.press(forDuration: 0, thenDragTo: middle.withOffset(CGVector(dx: 0, dy: -60)))
         XCTAssertLessThan(plan.frame.minY, top - 20)
-        heard("Heard: tap hold")
+        heard("Heard: tap hold hold")
     }
 
     /// The end of a long page comes into view.

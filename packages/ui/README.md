@@ -180,8 +180,8 @@ however long it is. (Joy's `Html.lazy` works this way.)
 ## A drawing, and a view of your own
 
 `Draw.drawing` draws areas, paths, squares, dots and words on a plan in units of your own; with
-`Draw.drawing_tapped` a tap says where on the plan it fell, and with `Draw.drawing_held` a finger held
-still does too. A UI test taps one with `TapAt` and holds one with `HoldAt`:
+`Draw.drawing_tapped` a tap says where on the plan it fell. `Draw.drawing_touched` takes a tap and a finger
+held still, each `Heard` or `Ignored`: `{ tap: Ignored, hold: Heard(|spot| Pinned(spot)) }`. A UI test taps one with `TapAt` and holds one with `HoldAt`:
 <!-- snippet: platform/examples/own/main.roc#drawing -->
 ```roc
 # A lake 400 metres across: its shore, two buoys, and where the boat has been. A tap sends it.
