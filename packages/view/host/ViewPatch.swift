@@ -63,7 +63,7 @@ extension Array {
         let end = start + from.count
         guard end <= count else { fatalError("a view patch's order \(from)") }
         let were = self[start..<end]
-        var taken = Array<Bool>(repeating: false, count: from.count)
+        var taken = [Bool](repeating: false, count: from.count)
         let now = from.map { was in
             guard taken.indices.contains(was), !taken[was] else { fatalError("a view patch's order \(from)") }
             taken[was] = true

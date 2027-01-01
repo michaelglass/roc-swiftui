@@ -1,18 +1,18 @@
 // A drawing of the app's own shapes on a plan (`ui-drawing`): a floor plan, a board, a map.
 import SwiftUI
 
-/// The shapes on their plan, scaled to the room offered in the plan's proportions. A tap goes to
-/// `tapped` as a place on the plan, and a finger held still to `held`.
+/// The shapes on their plan, scaled to the room offered in the plan's proportions. What it hears is told as a
+/// place on the plan.
 /// VoiceOver reads each of its words, or one sentence for it all.
 struct RocDrawing: View {
     /// The plan's size, and what VoiceOver reads.
     let props: DrawingProps
     /// The shapes, each over the ones before.
     let shapes: [DrawnShape]
-    /// Hears a tap's place, if anything does.
-    let tapped: (@MainActor (Spot) -> Void)?
-    /// Hears where a finger is held, if anything does.
-    let held: (@MainActor (Spot) -> Void)?
+    /// What it hears.
+    let hears: DrawingHears
+    /// Tells Roc where.
+    let tell: @MainActor (Route, Spot) -> Void
 
     var body: some View {
         let drawn = Canvas { context, size in
@@ -23,17 +23,24 @@ struct RocDrawing: View {
         .accessibilityChildren {
             ForEach(Array(words.enumerated()), id: \.offset) { _, words in Text(words) }
         }
-        if tapped != nil || held != nil {
-            GeometryReader { room in
-                let scale = props.across / room.size.width
-                drawn.contentShape(Rectangle())
-                    .onTapGesture { place in tapped?(Spot(place, scale: scale)) }
-                    .modifier(Hold(scale: scale, held: held))
+        switch hears {
+        case .nothing: drawn
+        case .taps(let tap): onPlan { scale in tappable(drawn, tap, scale: scale) }
+        case .tapsAndHolds(let tap, let hold):
+            onPlan { scale in
+                tappable(drawn, tap, scale: scale).modifier(Hold(scale: scale) { tell(hold, $0) })
             }
-            .aspectRatio(props.across / props.down, contentMode: .fit)
-        } else {
-            drawn
         }
+    }
+
+    /// `content` given how many units of the plan a point is.
+    private func onPlan(@ViewBuilder _ content: @escaping (Double) -> some View) -> some View {
+        GeometryReader { room in content(props.across / room.size.width) }
+            .aspectRatio(props.across / props.down, contentMode: .fit)
+    }
+
+    private func tappable(_ drawn: some View, _ tap: Route, scale: Double) -> some View {
+        drawn.contentShape(Rectangle()).onTapGesture { place in tell(tap, Spot(place, scale: scale)) }
     }
 
     private var words: [String] {
@@ -70,11 +77,10 @@ extension Spot {
     private struct Hold: ViewModifier {
         /// How many units of the plan a point is.
         let scale: Double
-        /// Hears it, if anything does.
-        let held: (@MainActor (Spot) -> Void)?
+        let held: @MainActor (Spot) -> Void
 
         func body(content: Content) -> some View {
-            if let held { content.gesture(Finger(scale: scale, held: held)) } else { content }
+            content.gesture(Finger(scale: scale, held: held))
         }
     }
 #else
@@ -83,20 +89,15 @@ extension Spot {
     private struct Hold: ViewModifier {
         /// How many units of the plan a point is.
         let scale: Double
-        /// Hears it, if anything does.
-        let held: (@MainActor (Spot) -> Void)?
+        let held: @MainActor (Spot) -> Void
         @State private var pointer = HoverPhase.ended
 
         func body(content: Content) -> some View {
-            if let held {
-                content
-                    .onContinuousHover { pointer = $0 }
-                    .onLongPressGesture {
-                        if case .active(let place) = pointer { held(Spot(place, scale: scale)) }
-                    }
-            } else {
-                content
-            }
+            content
+                .onContinuousHover { pointer = $0 }
+                .onLongPressGesture {
+                    if case .active(let place) = pointer { held(Spot(place, scale: scale)) }
+                }
         }
     }
 #endif

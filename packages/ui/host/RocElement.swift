@@ -19,6 +19,14 @@ struct RocChild: Identifiable, Equatable, Sendable {
     let element: RocElement
 }
 
+/// What Roc hears of a finger on a drawing, and where each goes.
+enum DrawingHears: Equatable {
+    case nothing
+    case taps(Route)
+    /// A finger held still is not a tap as well.
+    case tapsAndHolds(tap: Route, hold: Route)
+}
+
 /// An element of Roc's view, parsed: its looks, what it holds, and where its events go.
 indirect enum RocElement: Equatable, Sendable {
     /// `ui-vstack`: children one above the other.
@@ -75,9 +83,8 @@ indirect enum RocElement: Equatable, Sendable {
     case chart(ChartProps, plots: [ChartPlot])
     /// A view of the app's own (`NativeViews`); what it says goes to `said`, if Roc hears it.
     case native(NativeProps, said: Route?)
-    /// Shapes on a plan, each over the ones before; a tap goes to `spot` and a finger held still to `held`, if Roc
-    /// hears them.
-    case drawing(DrawingProps, [DrawnShape], spot: Route?, held: Route?)
+    /// Shapes on a plan, each over the ones before; and what it hears.
+    case drawing(DrawingProps, [DrawnShape], DrawingHears)
     /// The app's tabs along the bottom, Roc's chosen one showing; `above` stands over every tab.
     case tabBar(TabBarProps, above: RocChild, tabs: Chosen<TabPage>)
 }
@@ -1037,7 +1044,7 @@ extension RocViews {
                 DrawingProps(
                     across: read.length("across"), down: read.length("down"), spoken: read.spoken(),
                     testID: read.testID()),
-                shapes(in: element), spot: read.optionalEvent("spot"), held: read.optionalEvent("held"))
+                shapes(in: element), read.drawingHears())
         case "ui-spacer":
             shown = .spacer(SpacerProps(reading: &read))
         case "ui-row":
@@ -1139,6 +1146,16 @@ struct Attributes {
             RocViews.fatal("\(element) without a \(type) listener")
         }
         return route
+    }
+
+    /// What the drawing hears.
+    mutating func drawingHears() -> DrawingHears {
+        switch (optionalEvent("spot"), optionalEvent("held")) {
+        case (nil, nil): .nothing
+        case (let tap?, nil): .taps(tap)
+        case (let tap?, let hold?): .tapsAndHolds(tap: tap, hold: hold)
+        case (nil, _?): RocViews.fatal("a drawing that hears a finger held and no tap")
+        }
     }
 
     /// Where the event `type` goes, if the element listens for it.

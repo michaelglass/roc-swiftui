@@ -256,10 +256,12 @@ private struct RocElementView: View {
             RocNativeView(props: props, say: saying(to: said))
                 .roc(props.frame)
                 .testID(props.testID)
-        case .drawing(let props, let shapes, let spot, let held):
-            RocDrawing(props: props, shapes: shapes, tapped: tapping(to: spot), held: tapping(to: held))
-                .spokenAsOne(props.spoken)
-                .testID(props.testID)
+        case .drawing(let props, let shapes, let hears):
+            RocDrawing(props: props, shapes: shapes, hears: hears) { route, spot in
+                event(route, Array("\(spot.x),\(spot.y)".utf8))
+            }
+            .spokenAsOne(props.spoken)
+            .testID(props.testID)
         case .tabBar(let props, let above, let tabs):
             RocTabBar(props: props, above: above, tabs: tabs, event: event)
         }
@@ -268,12 +270,6 @@ private struct RocElementView: View {
     /// Sends what a view of the app's own says to `route`, if Roc hears it.
     private func saying(to route: Route?) -> @MainActor (String) -> Void {
         { words in if let route { event(route, Array(words.utf8)) } }
-    }
-
-    /// Sends a tap on a drawing to `route`, as `x,y`; none if Roc hears no taps there.
-    private func tapping(to route: Route?) -> (@MainActor (Spot) -> Void)? {
-        guard let route else { return nil }
-        return { spot in event(route, Array("\(spot.x),\(spot.y)".utf8)) }
     }
 }
 
