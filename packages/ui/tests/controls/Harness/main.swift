@@ -57,7 +57,7 @@ func inAWindow() {
         name = to
         let turn = Roc.cardTurn(held, name, count)
         held = turn.held.pointer
-        pane.apply(turn.patches)
+        pane.apply(ViewPatch.parse(turn.patches))  // as a host that reads them itself
         drawn()
     }
     turn("sheet")

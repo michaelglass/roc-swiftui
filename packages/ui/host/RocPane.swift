@@ -14,8 +14,11 @@ final class RocPane {
     let moves = ScreenMoves()
 
     /// Changes the view: the first patches mount it.
-    func apply(_ patches: [UInt8]) {
-        views.apply(ViewPatch.parse(patches), in: .top)
+    func apply(_ patches: [UInt8]) { apply(ViewPatch.parse(patches)) }
+
+    /// As above, for a host whose Roc says its changes in another form, which the host has read.
+    func apply(_ patches: [ViewPatch]) {
+        views.apply(patches, in: .top)
         turns += 1
     }
 

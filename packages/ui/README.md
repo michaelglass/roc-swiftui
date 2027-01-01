@@ -121,7 +121,7 @@ RocPaneView(pane: screen, natives: NativeViews(view: natives.view)) { path, even
 ## On a platform of your own
 
 The Swift here draws for any Roc platform on iOS 18 or macOS 15. It does not care who keeps the state, or how: it takes
-patches and gives back events. A window may hold several views. In this one
+patches, as Roc's bytes or already read (`ViewPatch`), and gives back events. A window may hold several views. In this one
 ([`tests/embed`](tests/embed)) Swift keeps each card's name and count, and Roc only draws them:
 <!-- snippet: packages/ui/tests/embed/platform.roc#embed-roc -->
 ```roc
