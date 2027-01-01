@@ -87,8 +87,10 @@ use strict;
 use warnings;
 use File::Basename;
 use File::Path;
-# What Roc's own code may call: an app that does sums calls more of these than the one linked here.
-my @c = (qw(dyld_stub_binder _abort _bzero _memcmp _memcpy _memmove _memset ___sincos_stret ___sincosf_stret),
+# What Roc's own code may call: an app that does sums calls more of these than the one linked here, and LLVM,
+# when it optimises, makes some of them of loops.
+my @c = (qw(dyld_stub_binder _abort _bcmp _bzero _memccpy _memchr _memcmp _memcpy _memmove _memset _memset_pattern4
+        _memset_pattern8 _memset_pattern16 _strlen ___sincos_stret ___sincosf_stret),
     map { ("_$_", "_${_}f") } qw(acos asin atan atan2 cbrt ceil cos cosh exp exp2 fabs floor fma fmod log log10 log2 pow
         rint round sin sinh sqrt tan tanh trunc));
 my ($imports, $libraries) = @ARGV;

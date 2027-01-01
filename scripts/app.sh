@@ -173,11 +173,12 @@ needs_xcode() { xcrun --sdk macosx --show-sdk-path > /dev/null 2>&1 || stop "$1 
 # `ready_mac folder work app`: the program and Info.plist of a Mac app in the bundle `app`, by Roc alone, from
 # the Swift this release carries. That Swift has every service, so the Info.plist says which ones the app's Roc uses.
 ready_mac() {
-    local folder=$1 work=$2 app=$3 names archive program host=mac.roc
+    local folder=$1 work=$2 app=$3 names archive program address host=mac.roc
     [ "${OPT:-dev}" = speed ] && host=mac-speed.roc
     roc build --opt="${OPT:-dev}" --target=arm64mac --output="$work/app.a" "$folder/main.roc" > /dev/null & archive=$!
-    # The same platform, whose Mac app is a program instead of an archive.
-    roc build --opt="${OPT:-dev}" --target=arm64mac --replace-dep "${PLATFORM_URL:?}" "$root/$host" \
+    # The same platform, by the address the app has for it, whose Mac app is a program instead of an archive.
+    address=$(perl -0ne 'print $1 if /\bplatform\s+"([^"]+)"/' "$folder/main.roc")
+    roc build --opt="${OPT:-dev}" --target=arm64mac --replace-dep "$address" "$root/$host" \
         --output="$work/program" "$folder/main.roc" > "$work/program.log" 2>&1 & program=$!
     # An app that does not build says so once.
     if ! wait "$archive"; then

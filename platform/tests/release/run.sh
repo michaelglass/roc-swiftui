@@ -84,6 +84,11 @@ kill "$opened" 2> /dev/null || { cat fast.log; fail "the optimised app does not 
 wait "$opened" 2> /dev/null || true
 echo "ok without Xcode an app is optimised, and opens"
 
+# The command of one release, and an app on another.
+"$old" new older "Older" > /dev/null
+OPT=speed no_xcode "$new" build-mac older "$work/older.app" || fail "a newer roc-swiftui does not build an older release's app without Xcode"
+echo "ok without Xcode a newer roc-swiftui builds an app on an older release"
+
 # The ui package by itself, on a platform that is not this one.
 mkdir ui-alone && tar -xf "$work"/served/0.0.2/ui-*.tar.zst -C ui-alone
 SWIFT_FROM="$work/ui-alone" bash "$root/packages/ui/tests/embed/run.sh" > embed.log 2>&1 || { cat embed.log; fail "the ui package's Swift does not draw for another platform"; }
